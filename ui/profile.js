@@ -78,7 +78,7 @@ export function lobby(active) {
         `<div class="mode">${btn('prev','前一个难度','left')}<button data-a="difficulty">${modes[user.difficulty]}<em>·</em>7 名人机</button>${btn('nextMode','下一个难度','right')}</div>`}
     </div>
     <nav class="nav">${entries.map(([k,t])=>`<button data-a="${k}" ${k==='quests'&&alert?'class="notice"':''}>${emblem(k)}<span>${t}</span></button>`).join('')}</nav>
-    <small class="version">单机版　v1.1.0</small>
+    <small class="version">单机版　v1.2.0</small>
   </section>`
 }
 export function history(){

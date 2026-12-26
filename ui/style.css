@@ -169,6 +169,40 @@ body.reduced .motes{display:none}
  .mode{font-size:1.65em}
  .season{font-size:1.53em}
  .nav{font-size:1.84vw}
- .player strong{display:block;max-width:22vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .player,.player>span:last-child{min-width:0}
+ .head{gap:.4em}
+ .ava{flex:none;width:3.24em;height:3.24em}
+ .player strong,.player small{display:block;max-width:27vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .player em{margin:0 .14em}
+ .player small{font-size:.83em}
+ .player small .ic{margin-right:.2em}
+ .tools{flex:none}
+ .wallet button{font-size:.86em;min-height:2.5em}
+ .wallet b{padding-left:.14em}
+ .nav{bottom:4%;padding-top:.7em}
+ .nav button{font-size:clamp(10px,2.92vw,17px);min-width:16.55vw;gap:.36em;min-height:4.85em;letter-spacing:.03em}
+ .nav .emblem{width:2.1em;height:2.1em}
 }
 .feat>.treasure{width:2.8em;height:2.8em;margin-right:0}
+@media(max-width:345px) and (orientation:portrait){
+ .player small .ic,.wallet b{display:none}
+ .head{padding-inline:2vw}
+ .player small{font-size:.8em}
+ .wallet{gap:.2em}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .nav{bottom:2%;padding-top:.3em}
+ .nav button{height:3.4em;min-width:16vw}
+ .mode .ib{min-width:3.35em;min-height:2.9em}
+ .tools .ib{width:2.55em;height:2.55em}
+}
+
+/* Avoid full-screen filter passes on phone compositors. */
+.android-game .vista{animation:none}
+.android-game .lobby :is(.tools .ib,h1,.nav,.begin,.emblem){filter:none}
+.android-game .motes i:nth-child(n+15){display:none}
+.android-game .veil,.android-game .codex-library{backdrop-filter:none;background:#02131ade}
+.android-game .showcase .vista{filter:none;opacity:.13}
+.android-game .doll{filter:none}
+.android-game[data-boot=scene] .lobby .hero,
+.android-game[data-boot] .lobby :is(.nav,.motes,.head,.version){display:none}

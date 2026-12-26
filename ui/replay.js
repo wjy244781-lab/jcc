@@ -367,7 +367,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   el.replaceChildren(root)
   miniatures.attach(layer)
 
-  let width,height,d,points
+  let width,height,d,points,marginX,marginY
   let clock=0, multiplier=rate(speed), last=null, index=0, applied=-1
   let paused=false, closed=false, ended=false, raf=0, lastTick=-1, audioAt=-1
   const cues=compile(frames)
@@ -399,14 +399,21 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     }
   }
 
-  function draw() {
-    under.clearRect(0,0,width,height)
+  function draw(force=false) {
+    // In reduced-motion mode only the combat labels change between ticks.
+    // Redraw status icons on their overlay but keep the rendered models.
+    const updateModels=force||motion||applied!==index
+    if(updateModels)under.clearRect(0,0,width,height)
     over.clearRect(0,0,width,height)
     const frame=frames[index], next=frames[index+1]
     const models=[]
-    const marginX=layer.offsetLeft,marginY=layer.offsetTop
     const step=motion && next ? smooth(clamp((clock-frame.t)/(next.t-frame.t))) : 0
     for(const u of frame.units) {
+      if(!updateModels){
+        const {x,y}=points[u.pos]
+        if(u.hp>0)conditions(over,u,x,y,d,0)
+        continue
+      }
       const v=views[u.key], style=v.el.style
       const dead=u.hp<=0
       const fall=dead ? (motion ? clamp((clock-v.death)/.45) : 1) : 0
@@ -464,7 +471,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       if(v.lastTransform!==transform) { style.transform=transform; v.lastTransform=transform }
       if(!dead) conditions(over,u,x,y,d,motion?clock:0)
     }
-    miniatures.draw(models)
+    if(updateModels)miniatures.draw(models)
     applied=index
     for (const e of active) {
       const p=clamp((clock-e.start)/e.life), a=points[e.a], b=points[e.b]
@@ -489,6 +496,8 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   function resize() {
     if(closed) return
     miniatures.resize()
+    marginX=layer.offsetLeft
+    marginY=layer.offsetTop
     width=Math.max(1,root.clientWidth)
     height=Math.max(1,root.clientHeight)
     d=Math.max(2,Math.round(Math.min(height/8*.89,width/7.5*.679)/2)*2)
@@ -504,7 +513,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       c.canvas.height=Math.ceil(height*ratio)
       c.setTransform(ratio,0,0,ratio,0,0)
     }
-    draw()
+    draw(true)
   }
 
   function finish() {
@@ -517,6 +526,12 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
 
   function advance(now) {
     if(closed || paused || ended) return
+    // Bound software rasterization and avoid over-rendering at 90/120 Hz.
+    // Clock time still advances by the full elapsed interval.
+    if(last!=null&&now-last<(motion&&miniatures.renderer?12:30)){
+      raf=requestAnimationFrame(advance)
+      return
+    }
     if(last!=null) clock+=Math.min(.15,(now-last)/1000)*multiplier
     last=now
     while(index+1<frames.length && frames[index+1].t<=clock) index++
@@ -547,7 +562,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     motion(value) {
       if(closed || ended) return
       motion=Boolean(value)
-      draw()
+      draw(true)
     },
     skip() {
       if(closed || ended) return
@@ -555,7 +570,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       index=frames.length-1
       for(const u of frames[index].units) if(!u.hp) views[u.key].death=end
       active.length=0
-      draw()
+      draw(true)
       finish()
     },
     destroy() {

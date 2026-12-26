@@ -2,9 +2,15 @@
 
 一款可以离线游玩的国风自走棋。64 位弈子以立体模型登场。你和七名电脑弈师共用一套卡池，从第一轮野怪战开始组队，争夺最后的胜利。
 
-**[下载单文件游戏 Yunhai.html](https://github.com/wjy244781-lab/jcc/releases/latest/download/Yunhai.html)**　·　[版本发布页](https://github.com/wjy244781-lab/jcc/releases/latest)　·　[模拟报告](docs/simulation.md)
+**[安卓安装包](https://github.com/wjy244781-lab/jcc/releases/latest/download/Yunhai.apk)**　·　**[离线网页](https://github.com/wjy244781-lab/jcc/releases/latest/download/Yunhai.html)**　·　[版本发布页](https://github.com/wjy244781-lab/jcc/releases/latest)　·　[模拟报告](docs/simulation.md)
 
-下载后用桌面 Chrome 或 Edge 打开，无需安装、账号或网络。初次游玩，点击“标准对局”可切换至“初入云海”。音乐从首次操作时开始播放，右上角可静音。
+## 开始游戏
+
+- 安卓手机上打开下载的 `Yunhai.apk`，按系统提示安装后点「云海弈境」。支持横竖屏，推荐横屏。游戏包含全部资源，无需网页服务器。详见[安卓构建与安装](docs/android.md)。
+- 电脑上用 Chrome 或 Edge 打开下载的 `Yunhai.html` 即可离线游玩。直接打开仓库中的 `index.html` 可能无法加载模块。
+- 从源码启动时在项目根目录执行 `npm ci` 安装依赖，再执行 `npm start`。浏览器打开 [http://127.0.0.1:4183/](http://127.0.0.1:4183/)。关闭服务请在该终端按 Ctrl+C。切换本地端口可运行 `PORT=4184 npm start`。
+
+三种入口各自保存进度。初次游玩，点击「标准对局」可切换至「初入云海」。音乐从首次操作时开始播放，设置中可静音。
 
 ![主画面](docs/screens/lobby.webp)
 
@@ -50,8 +56,23 @@
 
 - 每次有效操作后在当前浏览器的 localStorage 自动存档。返回大厅可继续最近一局。战斗中离开会从本轮回放开头继续，结算只计算一次。
 - 浏览器隐私模式、清除网站数据、更换浏览器或移动离线文件都可能导致原存档不可用。更新离线包时建议先结束当前对局，使用相同浏览器和文件路径。网页与离线文件的存档互不共享。
-- 当前版本为单机浏览器游戏。棋盘、备战席、选秀、觉醒、侦察和布阵预览实时绘制 3D 模型，商店卡牌、战报及图鉴列表保留插画头像。没有真人匹配、云端账号、跨端同步或真实支付。手机系统的文件预览器可能不执行脚本，建议通过网页访问。兼容性测试使用桌面 Chrome 和模拟触屏视口，未覆盖真机或其他浏览器内核。
+- 当前版本为安卓及网页单机游戏。棋盘、备战席、选秀、觉醒、侦察和布阵预览实时绘制 3D 模型，商店卡牌、战报及图鉴列表保留插画头像。没有真人匹配、云端账号、跨端同步或真实支付。安卓文件预览器可能不执行脚本，推荐使用 APK。已在桌面 Chrome、模拟触屏视口和 Android 16 模拟器验证。尚未覆盖安卓真机或其他浏览器内核。
 - 优先使用 WebGL 2。设备无法创建 WebGL 2 上下文时，会自动使用软件渲染同一套模型。软件渲染会简化光照、阴影和赏鉴粒子效果，较慢的设备可在设置中关闭「环境动效与战斗特效」。
+
+## 安卓打包
+
+[查看完整环境、签名和验证说明](docs/android.md)。在已安装 Node.js 20+、JDK 17 或 21、curl、zip 和 unzip 的 Linux x64 开发机上，首次构建可运行以下命令。
+
+```bash
+npm ci
+npm run android:setup
+npm run apk
+npm run test:apk
+```
+
+后续修改游戏后运行 `npm run apk` 即可同时生成 `dist/Yunhai.apk` 和 `dist/Yunhai.html`。再次安装同包名应用时，要使用同一签名。请保管好本机签名目录，切勿提交到 Git。
+
+![Android 16 模拟器中的横屏对局](docs/screens/android.webp)
 
 ## 本地运行和验证
 

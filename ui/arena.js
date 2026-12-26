@@ -37,7 +37,7 @@ function traitList(p){
 }
 function sidebar(g,selected,item){
   const p=g.players[0],u=unitAt(p,selected),c=p.items[item]
-  return `<aside class="leftbar glass">
+  return `<aside class="leftbar glass${u||c!=null?' inspecting':''}">
       ${u?details(u,selected):c!=null?`<div class="itemsel">${btn('clear','取消选择','close')}<h3>${ITEMS[c].name}</h3><p>${ITEMS[c].desc}</p><small>点棋子穿戴${c<8?'，或选第二件散件合成':''}</small></div>`:
         `<button class="encounter" data-a="encounter" title="${g.encounter.desc}">${icon('gem')} ${g.encounter.name} ${icon('right')}</button>
         <div class="active-list">${traitList(p)}</div>
@@ -51,7 +51,7 @@ function details(u,k){
   const h=HEROES[u.id]
   return `<div class="unit-info">${btn('clear','取消选择','close')}<h3>${h.name} <small>${stars(u.star)}</small></h3>
   <small>${traitsText(h)}</small>
-  <button class="soft view-model" data-a="model" data-i="${u.id}">${icon("eye")} 3D 赏鉴</button><div class="statsline">生命 ${Math.round(h.hp*starHp(u.star))}　攻击 ${Math.round(h.ad*starPower(u.star))}<br>射程 ${h.range}　攻速 ${h.as}</div>
+  <button class="soft view-model" data-a="model" data-i="${u.id}">${icon("eye")} 3D 赏鉴</button><div class="statsline"><span>生命 ${Math.round(h.hp*starHp(u.star))}</span><span>攻击 ${Math.round(h.ad*starPower(u.star))}</span><span>射程 ${h.range}</span><span>攻速 ${h.as}</span></div>
   <button data-a="heroes" data-i="${u.id}" data-star="${u.star}" class="mint">${h.skill} ${icon('right')}</button>
   <p>${skillText(h,u.star)}</p>
   ${u.mutation!=null?`<button class="gold" data-a="mutations" data-i="${u.mutation}">✦ ${MUTATIONS[u.mutation].name}</button>`:''}

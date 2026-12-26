@@ -13,6 +13,8 @@ import { sound,volume } from './sound.js'
 
 const $=s=>document.querySelector(s)
 const app=$('#app'),overlay=$('#overlay')
+const android=/\bYunhaiAndroid\//.test(navigator.userAgent)
+if(android)document.documentElement.classList.add('android-game')
 const key='yunhai.match.v1'
 let saved=readSave(key),g=null,selected=-1,item=-1,hover=-1,focusPos=-1,drag=null,ignoreClick=0
 let replay=null,paused=false,timer,confirmAction,backAction,metric='damage',side=0
@@ -134,9 +136,9 @@ function settings(){
   panel('设置',sliders+`<label class="feat">静音<input type="checkbox" data-opt="muted" ${user.muted?'checked':''}></label>
     <label class="feat">环境动效与战斗特效<input type="checkbox" data-opt="motion" ${user.motion?'checked':''}></label>
     <label class="feat">战斗速度<select data-opt="speed">${[1,2,4].map(n=>`<option ${user.speed===n?'selected':''} value="${n}">${n}×</option>`).join('')}</select></label>
-    <div class="buttons"><button class="soft" data-a="full">${icon('full')} 全屏切换</button><button class="soft" data-a="help">玩法说明</button>
+    <div class="buttons">${android?'':'<button class="soft" data-a="full">'+icon('full')+' 全屏切换</button>'}<button class="soft" data-a="help">玩法说明</button>
     ${g?'<button class="soft" data-a="leave">存档并退出</button>':''}</div>
-    <p style="font-size:.85em;margin-top:1em">进度自动保存在当前浏览器。离线文件和网页各自存档。</p>`)
+    <p style="font-size:.85em;margin-top:1em">${android?'进度保存在本机应用中。卸载应用或清除数据会删除存档。':'进度自动保存在当前浏览器。离线文件、网页和安卓应用各自存档。'}</p>`)
 }
 function market(){panel('云海商阁',store(),{wide:true})}
 function pay(){panel('模拟充值',payments(),{wide:true,back:market})}
@@ -298,6 +300,30 @@ app.addEventListener('pointerover',e=>{
   hover=slot?+slot.dataset.i:-1
 })
 app.addEventListener('pointerleave',()=>{hover=-1})
+// Android sends system Back here without giving web content a Java bridge.
+// Only the unobstructed lobby yields to the OS. Other states unwind one level.
+window.yunhaiBack=()=>{
+  const viewer=$('.showcase')
+  if(viewer){viewer.close();return true}
+  const book=$('.codex-library')
+  if(book){(book.querySelector('[data-back]')||book.querySelector('[data-close]')).click();return true}
+  if(overlay.firstChild){
+    if($('.veil').dataset.locked==='true')home()
+    else close()
+    return true
+  }
+  if(!g)return false
+  if(selected>=0||item>=0){clear();render()}
+  else settings()
+  return true
+}
+function suspendPlay(){
+  if(drag)drop({pointerId:drag.pointer,clientX:0,clientY:0,type:'pointercancel'})
+  if(g?.phase==='battle'&&replay&&!paused)action('pause')
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendPlay()})
+window.addEventListener('yunhaihide',suspendPlay)
+window.addEventListener('pagehide',suspendPlay)
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||$('.codex-library,.showcase'))return
   if(e.key==='Escape'){

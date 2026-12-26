@@ -14,14 +14,18 @@ export function drawCPU(stage) {
   for(const {mesh,rig} of stage.actors.values()){
     if(!mesh.visible)continue
     mesh.updateMatrix()
-    const matrices=rig.bones.map(b=>new Matrix4().multiplyMatrices(mesh.matrix,b.matrixWorld).elements)
+    const matrices=stage.matrices??=rig.bones.map(()=>new Matrix4())
+    for(let j=0;j<rig.bones.length;j++)matrices[j].multiplyMatrices(mesh.matrix,rig.bones[j].matrixWorld)
     const {position,normal,joint,paint}=mesh.geometry.attributes
     const rgb=paint.array,n=position.count,verts=position.array,axes=normal.array
-    if(!stage.coords || stage.coords.length<3*n)stage.coords=new Float32Array(3*n)
-    const coords=stage.coords,light=stage.light??=new Float32Array(65536)
+    if(!stage.coords || stage.coords.length<3*n){
+      stage.coords=new Float32Array(3*n)
+      stage.light=new Float32Array(n)
+    }
+    const {coords,light}=stage
     const inv=1/(mesh.scale.x*32767)
     for(let i=0,j=0;i<n;i++,j+=3){
-      const m=matrices[joint.array[i]],x=verts[j],y=verts[j+1],z=verts[j+2]
+      const m=matrices[joint.array[i]].elements,x=verts[j],y=verts[j+1],z=verts[j+2]
       coords[j]=m[0]*x+m[4]*y+m[8]*z+m[12]+w/2
       coords[j+1]=h/2-m[1]*x-m[5]*y-m[9]*z-m[13]
       coords[j+2]=m[2]*x+m[6]*y+m[10]*z+m[14]

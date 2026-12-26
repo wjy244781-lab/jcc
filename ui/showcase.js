@@ -31,13 +31,13 @@ export function openModel(initial){
   const select=s=>root.querySelector(s)
   const view=select('.turntable'),stage=exhibitStage()
   stage.attach(select('.doll'))
-  let id,frame=0,angle,tilt,zoom,spin=false,hold=null,mode='idle',start=0,last=0
+  let id,frame=0,angle,tilt,zoom,spin=false,hold=null,mode='idle',start=0,last=0,dirty=false
   function paint(now){
-    const dt=Math.min(.1,(now-last)*.001)
+    const dt=clamp((now-last)*.001,0,.1)
     last=now
     if(spin)angle+=dt*.68
     const w=stage.width,h=stage.height
-    const elapsed=(now-start)*.001
+    const elapsed=Math.max(0,(now-start)*.001)
     const attack=mode==='skill'||mode==='attack'
     const action=attack?Math.min(1,elapsed%1.85/(mode==='skill'?1.15:.82)):0
     const scale=Math.min(w*.385,h*.349)
@@ -46,9 +46,24 @@ export function openModel(initial){
     stage.draw([{id,key:0,x:w*.5,y,size:scale*zoom,heading:angle,tilt,action,
       phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:mode==='skill'}])
   }
+  function schedule(){
+    if(!frame&&!document.hidden&&(dirty||user.motion||mode!=='idle'||spin))
+      frame=requestAnimationFrame(animate)
+  }
   function animate(t){
-    if((user.motion||mode!=='idle'||spin)&&!document.hidden&&t-last>(stage.renderer?16:55))paint(t)
-    frame=requestAnimationFrame(animate)
+    frame=0
+    // Spend fewer shadow passes on breathing poses. Keep touch rotation
+    // responsive and coalesce all pointer samples into one visible frame.
+    const interval=!stage.renderer?55:mode==='idle'&&!spin?32:16
+    if(dirty||t-last>interval)paint(t)
+    dirty=false
+    schedule()
+  }
+  function visibility(){
+    if(document.hidden){
+      cancelAnimationFrame(frame)
+      frame=0
+    }else schedule()
   }
   function controls(){
     select('[data-view=spin]').setAttribute('aria-pressed',String(spin))
@@ -57,6 +72,7 @@ export function openModel(initial){
     select('[data-view=plus]').disabled=zoom>=1.85
     select('[data-view=minus]').disabled=zoom<=.66
     paint(performance.now())
+    schedule()
   }
   function reset(){
     angle=-.31;tilt=.115;zoom=1;spin=false
@@ -119,15 +135,18 @@ export function openModel(initial){
     if(hold?.pointer!==e.pointerId)return
     angle=hold.angle+(e.clientX-hold.x)*.013
     tilt=clamp(hold.tilt-(e.clientY-hold.y)*.005,0,.73)
-    paint(performance.now())
+    dirty=true
+    schedule()
   }
   view.onlostpointercapture=()=>{hold=null}
   view.addEventListener('wheel',e=>{e.preventDefault();magnify(-Math.sign(e.deltaY)*.09)},{passive:false})
   const resize=new ResizeObserver(()=>{stage.resize();centerHero();paint(performance.now())})
   resize.observe(view)
   window.addEventListener('keydown',key,true)
+  document.addEventListener('visibilitychange',visibility)
   root.addEventListener('close',()=>{
     cancelAnimationFrame(frame)
+    document.removeEventListener('visibilitychange',visibility)
     window.removeEventListener('keydown',key,true)
     resize.disconnect()
     stage.clear()
@@ -135,5 +154,4 @@ export function openModel(initial){
   },{once:true})
   id=HEROES[initial]?initial:11
   reset();change(id)
-  frame=requestAnimationFrame(animate)
 }

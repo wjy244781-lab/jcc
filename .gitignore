@@ -6,3 +6,15 @@ dist/
 *.dat
 *.wav
 test-results/
+
+# Local Android SDK, intermediate outputs and private signing material
+.android-sdk/
+android/build/
+android/local.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.idsig
+*.aab
+*.pass

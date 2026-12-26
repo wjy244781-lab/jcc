@@ -2,19 +2,21 @@ import {user} from './profile.js'
 
 const bgm = new Audio('assets/clouds.mp3')
 bgm.loop=true
-let ctx
+let ctx,suspended=false
 export function volume() {
   bgm.volume=user.music/100
-  if(user.muted||!user.music||document.hidden) bgm.pause()
+  if(user.muted||!user.music||suspended||document.hidden) bgm.pause()
   else if(bgm.paused) bgm.play().catch(()=>{})
 }
 document.addEventListener('visibilitychange', volume)
+window.addEventListener('yunhaihide',()=>{suspended=true;volume()})
+window.addEventListener('yunhaishow',()=>{suspended=false;volume()})
 document.addEventListener('pointerdown',volume,{once:true})
 document.addEventListener('keydown',volume,{once:true})
 
 // Short interface and combat cues, with no external sample downloads.
 export function sound(type='tap'){
-  if(user.muted || !user.sound || document.hidden || !window.AudioContext)return
+  if(suspended || user.muted || !user.sound || document.hidden || !window.AudioContext)return
   try{
     ctx ||= new AudioContext()
     if(ctx.state==='suspended')ctx.resume().catch(()=>{})

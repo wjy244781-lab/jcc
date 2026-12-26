@@ -4,6 +4,37 @@ import {itemIcon,rarity} from './art.js'
 import {user} from './profile.js'
 
 let lastStop,held=null
+// Only schedule idle poses while their layer is visible. All modal roots
+// are direct children of body or #overlay; ignore internal HUD mutations.
+function idlePoses(paint,delay,cover){
+  let timeout,frame
+  function schedule(){
+    timeout=setTimeout(()=>{
+      frame=requestAnimationFrame(now=>{
+        if(!held)paint(now)
+        schedule()
+      })
+    },delay)
+  }
+  function cancel(){
+    clearTimeout(timeout)
+    cancelAnimationFrame(frame)
+  }
+  function update(){
+    cancel()
+    if(!document.hidden&&user.motion&&!document.querySelector(cover))schedule()
+  }
+  const observer=new MutationObserver(update)
+  observer.observe(document.body,{childList:true,attributeFilter:['class']})
+  observer.observe(document.getElementById('overlay'),{childList:true})
+  document.addEventListener('visibilitychange',update)
+  update()
+  return ()=>{
+    cancel()
+    observer.disconnect()
+    document.removeEventListener('visibilitychange',update)
+  }
+}
 export function dragModel(k,x,y){
   held=k==null?null:{k,x,y}
   document.querySelector('.prep-3d')?.dispatchEvent(new Event('hold'))
@@ -35,12 +66,16 @@ export function deployModels(g,selected) {
       state:{key,id:u.id,phase:u.uid*.72,heading:enemy?-.4:.46,selected:!enemy&&selected===pos,tilt:bench?.24:.44},
       star:u.star})
   }
-  let frame=0,origin,last=-1000
+  const states=members.map(m=>m.state)
+  let origin
   function layout(){
     stage.resize()
     origin=layer.getBoundingClientRect()
-    for(const m of members){
-      const box=m.slot.getBoundingClientRect()
+    // Finish measuring all slots before applying their styles. Otherwise
+    // each read after an earlier style mutation can force a new layout.
+    const boxes=members.map(m=>m.slot.getBoundingClientRect())
+    for(const [index,m] of members.entries()){
+      const box=boxes[index]
       const w=box.width,h=box.height
       m.x=box.left+w*.5-origin.left
       m.y=box.top+h*(m.bench?.9:.98)-origin.top
@@ -55,7 +90,6 @@ export function deployModels(g,selected) {
   }
   function paint(t){
     const dragging=!!held
-    const states=[]
     for(const m of members){
       const state=m.state
       const pick=dragging&&!m.enemy&&m.pos===held.k
@@ -70,15 +104,8 @@ export function deployModels(g,selected) {
         m.info.hidden=pick
         m.lastX=x;m.lastY=y
       }
-      states.push(state)
     }
     stage.draw(states)
-    last=t
-  }
-  function idle(t){
-    if(!document.hidden&&user.motion&&!held&&t-last>(stage.renderer?58:145)
-      &&!document.querySelector('.codex-library,.veil,.showcase'))paint(t)
-    frame=requestAnimationFrame(idle)
   }
   // Coalesce high-frequency touch samples into a single redraw per frame.
   let requested=0
@@ -89,10 +116,10 @@ export function deployModels(g,selected) {
   const resize=new ResizeObserver(layout)
   resize.observe(layer)
   layout()
-  frame=requestAnimationFrame(idle)
+  const stopIdle=idlePoses(paint,stage.renderer?58:145,'.codex-library,.veil,.showcase')
   lastStop=()=>{
     resize.disconnect()
-    cancelAnimationFrame(frame)
+    stopIdle()
     cancelAnimationFrame(requested)
     layer.removeEventListener('hold',onHold)
     // Keep uploaded geometry and reuse it on the next render.
@@ -111,9 +138,8 @@ export function previewModels(container){
   stage.attach(container)
   const boxes=Array.from(container.querySelectorAll('[data-preview]'))
   const draft=container.classList.contains('draft')
-  let states=[], frame, last=0
+  let states=[]
   const paint=now=>{
-    last=now
     for(const s of states)s.time=user.motion?now/1000:0
     stage.draw(states)
   }
@@ -128,18 +154,13 @@ export function previewModels(container){
     })
     paint(performance.now())
   }
-  function loop(now){
-    if(!document.hidden&&user.motion&&now-last>(stage.renderer?76:170)
-      &&!document.querySelector('.codex-library,.showcase'))paint(now)
-    frame=requestAnimationFrame(loop)
-  }
   const ro=new ResizeObserver(layout)
   ro.observe(container)
   layout()
-  frame=requestAnimationFrame(loop)
+  const stopIdle=idlePoses(paint,stage.renderer?76:170,'.codex-library,.showcase')
   stopPreview=()=>{
     ro.disconnect()
-    cancelAnimationFrame(frame)
+    stopIdle()
     stage.clear()
   }
 }

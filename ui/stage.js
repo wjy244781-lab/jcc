@@ -8,7 +8,7 @@ import {Studio} from './studio.js'
 class Stage{
   constructor(exhibit=false){
     this.canvas=document.createElement('canvas')
-    const context=this.canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'})
+    const context=this.canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true})
     if(context){
       this.renderer=new T.WebGLRenderer({canvas:this.canvas,context,alpha:true,antialias:true})
       this.renderer.setClearColor(0,0)
@@ -23,6 +23,7 @@ class Stage{
     this.actors=new Map()
   }
   attach(parent){
+    clearTimeout(this.reclaim)
     parent.appendChild(this.canvas)
     this.resize()
   }
@@ -33,8 +34,7 @@ class Stage{
     if(this.width===w&&this.height===h&&this.ratio===ratio)return
     this.width=w; this.height=h; this.ratio=ratio
     if(this.renderer){
-      this.renderer.setPixelRatio(ratio)
-      this.renderer.setSize(w,h,false)
+      this.renderer.setDrawingBufferSize(w,h,ratio)
     }else{
       this.canvas.width=w;this.canvas.height=h
     }
@@ -70,6 +70,21 @@ class Stage{
   clear(){
     for(const [key,actor] of this.actors)this.remove(key,actor)
     this.canvas.remove()
+    this.renderer?.renderLists.dispose()
+    // A round transition reattaches immediately. After closing a modal or
+    // leaving a match let the device reclaim the large detached framebuffers.
+    clearTimeout(this.reclaim)
+    this.reclaim=setTimeout(()=>{
+      if(this.canvas.isConnected)return
+      this.width=this.height=0
+      if(this.renderer){
+        this.renderer.setDrawingBufferSize(1,1,1)
+        this.studio?.target.dispose()
+      }else{
+        this.canvas.width=this.canvas.height=1
+        this.pixels=this.depth=this.coords=this.light=null
+      }
+    },2500)
   }
 }
 let board,viewer,preview

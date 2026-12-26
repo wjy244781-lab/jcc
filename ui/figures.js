@@ -5,10 +5,28 @@ import {sculptHead} from './heads.js'
 import {equipModel} from './arsenal.js'
 
 const cache=new Map()
+// Keep a recent line-up warm, but do not retain 64 GPU buffers in each
+// renderer after browsing the gallery. A mesh may be live on multiple stages.
+const maxCached=24
+const users=new WeakMap()
+function trimCache(keep){
+  if(cache.size<=maxCached)return
+  for(const [id,{geo}] of cache){
+    if(geo===keep||users.get(geo))continue
+    cache.delete(id)
+    geo.dispose()
+    if(cache.size<=maxCached)break
+  }
+}
 // Each vertex has a single, rigid joint. Store it locally instead of repeating
 // the mesh every frame. One draw per unit, including its weapon and ornaments.
 export function modelData(id) {
-  if (cache.has(id)) return cache.get(id)
+  if(cache.has(id)){
+    const data=cache.get(id)
+    cache.delete(id)
+    cache.set(id,data)
+    return data
+  }
   const p=palette(id), r=createRig()
   sculptBody(r,p)
   sculptHead(r,p)
@@ -60,6 +78,7 @@ export function modelData(id) {
   geo.setAttribute('joint',new T.BufferAttribute(joints,1))
   const data={geo,p,type}
   cache.set(id,data)
+  trimCache(geo)
   return data
 }
 
@@ -141,6 +160,7 @@ void main(){
 export class Figurine {
   constructor(id,studio){
     const {p,type,geo}=modelData(id)
+    users.set(geo,(users.get(geo)||0)+1)
     this.p=p
     this.type=type
     this.rig=createRig()
@@ -177,5 +197,12 @@ export class Figurine {
     mesh.scale.setScalar(size*(1-fall*.92))
     mesh.visible=fall<1
   }
-  dispose(){ this.mesh.material.dispose() }
+  dispose(){
+    if(this.disposed)return
+    this.disposed=true
+    const {geometry,material}=this.mesh
+    material.dispose()
+    users.set(geometry,users.get(geometry)-1)
+    trimCache()
+  }
 }

@@ -43,15 +43,15 @@
 .bag{max-height:37%;min-height:4.95em;border-top:1px solid var(--line);padding-top:.44em}
 .bag>button{padding:0 0 .5em;font-size:1em;border:none}
 .bag>button small{margin-right:auto}
-.goods{display:grid;grid-template-columns:repeat(5,1fr);gap:.25em}
+.goods{overscroll-behavior:contain;display:grid;grid-template-columns:repeat(5,1fr);gap:.25em}
 .goods button{aspect-ratio:1;touch-action:none}
 .goods small{grid-column:1/-1}
 .goods .chosen,.targets .chosen{outline:2px solid var(--gold);outline-offset:-1px;box-shadow:0 0 9px #f5c369}
-.itemsel,.unit-info{flex:1;font-size:.95em}.itemsel .ib,.unit-info .ib{float:right}
+.itemsel,.unit-info{flex:1;font-size:.95em;overscroll-behavior:contain;scroll-padding-block:2.1em 3em}.itemsel .ib,.unit-info .ib{float:right}
 .itemsel h3,.unit-info h3{color:var(--gold);margin:0 0 .3em}
 .unit-info h3 small{color:var(--gold)}
 .unit-info p,.itemsel p{line-height:1.6;margin:.4em 0;font-size:.94em}
-.statsline{margin:.7em 0;font-size:.92em}
+.statsline{display:grid;grid-template-columns:repeat(2,auto);gap:.08em .25em;margin:.7em 0;font-size:.92em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .operate{margin-top:1em;justify-content:space-around;gap:.3em}
 .operate button{padding:.5em .2em;flex:1;font-size:.94em}
 .unwear{width:100%;gap:.4em;padding:.3em 0}
@@ -168,7 +168,7 @@
  .stage{gap:.62em}.stage strong{font-size:1.38em}
  .controls{bottom:1.5%;padding:.52em 2em}
  .unit-info h3,.itemsel h3{font-size:1.1em}
- .operate{position:sticky;bottom:0;background:var(--panel)}
+ .operate{position:sticky;bottom:0;background:var(--panel);box-shadow:0 -.22em .42em var(--panel)}
 }
 @media(max-aspect-ratio:6/5){
  .arena{--ui:clamp(10px,1.25vw,14px)}
@@ -207,24 +207,31 @@
  .playing .bag{display:none}
  .goods{display:flex;align-items:center;gap:.4em;height:100%;overflow-x:auto}
  .goods button{height:82%}.bag>button{flex:none;width:auto;font-size:.94em;padding:0}
- .leftbar:has(.unit-info),.leftbar:has(.itemsel){height:auto;max-height:24%;z-index:8;top:7%;background:#061923f5;padding:.6em}
+ .arena .leftbar.inspecting{height:auto;max-height:25%;top:6.55%;width:86%;background:#061923fa;padding:.48em .55em;z-index:8}
  .unit-info,.itemsel{font-size:1em}
- .unit-info h3,.unit-info>small,.unit-info p,.unit-info .statsline,.unit-info .mint{display:inline;margin:0 .56em 0 0}
- .statsline br{display:none}
+ .unit-info h3,.unit-info>small,.unit-info .mint{display:inline;margin:0 .45em 0 0}
+ .unit-info p{display:inline;margin:0}
+ .unit-info .statsline{grid-template-columns:repeat(4,auto);gap:.35em;margin:.4em 0;padding-block:.28em;border-block:1px solid var(--line);color:#c5d9d8}
+ .unit-info .mint,.unit-info .gold{min-height:2em}
+ .unit-info .gold{display:block}
+ .unit-info .ib,.itemsel .ib{font-size:1.2em}
  .unit-info .unwear{display:inline-flex;width:auto;margin-right:.82em}
- .operate{justify-content:flex-end;margin-top:.3em}
- .operate button{flex:0 0 8em}
+ .operate{justify-content:flex-end;margin-top:.35em;position:sticky;bottom:0;background:var(--panel);gap:.55em;z-index:1;box-shadow:0 -.22em .42em var(--panel)}
+ .operate button{flex:1;min-height:2.75em;font-size:1.02em}
  .bench{width:98%;left:1%;bottom:34%;height:6.5%;padding:.16em;gap:.15em}
  .dock{height:28.2%;padding:.18em 1%;display:block}
  .eco{flex-direction:row;align-items:center;gap:.6em;position:absolute;top:1.8%;left:2%;width:96%;height:17%;justify-content:space-between}
- .eco button{height:94%;width:32%;padding:0 .55em;gap:.25em;font-size:1.08em}
- .levelbox{gap:.5em}.xpbar{display:none}
+ .eco button{height:96%;width:34%;padding:0 .48em;gap:.18em;font-size:1.04em;white-space:nowrap}
+ .levelbox{gap:.5em;white-space:nowrap}.xpbar{display:none}
  .storefront{position:absolute;top:19%;height:58%;width:98%}
- .market-top{height:25%;font-size:.82em}
- .balance{left:59%}.lock{gap:.5em}
- .rates{font-size:1em;gap:.52em}
+ .market-top{height:25%;font-size:.86em}
+ .balance{position:static;transform:none;padding-inline:.4em;font-size:1.38em}
+ .balance:active:not(:disabled){transform:scale(.98)}
+ .lock{gap:.5em}.lock button{height:100%;min-width:4.7em;font-size:1.1em}
+ .rates span{white-space:nowrap}
+ .rates{font-size:1em;gap:.43em}
  .shop{height:74%;gap:.25em}
- .cardname{white-space:nowrap;font-size:1em}.cardname .coin{display:none}
+ .cardname{white-space:nowrap;font-size:1em}.cardname .coin{font-size:.72em;margin-right:.18em}
  .cardname span{font-size:.95em}
  .cardtraits{display:none}
  .offer .cover .portrait{width:100%;height:auto}
@@ -234,7 +241,8 @@
  .ready>button:last-child{width:29%;font-size:1em}
  .drop-sell{height:28%}
  .hint{top:30%;white-space:nowrap;font-size:.96em}
- .controls{width:92%;justify-content:center;bottom:8%;font-size:1.24em;gap:1.64em;padding:1em .2em}
+ .controls{width:92%;justify-content:space-evenly;bottom:8%;font-size:1.24em;gap:.24em;padding:.28em .2em}
+ .controls button{min-width:3.7em;min-height:3em}
  .trio{flex-direction:column;gap:.5em}.trio>div{flex-direction:row}
  .trio .selection{gap:.25em;padding:.85em}.trio .selection span{display:none}
  .trio .soft{flex-direction:column;font-size:.92em;padding:.44em}
@@ -252,4 +260,49 @@
 .schedule .now{border-color:var(--mint);color:var(--mint);background:#0c595c}
 .chronicle{max-height:52vh;overflow:auto}
 .chronicle .feat>span{min-width:4em}
-@media(max-aspect-ratio:1/1){.suggest span{display:none}.suggest .ic{margin:0}.hud-end{gap:.3em}.hud-end .ib{width:1.45em}.opponent{font-size:.84em}}
+@media(max-aspect-ratio:1/1){
+ .suggest span{display:none}.suggest .ic{margin:0}
+ .hud .ib,.hud .suggest{width:7.5vw;height:100%;font-size:1.1em}
+ .hud .hud-end{height:100%;gap:0}
+ .hud .stage{left:31.5%;width:27%}
+ .hud .opponent{left:46%;width:22%;height:100%;display:block;font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .hud .opponent .ic{display:none}
+ .lock button{min-height:2.2em}
+}
+@media(max-width:380px) and (orientation:portrait){
+ .eco button .ic{display:none}
+ .levelbox{gap:.3em;font-size:.96em}
+ .rates{font-size:.92em;gap:.32em}
+ .lock{gap:.25em}
+ .lock button{min-width:auto}
+ .lock button svg{display:none}
+ .balance{padding-inline:.2em;font-size:1.29em}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .hud .ib,.hud .suggest,.hud-end{height:100%}
+ .hud .ib{width:2.55em}
+ .leftbar.inspecting{width:17.9%;left:.8%}
+ .inspecting .bag{min-height:4em;max-height:28%}
+ .unit-info .statsline{margin:.23em 0}
+ .unit-info h3{margin:0}
+ .unit-info .mint{margin-right:.25em}
+ .unit-info p{display:inline;line-height:1.5}
+ .unit-info .gold{display:block}
+ .unit-info .operate{margin-top:.36em}
+ .operate button{white-space:nowrap;min-height:2.48em;gap:.18em}
+ .operate .danger{flex:1.5}
+ .operate .coin{margin:0}
+ .controls{gap:.7em;padding:.1em 1em}
+ .controls button{height:2.64em;min-width:4.15em}
+ .levelbox{line-height:1.2}
+ .eco button{height:32%}
+ .cardtraits{font-size:.82em;line-height:1.2;top:4%}
+ .lock button{padding-inline:.35em;min-height:1.9em}
+}
+@media(max-height:400px) and (orientation:landscape){
+ .cardtraits{font-size:clamp(8px,2.35vh,.85em);line-height:1.1}
+ .cardname{padding-block:0;line-height:1.25}
+ .ready>span{line-height:1.15}
+ .ready>.primary{height:41%}
+ .ready>button:last-child{height:34%}
+}

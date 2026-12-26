@@ -385,12 +385,17 @@
   }
   .yb-head { height: 48px }
   .yb-cards { grid-template-columns: repeat(auto-fill,minmax(68px,1fr)) }
-  .yb-card .yb-pin { width: 23px; height: 23px; top: 3px; right: 3px }
+  .yb-card .yb-pin { width: 28px; height: 28px; top: 2px; right: 2px }
   .yb-tools :is(input,select) { font-size: 12px }
   .yb-banner { float: left; flex-direction: row; padding: 0; margin: 0 .7em .5em 0; background: none; border: none }
   .yb-banner .yb-face { width: 50px; mask-image: none; border: 1px solid var(--yb-rarity) }
   .yb-banner h3 { font-size: 1.3em }
-  .yb-side .yb-banner + .yb-row { margin-top: 0 }
+  .codex-library[data-page="heroes"] .yb-side { flex-basis: 44%; padding-top: 5px }
+  .yb-side .yb-action.model-open { width: calc(100% - 142px); float: right; margin: 1em 0 .5em; font-size: .89em; padding: .75em .15em }
+  .yb-side .model-open + .yb-row { clear: both; margin-top: 0 }
+  .codex-library[data-page="heroes"] .yb-side > :is(.yb-stats,h4,p,[data-toggle]) { margin-top: .45em }
+  .codex-library[data-page="heroes"] .yb-side p { line-height: 1.58 }
+  .yb-foot :is(.yb-targets,.yb-clear) { min-height: 2.8em }
   .yb-stats { clear: both; padding-block: .5em; gap: 4px }
   .yb-stats div { display: flex }
   .yb-keys { font-size: .94em }

@@ -143,3 +143,29 @@ test('同名棋子共享网格但状态独立，退场、复用及销毁不会�
   assert.deepEqual(frame(second, {}), still)
   second.dispose()
 })
+
+test('浏览整个图鉴时释放冷门网格，始终保留场上与其他窗口共用的网格', () => {
+  const active = new Figurine(0), preview = new Figurine(0)
+  const retained = new Set()
+  function fetch(id) {
+    const { geo } = modelData(id)
+    if (!retained.has(geo)) {
+      retained.add(geo)
+      geo.addEventListener('dispose', () => retained.delete(geo))
+    }
+    return geo
+  }
+  const first = fetch(0)
+  preview.dispose()
+  preview.dispose() // A second cleanup cannot unpin the copy on the board.
+  const unused = fetch(1)
+  for (const { id } of HEROES.slice(2)) fetch(id)
+  assert.ok(retained.has(first))
+  assert.ok(!retained.has(unused))
+  assert.ok(retained.size <= 24)
+  assert.equal(fetch(0), first)
+  assert.notEqual(fetch(1), unused)
+  active.dispose()
+  for (const { id } of HEROES.slice(2)) fetch(id)
+  assert.ok(!retained.has(first))
+})
