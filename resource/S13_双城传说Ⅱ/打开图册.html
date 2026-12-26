@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>双城传说Ⅱ · S13 弈子画册</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#07141e;--paper:#ecede9;--muted:#9db1bc;--metal:#e4c58a;--line:#29404c;--serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",STSong,SimSun,serif;--sans:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+body{margin:0;background:radial-gradient(ellipse 65% 460px at 66% 0,#15394666,transparent),var(--ink);color:var(--paper);font:15px/1.5 var(--sans);min-height:100vh}
+button,input,a{font:inherit;color:inherit}button{background:none;cursor:pointer;border:0;padding:0}button,a,input{-webkit-tap-highlight-color:transparent}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--metal);outline-offset:3px}
+button:disabled{opacity:.35;cursor:default}svg{display:block;flex-shrink:0}h1,h2,p,figure{margin:0}
+main{max-width:1540px;padding:0 clamp(16px,4.5vw,74px) 50px;margin:auto}
+header{padding:clamp(26px,4vw,60px) 0 25px;display:flex;align-items:center;gap:22px;border-bottom:1px solid #ad976344}
+.seal{width:74px;color:var(--metal)}.series,.micro{color:var(--metal);font-size:12px;letter-spacing:.19em}
+h1,h2{font-family:var(--serif);font-weight:700;line-height:1.25}h1{font-size:clamp(31px,3.6vw,50px);letter-spacing:.09em;margin-top:6px}
+.intro{margin-left:auto;text-align:right;align-self:flex-end;color:var(--muted);font-size:13px;line-height:2}
+.intro strong{font-size:16px;color:#e3edf0;font-weight:500;letter-spacing:.06em}
+.tools,.filters,.modes,.lookup,.summary,footer,.actions,.brief,.pager{display:flex;align-items:center}
+.tools{gap:14px;padding:22px 0 16px;flex-wrap:wrap}
+.filters{gap:5px;flex-wrap:wrap;flex:1 0 auto}
+.filters button,.modes button{border:1px solid transparent;font-size:14px;min-height:38px;padding:6px 13px;border-radius:6px;color:#b2c5cd;white-space:nowrap}
+.filters button:hover,.modes button:hover,.nav:hover:not(:disabled),.cross:hover{color:#fff;background:#e2eff50c}
+.filters [aria-pressed=true]{color:#ffe0aa;border-color:#957d51;background:#ad8c471f}
+.modes{border:1px solid var(--line);border-radius:8px;padding:3px}
+.modes button{min-height:30px;padding:4px 12px}
+.modes [aria-pressed=true]{color:#f2f6f8;background:#224352}
+.lookup{gap:8px;padding:0 11px;border:1px solid var(--line);border-radius:8px;height:40px;color:var(--muted);background:#07131d80}
+.lookup:focus-within{border-color:var(--metal)}.lookup input{width:170px;min-width:0;padding:0 3px;outline:none;border:0;background:transparent;font-size:14px;color:#fff}
+.lookup input::placeholder{color:#90a8b3}
+.summary{justify-content:space-between;padding:0 0 15px;gap:8px;color:var(--muted);font-size:13px}.summary b{color:var(--metal);font-weight:500;font-variant-numeric:tabular-nums}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:clamp(11px,1.4vw,20px)}
+.card{display:block;position:relative;min-width:0;background:#0e2330;border:1px solid var(--line);overflow:hidden;border-radius:8px;text-align:left;transition:border-color .2s,box-shadow .2s}
+.card:hover,.card:focus-visible{border-color:var(--accent);box-shadow:0 6px 24px #0004}
+.art{display:block;aspect-ratio:1;background:linear-gradient(140deg,#132e39,#10202c);overflow:hidden;border-bottom:2px solid var(--accent)}
+.long .art{aspect-ratio:2/3}.art img{display:block;width:100%;height:100%;object-fit:contain;transition:transform .32s}.card:hover .art img{transform:scale(1.035)}.long .card:hover img{transform:none}
+.caption{display:flex;align-items:center;gap:6px;justify-content:space-between;padding:12px 11px}
+.name{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wide .name{font-size:14px}
+.cost{flex:none;font-size:12px;line-height:1;color:var(--accent);display:inline-flex;align-items:center;gap:5px}
+.cost:before{content:"";width:6px;height:6px;display:inline-block;transform:rotate(45deg);background:currentColor}
+#empty{text-align:center;padding:72px 0;color:var(--muted)}#reset{display:block;color:var(--metal);margin:16px auto;padding:6px 14px;border:1px solid #957d51;border-radius:5px}
+footer{justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:18px;margin-top:32px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+footer button{color:var(--metal);padding:6px}
+body:has(dialog[open]){overflow:hidden}
+dialog{background:#0a1d29;color:var(--paper);padding:0;border:1px solid #536468;border-radius:14px;max-width:none;width:min(820px,95vw);max-height:95vh;max-height:95dvh;box-shadow:0 20px 90px #0009;overscroll-behavior:contain}
+dialog::backdrop{background:#02090fe0;backdrop-filter:blur(6px)}
+.panel{padding:clamp(14px,2.1vw,28px)}
+.brief{gap:12px;flex-wrap:wrap}.brief h2{font-size:clamp(24px,3vw,32px);letter-spacing:.04em}.brief .cost{font-size:14px}.cross{width:38px;height:38px;display:grid;place-items:center;margin-left:auto;color:#ccdae1;border-radius:50%}
+#traits{color:var(--muted);margin-top:6px;font-size:14px}
+.pair{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);align-items:center;gap:clamp(12px,2vw,28px);margin:20px 0}
+figure a{display:block;position:relative;max-width:100%;margin:auto;text-decoration:none;color:#bfd0d6}
+figure a:hover{color:var(--metal)}.pair img{width:100%;display:block;background:#112837;object-fit:contain;border-radius:6px;border:1px solid var(--line)}
+#portrait img{aspect-ratio:1}#bodyart img{aspect-ratio:2/3}#portrait{width:min(100%,52vh)}#bodyart{width:min(100%,40vh)}
+figure span{display:flex;align-items:center;justify-content:center;gap:8px;padding-top:9px;font-size:13px}
+.actions{justify-content:space-between;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
+.nav{min-height:38px;display:flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid #395260;border-radius:6px;font-size:14px}
+.pager{gap:10px;color:var(--metal);font-variant-numeric:tabular-nums;font-size:14px}
+@media(max-width:1050px){.filters{flex-basis:100%}.lookup{flex:1}.lookup input{width:100%}}
+@media(max-width:660px){
+header{gap:12px;flex-wrap:wrap;padding-bottom:16px}.seal{width:50px}.intro{margin:0;text-align:left;display:flex;align-items:baseline;justify-content:space-between;width:100%;font-size:11px;line-height:1.6}.intro strong{font-size:14px}
+.tools{gap:12px;padding-top:16px}.filters{gap:2px;justify-content:space-between}.filters button{padding:5px clamp(4px,1.4vw,10px);font-size:13px;min-height:34px}.lookup{min-width:120px;padding:0 7px}.lookup input{font-size:14px}.modes button{font-size:13px;padding:4px 8px}
+.summary{font-size:12px}#gallery{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.caption{padding:10px 8px}.name{font-size:15px}.wide .name{font-size:13px}.wide .cost:before{display:none}.cost{font-size:11px}
+.pair{margin:18px 0}.brief{gap:8px}.brief .cost{font-size:12px}.nav{padding:6px 8px;font-size:13px}.series{font-size:11px}footer{font-size:11px}.pager{font-size:13px}
+}
+@media(max-width:348px){.filters{justify-content:flex-start}.filters button{padding:3px 4px;font-size:12px}#gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.wide .name{font-size:11px}.brief h2{font-size:20px}.cross{width:30px}.caption{padding:8px 5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg class="seal" aria-hidden="true" viewBox="0 0 78 88" fill="none" stroke="currentColor" stroke-width="1.35">
+    <path d="M39 2 75 23V65L39 86 3 65V23Z M39 9 69 27V61L39 79 9 61V27Z" opacity=".72"/>
+    <circle cx="39" cy="44" r="24" stroke-dasharray="30 7.7"/>
+    <path d="M39 12 54 44 39 76 24 44ZM9 44H69M39 2V86" />
+    <path d="M39 26 47 44 39 62 31 44Z" fill="#24778b"/><path d="M39 30V57L44 44Z" fill="#a5ede7" stroke="none"/>
+  </svg>
+  <div><p class="series">金铲铲之战　/　S13</p><h1>双城传说Ⅱ</h1></div>
+  <div class="intro"><strong>弈子画册 · <span id="total"></span> 位角色</strong><p>AI 同人绘制 · 非官方原画</p></div>
+</header>
+<section class="tools" aria-label="浏览与筛选">
+  <div class="filters" id="costs" role="group" aria-label="按费用筛选"></div>
+  <label class="lookup"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" id="query" placeholder="搜索名字或羁绊" aria-label="搜索名字或羁绊" autocomplete="off">
+  </label>
+  <div class="modes" role="group" aria-label="图片类型"><button id="avatars" aria-pressed="true">头像</button><button id="bodies" aria-pressed="false">全身图</button></div>
+</section>
+<div class="summary"><span id="count" aria-live="polite"></span><span>点击角色对照头像与全身图</span></div>
+<section id="gallery" aria-label="弈子列表"></section>
+<div id="empty" hidden>没有找到符合条件的弈子<button id="reset">清除筛选</button></div>
+<footer><span>解压后请保留画册与图片文件夹的相对位置。</span><button id="topBtn">回到顶部 ↑</button></footer>
+</main>
+<dialog id="viewer" aria-labelledby="hero">
+  <div class="panel">
+    <div class="brief"><h2 id="hero"></h2><span class="cost" id="tier"></span>
+      <button class="cross" id="closeBtn" aria-label="关闭" title="关闭（Esc）" autofocus><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+    </div>
+    <p id="traits"></p>
+    <div class="pair">
+      <figure><a id="portrait" target="_blank" rel="noopener"><img alt=""><span>头像 ↗</span></a></figure>
+      <figure><a id="bodyart" target="_blank" rel="noopener"><img alt=""><span>全身图 ↗</span></a></figure>
+    </div>
+    <div class="actions">
+      <button class="nav" id="prev" title="上一位（←）">← 上一位</button>
+      <span id="position" class="pager" aria-live="polite"></span>
+      <button class="nav" id="next" title="下一位（→）">下一位 →</button>
+    </div>
+  </div>
+</dialog>
+<script>
+const roster=[{"id":1,"name":"阿木木","cost":1,"traits":"海克斯机械、监察","full":"全身图/1费/01_阿木木.png","avatar":"头像/1费/01_阿木木.png"},{"id":2,"name":"德莱厄斯","cost":1,"traits":"铁血征服者、监察","full":"全身图/1费/02_德莱厄斯.png","avatar":"头像/1费/02_德莱厄斯.png"},{"id":3,"name":"德莱文","cost":1,"traits":"铁血征服者、搏击手","full":"全身图/1费/03_德莱文.png","avatar":"头像/1费/03_德莱文.png"},{"id":4,"name":"艾瑞莉娅","cost":1,"traits":"蓝发小队、哨兵","full":"全身图/1费/04_艾瑞莉娅.png","avatar":"头像/1费/04_艾瑞莉娅.png"},{"id":5,"name":"拉克丝","cost":1,"traits":"皮城学院、法师","full":"全身图/1费/05_拉克丝.png","avatar":"头像/1费/05_拉克丝.png"},{"id":6,"name":"麦迪","cost":1,"traits":"执法官、狙神","full":"全身图/1费/06_麦迪.png","avatar":"头像/1费/06_麦迪.png"},{"id":7,"name":"莫甘娜","cost":1,"traits":"黑色玫瑰、先知","full":"全身图/1费/07_莫甘娜.png","avatar":"头像/1费/07_莫甘娜.png"},{"id":8,"name":"爆爆","cost":1,"traits":"家人、极客、伏击专家","full":"全身图/1费/08_爆爆.png","avatar":"头像/1费/08_爆爆.png"},{"id":9,"name":"辛吉德","cost":1,"traits":"炼金男爵、哨兵","full":"全身图/1费/09_辛吉德.png","avatar":"头像/1费/09_辛吉德.png"},{"id":10,"name":"斯特卜","cost":1,"traits":"执法官、格斗家","full":"全身图/1费/10_斯特卜.png","avatar":"头像/1费/10_斯特卜.png"},{"id":11,"name":"特朗德尔","cost":1,"traits":"极客、格斗家","full":"全身图/1费/11_特朗德尔.png","avatar":"头像/1费/11_特朗德尔.png"},{"id":12,"name":"薇古丝","cost":1,"traits":"蓝发小队、先知","full":"全身图/1费/12_薇古丝.png","avatar":"头像/1费/12_薇古丝.png"},{"id":13,"name":"蔚奥莱","cost":1,"traits":"家人、搏击手","full":"全身图/1费/13_蔚奥莱.png","avatar":"头像/1费/13_蔚奥莱.png"},{"id":14,"name":"婕拉","cost":1,"traits":"试验品、法师","full":"全身图/1费/14_婕拉.png","avatar":"头像/1费/14_婕拉.png"},{"id":15,"name":"阿卡丽","cost":2,"traits":"蓝发小队、迅击战士","full":"全身图/2费/15_阿卡丽.png","avatar":"头像/2费/15_阿卡丽.png"},{"id":16,"name":"卡蜜尔","cost":2,"traits":"执法官、伏击专家","full":"全身图/2费/16_卡蜜尔.png","avatar":"头像/2费/16_卡蜜尔.png"},{"id":17,"name":"蕾欧娜","cost":2,"traits":"皮城学院、哨兵","full":"全身图/2费/17_蕾欧娜.png","avatar":"头像/2费/17_蕾欧娜.png"},{"id":18,"name":"魔腾","cost":2,"traits":"海克斯机械、迅击战士","full":"全身图/2费/18_魔腾.png","avatar":"头像/2费/18_魔腾.png"},{"id":19,"name":"范德尔","cost":2,"traits":"家人、监察","full":"全身图/2费/19_范德尔.png","avatar":"头像/2费/19_范德尔.png"},{"id":20,"name":"芮尔","cost":2,"traits":"铁血征服者、哨兵、先知","full":"全身图/2费/20_芮尔.png","avatar":"头像/2费/20_芮尔.png"},{"id":21,"name":"烈娜塔","cost":2,"traits":"炼金男爵、先知","full":"全身图/2费/21_烈娜塔.png","avatar":"头像/2费/21_烈娜塔.png"},{"id":22,"name":"瑟提","cost":2,"traits":"蓝发小队、格斗家、搏击手","full":"全身图/2费/22_瑟提.png","avatar":"头像/2费/22_瑟提.png"},{"id":23,"name":"崔丝塔娜","cost":2,"traits":"外交官、炮手","full":"全身图/2费/23_崔丝塔娜.png","avatar":"头像/2费/23_崔丝塔娜.png"},{"id":24,"name":"厄加特","cost":2,"traits":"试验品、搏击手、炮手","full":"全身图/2费/24_厄加特.png","avatar":"头像/2费/24_厄加特.png"},{"id":25,"name":"弗拉基米尔","cost":2,"traits":"黑色玫瑰、监察、法师","full":"全身图/2费/25_弗拉基米尔.png","avatar":"头像/2费/25_弗拉基米尔.png"},{"id":26,"name":"泽丽","cost":2,"traits":"野火帮、狙神","full":"全身图/2费/26_泽丽.png","avatar":"头像/2费/26_泽丽.png"},{"id":27,"name":"吉格斯","cost":2,"traits":"极客、统领","full":"全身图/2费/27_吉格斯.png","avatar":"头像/2费/27_吉格斯.png"},{"id":28,"name":"洛里斯","cost":3,"traits":"执法官、哨兵","full":"全身图/3费/28_洛里斯.png","avatar":"头像/3费/28_洛里斯.png"},{"id":29,"name":"布里茨","cost":3,"traits":"海克斯机械、统领","full":"全身图/3费/29_布里茨.png","avatar":"头像/3费/29_布里茨.png"},{"id":30,"name":"卡西奥佩娅","cost":3,"traits":"黑色玫瑰、统领","full":"全身图/3费/30_卡西奥佩娅.png","avatar":"头像/3费/30_卡西奥佩娅.png"},{"id":31,"name":"荏妮","cost":3,"traits":"炼金男爵、格斗家","full":"全身图/3费/31_荏妮.png","avatar":"头像/3费/31_荏妮.png"},{"id":32,"name":"伊泽瑞尔","cost":3,"traits":"皮城学院、蓝发小队、炮手","full":"全身图/3费/32_伊泽瑞尔.png","avatar":"头像/3费/32_伊泽瑞尔.png"},{"id":33,"name":"普朗克","cost":3,"traits":"极客、双形战士、搏击手","full":"全身图/3费/33_普朗克.png","avatar":"头像/3费/33_普朗克.png"},{"id":34,"name":"史密奇","cost":3,"traits":"炼金男爵、伏击专家","full":"全身图/3费/34_史密奇.png","avatar":"头像/3费/34_史密奇.png"},{"id":35,"name":"克格莫","cost":3,"traits":"海克斯机械、狙神","full":"全身图/3费/35_克格莫.png","avatar":"头像/3费/35_克格莫.png"},{"id":36,"name":"娜美","cost":3,"traits":"外交官、法师","full":"全身图/3费/36_娜美.png","avatar":"头像/3费/36_娜美.png"},{"id":37,"name":"努努和威朗普","cost":3,"traits":"试验品、格斗家、先知","full":"全身图/3费/37_努努和威朗普.png","avatar":"头像/3费/37_努努和威朗普.png"},{"id":38,"name":"斯维因","cost":3,"traits":"铁血征服者、双形战士、法师","full":"全身图/3费/38_斯维因.png","avatar":"头像/3费/38_斯维因.png"},{"id":39,"name":"崔斯特","cost":3,"traits":"执法官、迅击战士","full":"全身图/3费/39_崔斯特.png","avatar":"头像/3费/39_崔斯特.png"},{"id":40,"name":"刀疤","cost":3,"traits":"野火帮、监察","full":"全身图/3费/40_刀疤.png","avatar":"头像/3费/40_刀疤.png"},{"id":41,"name":"安蓓萨","cost":4,"traits":"外交官、铁血征服者、迅击战士","full":"全身图/4费/41_安蓓萨.png","avatar":"头像/4费/41_安蓓萨.png"},{"id":42,"name":"库奇","cost":4,"traits":"极客、炮手","full":"全身图/4费/42_库奇.png","avatar":"头像/4费/42_库奇.png"},{"id":43,"name":"艾克","cost":4,"traits":"野火帮、极客、伏击专家","full":"全身图/4费/43_艾克.png","avatar":"头像/4费/43_艾克.png"},{"id":44,"name":"伊莉丝","cost":4,"traits":"黑色玫瑰、双形战士、格斗家","full":"全身图/4费/44_伊莉丝.png","avatar":"头像/4费/44_伊莉丝.png"},{"id":45,"name":"盖伦","cost":4,"traits":"外交官、监察","full":"全身图/4费/45_盖伦.png","avatar":"头像/4费/45_盖伦.png"},{"id":46,"name":"黑默丁格","cost":4,"traits":"皮城学院、先知","full":"全身图/4费/46_黑默丁格.png","avatar":"头像/4费/46_黑默丁格.png"},{"id":47,"name":"希尔科","cost":4,"traits":"炼金男爵、统领","full":"全身图/4费/47_希尔科.png","avatar":"头像/4费/47_希尔科.png"},{"id":48,"name":"图奇","cost":4,"traits":"试验品、狙神","full":"全身图/4费/48_图奇.png","avatar":"头像/4费/48_图奇.png"},{"id":49,"name":"蔚","cost":4,"traits":"执法官、搏击手","full":"全身图/4费/49_蔚.png","avatar":"头像/4费/49_蔚.png"},{"id":50,"name":"佐伊","cost":4,"traits":"蓝发小队、法师","full":"全身图/4费/50_佐伊.png","avatar":"头像/4费/50_佐伊.png"},{"id":51,"name":"蒙多医生","cost":4,"traits":"试验品、统领","full":"全身图/4费/51_蒙多医生.png","avatar":"头像/4费/51_蒙多医生.png"},{"id":52,"name":"俄洛伊","cost":4,"traits":"蓝发小队、哨兵","full":"全身图/4费/52_俄洛伊.png","avatar":"头像/4费/52_俄洛伊.png"},{"id":53,"name":"杰斯","cost":5,"traits":"皮城学院、双形战士","full":"全身图/5费/53_杰斯.png","avatar":"头像/5费/53_杰斯.png"},{"id":54,"name":"金克丝","cost":5,"traits":"蓝发小队、伏击专家","full":"全身图/5费/54_金克丝.png","avatar":"头像/5费/54_金克丝.png"},{"id":55,"name":"凯特琳","cost":5,"traits":"执法官、狙神","full":"全身图/5费/55_凯特琳.png","avatar":"头像/5费/55_凯特琳.png"},{"id":56,"name":"兰博","cost":5,"traits":"极客、哨兵、机械公敌","full":"全身图/5费/56_兰博.png","avatar":"头像/5费/56_兰博.png"},{"id":57,"name":"乐芙兰","cost":5,"traits":"黑色玫瑰、法师","full":"全身图/5费/57_乐芙兰.png","avatar":"头像/5费/57_乐芙兰.png"},{"id":58,"name":"玛尔扎哈","cost":5,"traits":"海克斯机械、先知","full":"全身图/5费/58_玛尔扎哈.png","avatar":"头像/5费/58_玛尔扎哈.png"},{"id":59,"name":"莫德凯撒","cost":5,"traits":"铁血征服者、统领","full":"全身图/5费/59_莫德凯撒.png","avatar":"头像/5费/59_莫德凯撒.png"},{"id":60,"name":"塞薇卡","cost":5,"traits":"炼金男爵、搏击手、百变铁手","full":"全身图/5费/60_塞薇卡.png","avatar":"头像/5费/60_塞薇卡.png"},{"id":61,"name":"维克托","cost":6,"traits":"机械先驱","full":"全身图/6费/61_维克托.png","avatar":"头像/6费/61_维克托.png"},{"id":62,"name":"梅尔","cost":6,"traits":"放逐法师","full":"全身图/6费/62_梅尔.png","avatar":"头像/6费/62_梅尔.png"},{"id":63,"name":"沃里克","cost":6,"traits":"试验品、祖安怒兽","full":"全身图/6费/63_沃里克.png","avatar":"头像/6费/63_沃里克.png"}];
+const $=id=>document.getElementById(id);
+const colors=['','#b8c6cd','#75d5a3','#73baff','#cd9cff','#efca7d','#ff928d'];
+let visible=[],cost=0,kind='avatar',position=0;
+const viewer=$('viewer'), gallery=$('gallery');
+$('total').textContent=roster.length;
+for(let n=0;n<=6;n++){
+  const b=document.createElement('button');
+  b.textContent=n?n+'费':'全部';
+  b.onclick=()=>{cost=n;render()};
+  $('costs').append(b);
+}
+function render(){
+  const query=$('query').value.trim().toLowerCase();
+  visible=roster.filter(h=>(cost===0||h.cost===cost)&&[h.name,h.traits].join(' ').toLowerCase().includes(query));
+  [...$('costs').children].forEach((button,n)=>button.setAttribute('aria-pressed',n===cost));
+  $('avatars').setAttribute('aria-pressed',kind==='avatar');
+  $('bodies').setAttribute('aria-pressed',kind==='full');
+  gallery.classList.toggle('long',kind==='full');
+  $('count').innerHTML='当前显示 <b>'+visible.length+'</b> / '+roster.length+' 位';
+  $('empty').hidden=visible.length>0;
+  const cards=document.createDocumentFragment();
+  visible.forEach((h,index)=>{
+    const b=document.createElement('button');
+    b.className='card'+(h.name.length>5?' wide':'');
+    b.style.setProperty('--accent',colors[h.cost]);
+    b.innerHTML='<span class="art"><img loading="lazy" decoding="async" alt=""></span><span class="caption"><span class="name"></span><span class="cost"></span></span>';
+    b.querySelector('img').src=h[kind];
+    b.querySelector('.name').textContent=h.name;
+    b.querySelector('.cost').textContent=h.cost+'费';
+    b.onclick=()=>{show(index);viewer.showModal();viewer.scrollTop=0};
+    cards.append(b);
+  });
+  gallery.replaceChildren(cards);
+}
+function show(n){
+  position=(n+visible.length)%visible.length;
+  const h=visible[position];
+  viewer.style.setProperty('--accent',colors[h.cost]);
+  $('hero').textContent=h.name;
+  $('tier').textContent=h.cost+'费';
+  $('traits').textContent=String(h.traits||'').replace(/、/g,'  ·  ');
+  for(const [id,key,label] of [['portrait','avatar','头像'],['bodyart','full','全身图']]){
+    const link=$(id), img=link.querySelector('img');
+    link.href=h[key];img.src=h[key];img.alt=h.name+label;
+    link.title='打开'+h.name+label+'原图';
+  }
+  $('position').textContent=(position+1)+' / '+visible.length;
+  $('prev').disabled=$('next').disabled=visible.length<2;
+}
+$('query').oninput=render;
+$('avatars').onclick=()=>{kind='avatar';render()};
+$('bodies').onclick=()=>{kind='full';render()};
+$('reset').onclick=()=>{cost=0;$('query').value='';render();$('query').focus()};
+$('topBtn').onclick=()=>window.scrollTo(0,0);
+$('prev').onclick=()=>show(position-1);
+$('next').onclick=()=>show(position+1);
+$('closeBtn').onclick=()=>viewer.close();
+viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
+viewer.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();show(position+(e.key==='ArrowLeft'?-1:1));
+  }
+};
+render();
+</script>
+</body>
+</html>

@@ -2,8 +2,9 @@ import {beforeFight} from '../game/season.js'
 import {deployModels,dragModel,previewModels} from './deployment.js'
 import {openModel} from './showcase.js'
 import {validSave} from '../game/save.js'
-import { HEROES } from '../game/content.js'
-import { createMatch, act, sellValue } from '../game/match.js'
+import { HEROES, ITEMS } from '../game/content.js'
+import { isComponent } from '../game/gear.js'
+import { createMatch, act, sellValue, mutationTargets } from '../game/match.js'
 import { autoSlot, suggestedTeam } from '../game/ai.js'
 import { icon, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
 import { openLibrary, getPlan } from './library.js'
@@ -16,7 +17,7 @@ const $=s=>document.querySelector(s)
 const app=$('#app'),overlay=$('#overlay')
 const android=/\bYunhaiAndroid\//.test(navigator.userAgent)
 if(android)document.documentElement.classList.add('android-game')
-const key='yunhai.match.s13.v1'
+const key='yunhai.match.s13.v2'
 let saved=readSave(key),g=null,selected=-1,item=-1,hover=-1,focusPos=-1,drag=null,ignoreClick=0
 let replay=null,paused=false,timer,confirmAction,backAction,metric='damage',side=0
 const me=()=>g?.players[0]
@@ -38,6 +39,21 @@ function render(){
   document.body.classList.toggle('reduced',!user.motion)
   app.innerHTML=g?arena(g,selected,item):lobby(saved)
   deployModels(g,selected)
+  updateGlitch()
+}
+let glitchTimer,glitchRound
+function updateGlitch(){
+  if(!me()?.glitch||!g.pve||g.phase!=='prep'){
+    clearInterval(glitchTimer)
+    glitchTimer=glitchRound=null
+  }else if(glitchRound!==g.round){
+    glitchRound=g.round
+    clearInterval(glitchTimer)
+    glitchTimer=setInterval(()=>{
+      if(!active()||document.hidden||drag)return
+      if(!act(g,'glitch')){cache();render()}
+    },2500)
+  }
 }
 function hide(){
   previewModels(null)
@@ -79,8 +95,10 @@ function start(){
   enter(m)
 }
 function decisions(){
-  if(g.choice.type==='mutation'&&!unitAt(me(),focusPos))
-    focusPos=myUnits().findIndex(Boolean)
+  if(g.choice.type==='mutation'){
+    const valid=mutationTargets(me(),g.choice.options[0])
+    if(!valid.includes(focusPos))focusPos=valid[0]
+  }
   panel(...choice(g,focusPos),{locked:true,wide:true})
 }
 function play(){
@@ -158,8 +176,8 @@ function changeSkin(i){
   },'兑换并使用',market)
 }
 function combine(type,a,b){
-  const p=me(),one=p.items[a],two=type==='equip'?unitAt(p,b)?.items.find(id=>id<8):p.items[b]
-  const desc=one<8&&two<8?forgeConfirm(one,two):null
+  const p=me(),one=p.items[a],two=type==='equip'?unitAt(p,b)?.items.find(isComponent):p.items[b]
+  const desc=isComponent(one)&&isComponent(two)?forgeConfirm(one,two):null
   if(desc)return confirm('合成装备',desc,()=>doAction(type,a,b),'确认合成')
   doAction(type,a,b)
 }
@@ -220,6 +238,8 @@ function action(a,i,el){
     case 'timeline':return panel('回合一览',timeline(g),{back:g.phase==='end'?end:null})
     case 'arrange':{
       if(!active())return
+      if(me().idle||me().benchLimit===1)return toast('当前强化限制调整阵容')
+      if(myUnits().some(u=>u?.participated)&&me().augments.includes(187))return toast('参战棋子已锁定，请在场上换位')
       const p=me(),suggested=suggestedTeam(p,getPlan())
       if(!suggested.board.some(Boolean))return toast('请先从商店招募棋子')
       return confirm('布阵建议','<p>根据已有棋子的星级、装备、羁绊和目标阵容调整站位，近战优先站在前排。不会购买或出售棋子。</p>'+scout({...p,...suggested}),()=>{
@@ -237,6 +257,7 @@ function action(a,i,el){
       if(to<0)return toast('已没有空位')
       return doAction('move',selected,selected<28?to+28:to)
     }
+    case 'snack':return doAction('snack',selected)
     case 'gear':
       if(!active())return
       if(item===i)clear()
@@ -245,6 +266,7 @@ function action(a,i,el){
       else item=i
       return render()
     case 'unequip':return doAction('unequip',selected,i)
+    case 'dummies':return panel('战场造物',me().season.dummies.map(d=>`<div class="feat"><div><strong>${esc(d.name)}</strong><small>开战时自动上场，不占用上阵人口。</small><small>${d.items.map(i=>ITEMS[i].name).join(' · ')}</small></div></div>`).join(''))
     case 'encounter':return panel('开局奇遇 · '+g.encounter.name,'<p>'+g.encounter.desc+'</p>')
     case 'income':return panel('预计收入',incomeInfo(me()))
     case 'monsters':case 'scout':{

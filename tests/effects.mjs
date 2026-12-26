@@ -63,12 +63,14 @@ try {
   await click('[data-view=close]')
   await frame(100)
   await click('[data-a=new]')
-  const match='yunhai.match.s13.v1'
+  const match='yunhai.match.s13.v2'
   await page.evaluate(key=>{
     const g=JSON.parse(localStorage.getItem(key)),p=g.players[0]
+    p.season.offers=[]
+    p.season.dummies=[]
     p.board.fill(null)
     p.bench.fill(null)
-    p.board[23]={id:61,uid:g.uid++,star:2,items:[29],mutation:null}
+    p.board[23]={id:61,uid:g.uid++,star:2,items:[29,3],mutation:null}
     p.board[3]={id:16,uid:g.uid++,star:2,items:[],mutation:null}
     g.enemy.board.fill(null)
     for(const i of [1,3,5])g.enemy.board[i]={id:18,uid:g.uid++,star:3,items:[38],mutation:null}

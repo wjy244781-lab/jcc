@@ -18,7 +18,7 @@ page.on('pageerror',e=>errors.push(e.message))
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
 page.on('requestfailed',req=>errors.push(req.url().slice(0,60)))
 page.on('request',req=>{if(/^https?:/.test(req.url()))errors.push('offline request: '+req.url())})
-const game=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yunhai.match.s13.v1')))
+const game=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yunhai.match.s13.v2')))
 const profile=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yunhai.profile.v1')))
 const act=(a,i)=>page.locator('[data-a="'+a+'"]'+(i!=null?'[data-i="'+i+'"]':'')).first()
 const click=(a,i)=>act(a,i).click()
@@ -122,7 +122,10 @@ try{
   const initial=await game()
   assert.equal(initial.players.length,8)
   assert.equal(initial.difficulty,'easy')
-  await click('lock');await page.keyboard.press('KeyD');await page.keyboard.press('KeyF')
+  assert.equal(initial.stage,'1-2')
+  await click('lock')
+  assert.equal((await game()).players[0].locked,true)
+  await click('lock')
   assert.equal((await game()).players[0].locked,false)
   await click('buy')
   const cell=page.locator('.bench .occupied').first()
@@ -139,6 +142,10 @@ try{
   await model.waitFor()
   assert.equal(await systemBack(),true)
   await model.waitFor({state:'detached'})
+  // One gold remains after buying a card. Earn the removal fee, then exercise the actual controls.
+  await click('clear')
+  await click('start');await click('skip');await click('next')
+  await click('cell',idx)
   await click('unequip',0)
   assert.equal((await game()).players[0].board[idx].items.length,0)
   await click('clear')
@@ -173,7 +180,7 @@ try{
   assert.equal((await game()).phase,'battle')
   await click('skip');await click('metric');await click('side')
   await click('again');await click('skip');await click('next')
-  assert.equal((await game()).stage,'1-2')
+  assert.equal((await game()).stage,'1-4')
   await click('report');await click('close')
   const seen=new Set()
   // Use the rendered controls for every purchase, choice, combat and settlement.
@@ -185,7 +192,7 @@ try{
       const type=m.choice.type
       seen.add(type)
       if(type==='augment')await click('rerollChoice',1)
-      if(type==='mutation')await click('target')
+      if(type==='mutation')await page.locator('[data-a=target]:enabled').first().click()
       if(type==='draft'||type==='mutation'){
         assert.equal(Number(await page.locator('.panel canvas').getAttribute('data-count')),await page.locator('.panel [data-preview]').count())
       }
@@ -207,7 +214,7 @@ try{
       await click('season',offer.options.findIndex(o=>!o.cost))
     }
     await page.evaluate(()=>{
-      const p=()=>JSON.parse(localStorage.getItem('yunhai.match.s13.v1')).players[0]
+      const p=()=>JSON.parse(localStorage.getItem('yunhai.match.s13.v2')).players[0]
       const tap=selector=>document.querySelector(selector)?.click()
       const ui=(a,i)=>tap('[data-a="'+a+'"]'+(i==null?'':'[data-i="'+i+'"]'))
       for(let j=0;j<3 && p().gold>10 && p().level<9;j++)ui('xp')
@@ -258,14 +265,14 @@ try{
   assert.ok((await profile()).claimed.includes(0))
   await click('history')
   assert.equal(await page.locator('.past').count(),1)
-  await page.evaluate(()=>localStorage.setItem('yunhai.match.s13.v1', JSON.stringify({players:[],phase:'prep'})))
+  await page.evaluate(()=>localStorage.setItem('yunhai.match.s13.v2', JSON.stringify({players:[],phase:'prep'})))
   await page.reload()
   assert.equal(await act('resume').count(),0)
   assert.equal(await act('new').count(),1)
   // Load a late-game formation for a specific deployment and replay regression.
   await click('new')
   await page.evaluate(()=>{
-    const k='yunhai.match.s13.v1',g=JSON.parse(localStorage.getItem(k)),p=g.players[0]
+    const k='yunhai.match.s13.v2',g=JSON.parse(localStorage.getItem(k)),p=g.players[0]
     p.board.fill(null)
     p.bench.fill(null)
     for (const [cell,id] of [[24,52],[4,43],[12,24],[23,6]]) {
@@ -295,7 +302,8 @@ try{
   await mobile.goto(pathToFileURL(build).href)
   await mobile.tap('[data-a=new]')
   await mobile.evaluate(()=>{
-    const k='yunhai.match.s13.v1',g=JSON.parse(localStorage.getItem(k))
+    const k='yunhai.match.s13.v2',g=JSON.parse(localStorage.getItem(k))
+    g.players[0].season.offers=[]
     g.players[0].items=Array.from({length:18},(_,i)=>i%8)
     localStorage.setItem(k,JSON.stringify(g))
   })

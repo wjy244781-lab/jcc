@@ -48,7 +48,7 @@ export function setupSkills(B) {
   for (const [side,player] of B.players.entries()) {
     const choices=new Set(player.season?.heroAugments)
     for (const id of player.augments??[]) if (AUGMENTS[id]?.hero!=null) choices.add(AUGMENTS[id].hero)
-    const team=B.teams[side].filter(u=>!u.summon)
+    const team=B.teams[side].filter(u=>!u.summon && alive(u))
     for (const id of choices) {
       const best=team.filter(u=>u.id===id).sort((a,b)=>b.star-a.star || b.items.length-a.items.length || b.maxHp-a.maxHp)[0]
       if (best) best.enhanced=true
@@ -833,7 +833,8 @@ export function useSkill(B,a,b,e) {
       channel(B,a,5)
       repeat(count,i=>laterCast(5*(i+1)/count,()=>{
         if (!B.survivors[1-a.side]) return
-        const p=mark(e,i<2 && alive(b)?b:center(B,a,1),i===0)
+        const p=mark(e,i<2 && alive(b) && !(b.untargetableUntil>B.tick)?b:center(B,a,1),i===0)
+        if (!p) return
         for(const t of around(p)) physical(t,D(180,180,750,200)+M(20,30,100,200))
         physical(p,D(260,260,1350))
         p.armor-=20
@@ -955,7 +956,7 @@ export function useSkill(B,a,b,e) {
       B.dash(a,b,true)
       const list=near(B,a,B.allies(a).filter(t=>t!==a)).slice(0,2)
       if (e) e.allies=[a.pos,...list.map(t=>t.pos)]
-      for(const t of [a,...list]) B.shield(a,t,V(300,600,10000),36,{absorb:n=>a.stored+=n*.5})
+      for(const t of [a,...list]) B.shield(a,t,V(300,600,10000),45,{absorb:n=>a.stored+=n*.5})
       for(const t of closest(3)) magic(mark(e,t),M(200,500,2700))
       if(!(a.casts%3)) {
         const enemies=closest(5)

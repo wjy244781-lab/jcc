@@ -415,7 +415,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       const span=casting?v.motion.life*.78:.41
       const action=motion&&v.motion&&age<span?clamp(age/span):0
       models.push({id:actorId(u),key:u.key,x:x-marginX,y:y+d*.56-marginY,
-        heading:v.heading,size:d*.816*(1+.044*(u.star-1)),tilt:.485,
+        heading:v.heading,size:d*.816*(u.mutation===33?1.23:1)*(1+.044*(u.star-1)),tilt:.485,
         time:motion?clock:0,phase:u.key*1.48,action,cast:!!(action&&casting),castTint:casting?v.motion.ink:null,fall,stun:u.stun,
         hit:motion?1-clamp((clock-v.lastHit)/.24):0,move:motion&&a!==b?1:0})
       if(!dead)poses[u.key]={x,y}

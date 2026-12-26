@@ -8,7 +8,7 @@ function player(entries,augments=[]) {
   for(const [pos,id,star=1,items=[]] of entries) board[pos]={uid:pos,id,star,items}
   return {board,augments}
 }
-const mana=[29,29,29]
+const mana=[30,30,30]
 const hp=[38,38,38]
 const dummy=()=>player([[3,4,3,hp]])
 const single=(id,items=mana,star=1,pos=3)=>player([[pos,id,star,items]])
@@ -29,7 +29,7 @@ test('全部 63 名棋子能进入战斗，纯被动、攻击计数和能量各�
       assert.equal(u.mana,0)
     } else {
       assert.ok(r.stats[0].casts>0,h.name)
-      assert.equal(u.mana,h.id===60?3:h.mana,h.name)
+      assert.equal(u.mana,h.id===60?3:Math.min(h.startMana+90,h.mana),h.name)
     }
   }
 })
@@ -90,7 +90,7 @@ test('麦迪六发连射中前排可以挡住射向后排的子弹',()=>{
   const front=player([[3,18,3,hp],[9,4,3,hp],[16,4,3,hp]])
   const r=fight(single(5),front,321)
   const shots=r.frames.flatMap(f=>f.events).filter(e=>e.from===0)
-  const salvo=shots.slice(0,shots.findIndex(e=>e.type==='attack')).filter(e=>e.type==='hit')
+  const salvo=shots.filter(e=>e.type==='hit' && e.sourceCast===1)
   assert.equal(salvo.length,6)
   assert.ok(salvo.every(e=>e.to===1))
 })
@@ -107,7 +107,8 @@ test('爆爆英雄强化命中友军，带来重伤与真实灼烧',()=>{
 test('八个英雄强化仅作用于最强副本，包括禁普攻、替换技能与永久攻击力',()=>{
   const overrides=new Map([[9,65],[10,30],[30,80]])
   for (const id of [3,7,8,9,10,18,24,30]) {
-    const p=player([[3,id,2,mana],[26,id,1]],[perk(id)])
+    // Do not give the two shield-replacement heroes a shielding item.
+    const p=player([[3,id,2,id===3||id===18?[29,29]:mana],[26,id,1]],[perk(id)])
     const baseline=structuredClone(p)
     const r=fight(p,dummy(),122)
     assert.deepEqual(p,baseline)

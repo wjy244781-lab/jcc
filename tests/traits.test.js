@@ -191,7 +191,7 @@ test('试验格成员共享蒙多生命加成和纹章，阵亡或 8 秒生成�
   const r=fight(a,p,27)
   const initial=r.frames[0].units.filter(u=>!u.side && !u.summon)
   assert.equal(initial.find(u=>u.id===50).maxHp,HEROES[50].hp+450+120)
-  assert.equal(initial.find(u=>u.id===4).maxHp,HEROES[4].hp+100+450+120)
+  assert.equal(initial.find(u=>u.id===4).maxHp,HEROES[4].hp+ITEMS[emblem(10)].stats.hp+450+120)
   assert.equal(initial.find(u=>u.id===47).maxHp,HEROES[47].hp)
   const clones=r.stats.filter(u=>u.name?.endsWith('复制体'))
   assert.equal(clones.length,2)
@@ -242,4 +242,38 @@ test('全部 37 项羁绊按最高档执行，记录与跳过动画不改变结�
     if (t.id===7) assert.ok(report.stats.some(r=>r.name==='赛恩'))
     if (t.id===4) assert.ok(report.frames[0].units.filter(u=>u.side===1 && !u.summon).every(u=>u.stun))
   }
+})
+
+test('火箭、通缉和极客转换累积由实际战斗记录，不受是否播放录像影响',()=>{
+  for(const id of [90,92]){
+    const p=team([22,23],[id-1]),q=team([18])
+    q.board[0].star=3
+    q.board[0].items=[38,38,38]
+    const result=fight(p,q,22)
+    const count=result.frames.flatMap(f=>f.events).filter(e=>e.type==='attack'&&e.from<2&&e.attackNo%5===0).length
+    assert.ok(count>0)
+    assert.equal(result.season[0].augment.rockets,count)
+    assert.deepEqual(fight(p,q,22,false).season,result.season)
+  }
+  const p=team([9,5],[104])
+  p.board[1].star=3
+  assert.equal(fight(p,team([4]),11).season[0].augment.wanted,1)
+  const scrap=team([7,10],[120])
+  scrap.board[0].items=[0,1]
+  assert.equal(fight(scrap,team([4]),12).season[0].augment.scrap,1)
+})
+test('物竞天择在特殊试验格献祭，九极客生成对应光明装备且局外原物不变',()=>{
+  const p=team([],[106])
+  p.board[3]={id:13,uid:1,star:1,items:[]}
+  p.board[22]={id:23,uid:2,star:1,items:[]}
+  p.board[24]={id:50,uid:3,star:1,items:[]}
+  const result=fight(p,team([4]))
+  assert.equal(result.frames[0].units[2].hp,0)
+  assert.equal(result.frames[0].units[0].maxHp,Math.round(HEROES[13].hp*1.12)+100+120)
+  const q=full(TRAITS[3])
+  q.board[0].items=[0,1,8]
+  const prepared=prepareTraits([q,team([])],()=>0)[0]
+  assert.equal(prepared.converted,2)
+  assert.ok(prepared.board[0].items.every(id=>ITEMS[id].category==='光明装备'))
+  assert.deepEqual(q.board[0].items,[0,1,8])
 })

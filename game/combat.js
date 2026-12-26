@@ -2,6 +2,9 @@ import { HEROES, ITEMS, AUGMENTS, MUTATIONS, starHp, starPower } from './content
 
 import { prepareTraits, TraitRules } from './traits.js'
 import { setupSkill, setupSkills, useSkill, skillAttack, skillTick, skillDeath, skillHit } from './spells.js'
+import { prepareGear, GearRules } from './gear-effects.js'
+import { AugmentRules } from './augment-effects.js'
+import { MutationRules } from './mutations.js'
 
 // Odd rows shifted right by half a cell. Convert to cube coordinates once.
 const cells = Array.from({length:56}, (_,i) => {
@@ -25,15 +28,16 @@ function gainMana(u,n) {
   u.mana = Math.max(0, Math.min(u.maxMana, u.mana + n*(u.manaGain ?? 1)))
 }
 const ticksPerSec = 5
-const maxTicks = 36 * ticksPerSec
+const maxTicks = 45 * ticksPerSec
 
 function snapshot(u,tick) {
   return {
     key:u.key, side:u.side, uid:u.uid, id:u.id, star:u.star, items:u.items, mutation:u.mutation,
-    name:u.name, summon:u.summon, back:u.back, pos:u.pos, hp:u.hp, maxHp:u.maxHp, shield:u.shield,
+    name:u.name, summon:u.summon, back:u.back, pos:u.pos, hp:u.absentUntil>tick?0:u.hp, maxHp:u.maxHp, shield:u.shield,
     mana:Math.floor(u.mana), maxMana:u.maxMana, stun:u.stun>tick,
     burn:living(u) && (u.burns.size>0 || !!u.infections?.size), slow:living(u) && u.slowUntil>tick,
-    shred:living(u) && (u.shredUntil>tick || u.armorUntil>tick || u.resistUntil>tick)
+    shred:living(u) && (u.shredUntil>tick || u.armorUntil>tick || u.resistUntil>tick ||
+      u.gearArmorEnd>tick || u.gearMrEnd>tick)
   }
 }
 
@@ -61,9 +65,10 @@ function buildUnit(raw, key, side, index, player) {
   const flags = new Set()
   const u = {
     key, uid, id, star, items:[...items], mutation, side, pos, hero, champion:true,
-    hp:hero.hp * starHp(star), ad:hero.ad * starPower(star), armor:hero.armor,
+    hp:form.hp * starHp(star), ad:form.ad * starPower(star), as:form.as,
+    armor:form.armor, resist:form.resist, baseArmor:form.armor,baseResist:form.resist,
     maxMana:form.mana, start:form.startMana ?? 0, reach:form.range ?? hero.range, back, index,
-    counter:id===25 || id===60, noMana:id===0, manaLock:0, speed:0, ap:0, crit:25, critDmg:150,
+    counter:id===25 || id===60, noMana:id===0, manaLock:0, speed:0, ap:0, crit:25, critDmg:140,
     vamp:0, amp:0, reduction:0, bonusAd:0, bonusHp:0, manaHit:10, regen:0,
     shield:0, attacks:0, next:0, stun:0, slow:0, slowUntil:0, shred:0, shredUntil:0,
     wounds:0, burns:new Map(), half:false, reborn:false,
@@ -74,14 +79,13 @@ function buildUnit(raw, key, side, index, player) {
   for (const effect of perks) {
     if (!effect) continue
     if (effect.passive) flags.add(effect.passive)
-    for (const [key, value] of Object.entries(effect.stats || {})) u[key] += value
+    for (const [key, value] of Object.entries(effect.stats || {})) u[key]=(u[key]??0)+value
   }
-  if (u.has('front') && index < 14) { u.hp += 300; u.armor += 18 }
+  if (u.has('front') && index < 14) { u.hp += 300; u.armor += 18; u.resist += 18 }
   if (u.has('rear') && index >= 14) { u.speed += 20; u.bonusAd += 12 }
   if (u.has('armed')) { u.hp += items.length*80; u.amp += items.length*6 }
-  if (u.has('unarmed') && !items.length) { u.speed += 35; u.armor += 25 }
+  if (u.has('unarmed') && !items.length) { u.speed += 35; u.armor += 25; u.resist += 25 }
 
-  u.resist=u.armor+(hero.resist ?? hero.armor)-hero.armor
   u.maxHp = u.hp = Math.max(1,Math.round(power * u.hp * (1 + u.bonusHp/100)))
   u.ad *= power
   u.ap = power*(100+u.ap)-100
@@ -101,16 +105,25 @@ class Battle {
     this.stats = []
     this.occupied = Array(56).fill(null)
     this.jobs = []
-    this.players = prepareTraits([a,b],()=>this.random())
+    const random=()=>this.random()
+    this.players = prepareGear(prepareTraits([a,b],random),random)
     this.teams = [[],[]]
     this.survivors = [0,0]
-    this.season = [0,1].map(()=>({gold:0,tristana:{},trundle:{}}))
+    this.season = [0,1].map(()=>({gold:0,tristana:{},trundle:{},kills:0}))
     for (const [side,player] of this.players.entries()) {
       player.board.forEach((raw,index)=>{
         if (raw) this.add(buildUnit(raw,this.units.length,side,index,player))
       })
     }
+    for (const [side,player] of this.players.entries()) {
+      for (const d of player.season?.dummies||[]) this.dummy(d,side,player)
+    }
     this.traits = new TraitRules(this,this.players)
+    this.gear = new GearRules(this,this.players)
+    this.augments = new AugmentRules(this,this.players)
+    this.mutations = new MutationRules(this,this.players)
+    this.modifiers = [this.gear,this.augments]
+    if (this.mutations.units.length) this.modifiers.push(this.mutations)
     for (const u of this.units) {
       const nearby = this.allies(u).filter(v => gap(u,v) === 1)
       if (u.has('aura')) for (const ally of [u, ...nearby]) ally.shield += 220
@@ -119,7 +132,23 @@ class Battle {
     }
     this.traits.start()
     setupSkills(this)
+    for (const effects of this.modifiers) effects.start?.()
     this.frame()
+  }
+
+  dummy(d,side,p) {
+    const pos=this.free(side===0?31:24,side,true)
+    if(pos==null)return
+    const index=side===0?pos-28:27-pos
+    const u=buildUnit({id:0,uid:d.uid??'d'+this.units.length,star:1,items:d.items||[]},this.units.length,side,index,{})
+    // Unpublished dummy scaling is isolated here, with explicit values for
+    // augments that supply a different construct.
+    const hp=(d.hp??(350+110*(p.level||1)))+u.maxHp-u.hero.hp
+    Object.assign(u,{summon:true,dummy:true,champion:false,hero:{...u.hero,traits:[]},
+      name:d.name||'训练假人',inert:!(d.ad>0),ad:d.ad||0,reach:d.reach??1,
+      hp,maxHp:hp,as:d.as??.7,armor:u.armor-u.baseArmor+(d.armor??40),
+      resist:u.resist-u.baseResist+(d.resist??40)})
+    this.add(u)
   }
 
   add(u) {
@@ -147,6 +176,7 @@ class Battle {
     const u=buildUnit({uid:'s'+key,id:parent.id,star:parent.star},key,parent.side,parent.index,{})
     if (!overrides.clone) Object.assign(u,{champion:false,counter:false,noMana:false,start:0,mana:0,back:false})
     Object.assign(u,overrides,{pos,summon:true})
+    if (!u.champion && !u.maxMana)u.noMana=true
     u.resist=overrides.resist ?? u.armor
     u.maxHp=overrides.maxHp ?? u.hp
     u.hp=overrides.hp ?? u.maxHp
@@ -209,6 +239,7 @@ class Battle {
     if (!living(b) || b.immune || b.has('cleanse')) return
     b.stun=Math.max(b.stun,this.tick+Math.round(sec*ticksPerSec))
     this.event('stun',a,b,sec)
+    this.gear.stun?.(a,b)
   }
 
   random() {
@@ -228,8 +259,8 @@ class Battle {
     return arr
   }
 
-  allies(u) { return this.teams[u.side].filter(living) }
-  enemies(u) { return this.teams[1-u.side].filter(living) }
+  allies(u) { return this.teams[u.side].filter(v=>living(v) && !(v.absentUntil>this.tick)) }
+  enemies(u) { return this.teams[1-u.side].filter(v=>living(v) && !(v.untargetableUntil>this.tick) && !(v.absentUntil>this.tick)) }
   last(u) { return u.has('last') && this.survivors[u.side] === 1 }
 
   event(type, a, b, amount=0, crit=false, magic=false) {
@@ -261,6 +292,7 @@ class Battle {
   // Timed shields must track absorption separately from expiry and decay.
   shield(a,b,value,sec=0,options={}) {
     if (!living(b)) return
+    for(const effects of this.modifiers)value*=1+(effects.shield?.(a,b,value)??0)/100
     const n=Math.max(0,Math.round(value*(b.curseUntil>this.tick ? .5 : 1)/(1+this.overtime)))
     if (!n) return
     b.shield+=n
@@ -281,6 +313,7 @@ class Battle {
 
   heal(a,b,value,share=true) {
     if (!b || !living(b) || !value) return 0
+    for(const effects of this.modifiers)value*=1+(effects.heal?.(a,b,value)??0)/100
     const raw=Math.round(value*(b.healingCut>this.tick ? .67 : 1)/(1+this.overtime))
     const n=Math.max(0,Math.min(b.maxHp-b.hp,raw))
     if (n>0) {
@@ -301,6 +334,7 @@ class Battle {
   }
 
   burn(a,b,amount,kind,sec=4,magic=true,effect) {
+    if (kind==='scorch' && this.players[a.side].augments?.includes(193)) amount*=1.5
     const key = a.key + kind
     const previous = b.burns.get(key)
     b.burns.set(key, {
@@ -326,6 +360,7 @@ class Battle {
     this.occupied[b.pos] = null
     this.survivors[b.side]--
     this.stats[a.key].kills++
+    if (!b.summon && a.side!==b.side) this.season[a.side].kills++
     this.event('death',a,b)
     if (living(a)) {
       if (a.has('hunt')) { this.heal(a,a,a.maxHp*.2); a.speed += 20 }
@@ -335,6 +370,7 @@ class Battle {
     }
     skillDeath(this,a,b)
     this.traits.death(a,b)
+    for(const effects of this.modifiers)effects.death?.(a,b)
   }
 
   // All damage travels through one pipeline, including shield absorption, fatal
@@ -343,17 +379,24 @@ class Battle {
     if (!b || !living(b) || !(raw>0) || b.invulnerable) return 0
     const basic=kind==='attack'
     const canCrit=basic || (kind==='spell' && a.has('spellCrit'))
-    const crit=canCrit && this.random()*100<a.crit && !b.has('resist')
+    const extra=a.mutation===17?(1-health(b))*100:basic?(a.fist?35:a.ambush?100:0):0
+    const crit=canCrit && this.random()*100<a.crit+extra && !b.has('resist')
     let amp=a.amp+this.traits.amp(a,b)
+    if(a.mutation===51)amp+=b.star<a.star?33:11
+    let reduced=b.reduction+this.traits.reduction(b)
+    for(const effects of this.modifiers){
+      amp+=effects.amp?.(a,b,kind)??0
+      reduced+=effects.reduction?.(b,a,kind)??0
+    }
     if (b.maxHp > 1400 && a.has('giant')) amp += 35
     if (health(a)<.5 && a.has('rage')) amp += 30
     if (a.has('comeback')) amp += Math.floor((1-health(a))*10)*4
     if (this.last(a)) amp += 30
     const pure=magic==='true'
     const penetration=(magic?b.resistUntil:b.armorUntil)>this.tick?20:0
-    const shred=Math.max(penetration,this.tick<b.shredUntil?b.shred:0)
+    const shred=Math.max(penetration,this.tick<b.shredUntil?b.shred:0,this.gear.penetration?.(b,magic)??0)
     const defense=Math.max(0,(magic?b.resist:b.armor)*(1-shred/100))
-    const reduction=Math.min(95,b.reduction+this.traits.reduction(b))
+    const reduction=Math.min(95,reduced)
     const modified=raw*(crit?a.critDmg/100:1)*(1+amp/100)*(1+this.overtime)
       *(1+b.vulnerability/100)*(1-a.weakened/100)
     let dealt=kind==='transfer'?raw:modified*(pure?1:(100-reduction)/(100+defense))
@@ -365,7 +408,8 @@ class Battle {
         if (!living(b)) return 0
       }
     }
-    const amountBeforeCap=Math.max(0,Math.round(dealt)-(b.flatBlock||0))
+    for (const effects of this.modifiers)dealt-=effects.block?.(a,b,dealt,magic,kind)??0
+    const amountBeforeCap=Math.max(0,Math.round(dealt-(b.flatBlock||0)))
     const amount=Math.min(b.hp+b.shield,amountBeforeCap)
     b.overkill=amountBeforeCap-amount
     if (!amount) return 0
@@ -398,6 +442,7 @@ class Battle {
         impact.variant=effect.variant
       } else if (effect?.proc) impact.proc=effect.proc
     }
+    for(const effects of this.modifiers)if(!b.hp)effects.fatal?.(a,b)
     if (!b.hp && b.has('revive') && !b.reborn) {
       b.reborn = true
       b.hp = Math.max(1, Math.round(.25*b.maxHp))
@@ -406,10 +451,12 @@ class Battle {
     }
     const dead=!living(b)
     this.traits.hit(a,b,amount,kind,amount-blocked)
+    for(const effects of this.modifiers)effects.hit?.(a,b,amount,kind,amount-blocked,crit,magic,
+      Math.max(0,modified-amountBeforeCap))
     if (dead) this.remove(a,b)
     else if (living(b)) {
       // Focused frontliners charge faster, with a cap on any single hit.
-      gainMana(b, Math.min(11, amount/50 + 16*amount/b.maxHp))
+      gainMana(b, Math.min(11, modified*.01 + amount*.03))
       if (b.has('focus') && ++b.wounds <= 8) { b.speed += 6; b.armor += 4; b.resist += 4 }
       if (!b.half && health(b) <= .5) {
         b.half = true
@@ -435,6 +482,7 @@ class Battle {
     gainMana(a,a.manaHit)
     if (!skillAttack(this,a,b,e)) this.damage(a,b,atk(a),false,'attack')
     this.traits.attack(a,b)
+    for(const effects of this.modifiers)if(living(a))effects.attack?.(a,b)
     if (!living(a)) return
     if (a.has('mend')) this.heal(a,a,25)
     if (a.has('wind') && a.attacks <= 12) a.speed += 5
@@ -454,6 +502,7 @@ class Battle {
     if (!a.champion) a.summonCast?.(a,b)
     else useSkill(this,a,b,e)
     this.traits.cast(a,b,cost)
+    for(const effects of this.modifiers)effects.cast?.(a,b,cost)
     if (e && e.origin!==a.pos) e.landing=a.pos
     if (a.has('flame')) {
       for (const enemy of this.enemies(a)) if (gap(a,enemy) === 1) this.burn(a,enemy,enemy.maxHp*.02,'flame')
@@ -463,6 +512,8 @@ class Battle {
   }
 
   move(a,pos) {
+    if(a.rooted || !living(a))return
+    if(a.mutation===5)a.stationary=this.tick
     const origin=a.pos
     this.occupied[a.pos] = null
     a.pos = pos
@@ -474,6 +525,7 @@ class Battle {
   // Find the shortest open path to an attack cell. Merely taking a step toward
   // the closest enemy would leave melee units walking into a blocked corner.
   advance(a, enemies, reach) {
+    if(a.rooted)return false
     const first = new Int16Array(56).fill(-1)
     first[a.pos] = a.pos
     const queue = [a.pos]
@@ -492,6 +544,7 @@ class Battle {
   }
 
   periodic(a) {
+    if (a.absentUntil>this.tick) return
     for (let i=a.layers.length-1;i>=0;i--) {
       const layer=a.layers[i]
       if (!layer) continue
@@ -522,15 +575,19 @@ class Battle {
 
   speed(a,b) {
     if (a.id===60 && a.champion) return .55
-    const slow=this.tick<a.slowUntil?a.slow:0
-    const bonus=a.speed+(this.last(a)?50:0)+this.traits.speed(a,b)
+    if (a.fixedSpeed>0)return a.fixedSpeed
+    const slow=!a.noSlow && this.tick<a.slowUntil?a.slow:0
+    let bonus=a.speed+(this.last(a)?50:0)+this.traits.speed(a,b)
+    for(const effects of this.modifiers)bonus+=effects.speed?.(a,b)??0
     return Math.max(.2,(a.as ?? a.hero.as)*(1+bonus/100)*(1-slow/100)*(a.punch?2:1))
   }
 
   act(a) {
-    if (a.inert || this.tick<a.stun || a.next>this.tick) return
+    if (a.inert || a.absentUntil>this.tick || this.tick<a.stun || a.next>this.tick) return
     const enemies=this.enemies(a).sort(byDist(a))
-    let b=this.traits.target(a) ?? enemies[0]
+    let b=this.gear.target?.(a) ?? this.augments.target?.(a) ??
+      this.mutations.target(a) ?? this.traits.target(a)
+    if(!b || !enemies.includes(b))b=enemies[0]
     if (!b) return
     if (a.bolts) b=enemies[Math.floor(this.random()*enemies.length)]
     a.target=b
@@ -555,7 +612,8 @@ class Battle {
       this.attack(a,b)
       a.next=Math.max(this.tick-.999,a.next)+Math.max(1,ticksPerSec/this.speed(a,b))
       if (a.counter && a.id===60 && a.mana>=8 && living(a) && this.survivors[1-a.side]) {
-        this.cast(a,living(b)?b:this.enemies(a)[0])
+        const target=living(b)?b:this.enemies(a)[0]
+        if(target)this.cast(a,target)
       }
     }
   }
@@ -564,10 +622,11 @@ class Battle {
     const order = this.order = [...this.units]
     while (this.survivors.every(Boolean) && this.tick < maxTicks) {
       this.tick++
-      // After 24 seconds, steadily amplify damage while suppressing healing and shields.
-      this.overtime = Math.max(0,this.tick/ticksPerSec-24)*.45
+      // At 30 seconds, ramp damage and suppress healing for up to 15 more.
+      this.overtime = Math.max(0,this.tick/ticksPerSec-30)*.45
       for (const fn of this.jobs[this.tick]??[]) fn()
       this.traits.tick()
+      for(const effects of this.modifiers)effects.tick?.()
       this.shuffle(order)
       for (const u of order) if (living(u)) this.periodic(u)
       for (const u of order) if (living(u) && this.survivors[1-u.side]) this.act(u)
@@ -575,7 +634,9 @@ class Battle {
     }
     const [a,b] = this.survivors
     const winner = a && !b ? 0 : b && !a ? 1 : -1
-    return {winner, survivors:this.survivors, duration:this.tick/ticksPerSec,
+    // A summoned fighter can win combat, but never adds player damage.
+    const survivors=this.teams.map(team=>team.filter(u=>living(u)&&!u.summon).length)
+    return {winner, survivors, duration:this.tick/ticksPerSec,
       frames:this.frames, stats:this.stats, season:this.traits.result()}
   }
 }

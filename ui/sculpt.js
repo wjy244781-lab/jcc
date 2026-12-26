@@ -49,29 +49,11 @@ function brooch(parent,p,x,y,z,k=1){
 function band(node,color,y,rx,rz,h=.024,x=0,z=0){
   loft(node,color,[[y-h/2,rx*.98,rz*.98,x,z],[y,rx,rz,x,z],[y+h/2,rx*.98,rz*.98,x,z]],10)
 }
-// Contrast linings and embroidered accents draw from the individual portraits.
-const fabrics={
-  1:['#78ce93','#fffbe4','#086953'],2:['#efeee9','#d2e8ff','#313958'],
-  3:['#23623a','#a2e295','#102e23'],5:['#18ad8b','#fbffda','#063e4c'],
-  7:['#8e271e','#ff9945','#2c1725'],8:['#ff3461','#ffcc89','#a1123b'],
-  11:['#ff8b1e','#ffef93','#ad1a10'],13:['#63b7ef','#f4fcff','#37347c'],
-  16:['#8be9fd','#fcf8ff','#3757ae'],19:['#ffc876','#ffe6bd','#a12522'],
-  21:['#ffdd8e','#fff5de','#aa4e27'],24:['#301752','#dd74ff','#180f35'],
-  28:['#81203c','#e07756','#260f22'],30:['#eff9ff','#a0daff','#295e97'],
-  36:['#9bcd41','#fffbb7','#206948'],39:['#f16499','#ffebf2','#993767'],
-  41:['#9a77ed','#fbe5ff','#4e256f'],43:['#7b56da','#f3edff','#331076'],
-  44:['#1959a1','#aedcff','#161536'],45:['#431e67','#bc97ff','#201139'],
-  48:['#934727','#ffd978','#6a1727'],51:['#ab3138','#ffbb71','#30202b'],
-  52:['#ffefd9','#fff6b5','#a56220'],53:['#8f231d','#ffbc6a','#231121'],
-  55:['#8ac5f7','#f1fdff','#2161ac'],57:['#2764c1','#cbf3ff','#171c57'],
-  59:['#8b56c0','#ffe094','#2c184e']
-}
 function dress(p){
   const style=cuts[p.id],armor=suits.has(style),long=robes.has(style)
   const broad=p.heavy||p.beast||style==='brute'||style==='general'
   const adult=p.female&&!fullyDressed.has(p.id)
-  const [primary,light,dark]=fabrics[p.id]||[p.primary,p.light,p.dark]
-  return {...p,primary,light,dark,style,armor,long,broad,adult,open:adult&&gown.has(style),
+  return {...p,style,armor,long,broad,adult,open:adult&&gown.has(style),
     w:adult ? 1 : p.female ? .97 : broad ? 1.27 : 1.11,
     bare:!fullyDressed.has(p.id)&&['monk','brawler','brute'].includes(style)}
 }

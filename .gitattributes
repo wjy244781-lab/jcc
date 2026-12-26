@@ -1,0 +1,2 @@
+resource/*.txt text eol=crlf
+resource/**/*.html text eol=lf

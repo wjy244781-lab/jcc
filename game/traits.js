@@ -18,16 +18,18 @@ const grow = (u,n) => {
 }
 const point = (u,id) => u.tiers?.[id] || 0
 const increase = (o,key,n) => { o[key]=(o[key]||0)+n }
+const perk = (player,no) => player.augments?.includes(no-1)
+const countPerk = (delta,key) => increase(delta.augment??={},key,1)
 
 // 资料没有公布幸运装备池。尽量保留原散件，三选一优先适合站位和职业的成装。
 function complete(raw,item,lucky,random) {
-  const pool = ITEMS.filter(i=>i.parts.length===2 && (item>=8 || i.parts.includes(item)))
+  const pool = ITEMS.filter(i=>i.category==='普通成装' && (item>=8 || i.parts.includes(item)))
   const pick = ()=>pool[Math.floor(random()*pool.length)]
   if (!lucky) return pick().id
   const score = i => {
     const s=i.stats
-    const health=(s.hp||0)*.12+(s.armor||0)+(s.vamp||0)*1.5
-    const physical=(s.ad||0)+(s.speed||0)+(s.crit||0)
+    const health=(s.hp||0)*.12+(s.armor||0)+(s.resist||0)+(s.vamp||0)*1.5
+    const physical=(s.bonusAd||0)+(s.speed||0)+(s.crit||0)
     const magic=(s.ap||0)+(s.start||0)+(s.regen||0)*5
     return has(raw,21)||has(raw,22)||has(raw,23) ? magic :
       HEROES[raw.id].range<=1 ? health : physical
@@ -43,20 +45,28 @@ export function prepareTraits(players,random) {
     const family=levels[side][0]===3 && [7,12,18,48,53,62].every(id=>units.some(u=>u.id===id && has(u,0)))
     const confiscated=levels[1-side][1]===5
     const scrap=levels[side][3]||0
-    let slots=[0,1,3,Infinity,Infinity][scrap], components=0
+    let slots=[0,1,3,Infinity,Infinity][scrap], components=0,converted=0
     const board=p.board.map(u=>{
       if (!u) return null
       const star=(u.star||1)+(family && has(u,0) ? 1 : 0)
       const items=(u.items||[]).filter(i=>!confiscated || ITEMS[i].emblem!=null).map(i=>{
-        components+=i<8?1:2
+        components+=ITEMS[i].category==='基础装备'?1:2
         if (!scrap || !has(u,3)) return i
-        if (i<8 && slots>0) { slots--; return complete(u,i,scrap>=3,random) }
-        if (scrap>=3 && ITEMS[i].parts.length===2) return complete(u,i,true,random)
+        if (i<8 && slots>0) {
+          slots--
+          converted++
+          const result=complete(u,i,scrap>=3,random)
+          return scrap===4 ? ITEMS[result].radiant : result
+        }
+        if (scrap>=3 && ITEMS[i].category==='普通成装'){
+          const result=complete(u,i,true,random)
+          return scrap===4 ? ITEMS[result].radiant : result
+        }
         return i
       })
       return {...u,star,items}
     })
-    return {...p,board,components,levels:levels[side]}
+    return {...p,board,components,converted,levels:levels[side]}
   })
 }
 
@@ -70,7 +80,7 @@ export class TraitRules {
       Object.assign(delta,{gold:0,tristana:{},trundle:{}})
       for (const u of units) {
         const ids=new Set([...u.hero.traits,...u.items.map(i=>ITEMS[i].emblem).filter(i=>i!=null)])
-        if (l[31] && u.id===7) {
+        if (l[31] && !u.summon && u.id===7) {
           u.dangerous=true
           ids.add(23)
           ids.delete(0)
@@ -86,6 +96,7 @@ export class TraitRules {
     const B=this.B
     for (const side of this.sides) {
       const {p,s,l,units}=side
+      if(perk(p,121))increase(side.delta.augment??={},'scrap',p.converted||0)
       for (const u of units) {
         const t=u.tiers
         if (t[0]) {
@@ -97,19 +108,9 @@ export class TraitRules {
           if (t[0]>=2) u.speed+=20
         }
         if (t[1]) u.amp+=[0,12,20,33,44,150][t[1]]
+        if (perk(p,107) && has(u,10))grow(u,u.maxHp*.12)
         if (t[3]) {
           B.shield(u,u,p.components*[0,25,35,45,60][t[3]],24)
-          // 光明版沿用对应成装被动、翻倍其基础属性。
-          if (t[3]===4) for (const i of u.items) {
-            if (ITEMS[i].parts.length!==2) continue
-            for (const [key,n] of Object.entries(ITEMS[i].stats)) {
-              if (key==='hp') grow(u,n)
-              else if (key==='armor') defense(u,n)
-              else if (key==='bonusHp') grow(u,u.maxHp*n/100)
-              else if (key==='start') B.mana(u,n)
-              else u[key]+=n
-            }
-          }
         }
         if (t[4]) grow(u,u.maxHp*.15)
         if (l[5]) {
@@ -174,7 +175,7 @@ export class TraitRules {
     for (const side of this.sides) {
       const {l,units,enemy}=side
       if (l[1]) {
-        const wanted=enemy.slice().sort((a,b)=>b.maxHp-a.maxHp).slice(0,[0,1,2,4,5,Infinity][l[1]])
+        const wanted=enemy.filter(living).sort((a,b)=>b.maxHp-a.maxHp).slice(0,[0,1,2,4,5,Infinity][l[1]])
         for (const u of wanted) u.wanted=true
         for (const u of units) if (point(u,1)) B.shield(u,u,u.maxHp*[0,.12,.22,.33,.44,1][l[1]])
       }
@@ -197,8 +198,16 @@ export class TraitRules {
   experiment({units,l,p}) {
     const B=this.B, squares=labCells(p)
     const group=units.filter(u=>point(u,10) && squares.includes(u.index))
-    const gifts=new Set(group.map(u=>u.id))
-    if (group.some(u=>u.items.some(i=>ITEMS[i].emblem===10))) gifts.add('clone')
+    const sacrifice=perk(p,107)&&units.find(u=>u.index===24 && point(u,10))
+    const donors=sacrifice?[...group,sacrifice]:group
+    const gifts=new Set(donors.map(u=>u.id))
+    if (donors.some(u=>u.items.some(i=>ITEMS[i].emblem===10))) gifts.add('clone')
+    if(sacrifice){
+      sacrifice.hp=sacrifice.shield=0
+      sacrifice.removed=true
+      B.occupied[sacrifice.pos]=null
+      B.survivors[sacrifice.side]--
+    }
     for (const u of group) {
       u.lab=gifts
       u.strength=l[10]===3?2:1
@@ -409,6 +418,10 @@ export class TraitRules {
         const shock=[0,150,450,1337][a.tiers[9]]+a.crystalDamage*.25
         a.crystals=a.crystalDamage=0
         B.damage(a,b,shock,true,'trait')
+        if(perk(this.sides[a.side].p,93)){
+          const nearTarget=B.enemies(a).sort(near(B,a))[0]
+          if(nearTarget)B.damage(a,nearTarget,shock*.7,true,'trait')
+        }
       }
     }
     if (a.lab?.has(36) && !(a.labCooldown>B.tick)) {
@@ -422,7 +435,11 @@ export class TraitRules {
     if (!living(a) || a.summon) return
     const B=this.B, tier=point(a,20)
     if (tier && a.attacks%(tier===3?3:5)===0) {
-      for (const u of B.enemies(a)) if (B.gap(b,u)<=1) B.damage(a,u,B.atk(a)*(tier===3?2.5:1.25),false,'trait')
+      const side=this.sides[a.side]
+      const bonus=perk(side.p,90)||perk(side.p,92)
+      if (bonus) countPerk(side.delta,'rockets')
+      const power=B.atk(a)*(tier===3?2.5:1.25)*(bonus?1.15:1)
+      for (const u of B.enemies(a)) if (B.gap(b,u)<=1) B.damage(a,u,power,false,'trait')
     }
     if (a.lab?.has(47) && a.attacks%5===0) {
       const target=B.enemies(a).sort(near(B,a))[0]
@@ -504,6 +521,7 @@ export class TraitRules {
       for (const u of victim.units) if (u.id===46) u.ap+=6
     }
     if (a.side===b.side) return
+    if (b.wanted && perk(side.p,105)) countPerk(side.delta,'wanted')
     const participants=side.units.filter(u=>b.attackers.has(u.key) || u===a)
     if (participants.some(u=>point(u,8))) increase(side.delta,'conquest',[0,1,3,6,20][side.l[8]])
     if (a.lab?.has(62)) {

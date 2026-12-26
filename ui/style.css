@@ -15,8 +15,8 @@ p{line-height:1.8;color:#c5d9d8}small{color:#aec1be}em{font-style:normal}
 .ic{width:1.18em;height:1.18em;vertical-align:-.23em;flex:none}
 .ib{display:inline-grid;place-items:center;width:2.12em;height:2.12em;flex-shrink:0;color:#f9ebce}
 .ib:hover{color:var(--gold);background:#f5da9b13;border-radius:50%}
-.portrait{display:block;width:100%;height:100%;background-size:400% 400%;overflow:hidden;border-radius:inherit;pointer-events:none;background-color:#223c43}
-.sheet0{background-image:url('../assets/heroes0.webp')}.sheet1{background-image:url('../assets/heroes1.webp')}.sheet2{background-image:url('../assets/heroes2.webp')}.sheet3{background-image:url('../assets/heroes3.webp')}
+.portrait{display:block;width:100%;height:100%;background-size:cover;background-position:center;overflow:hidden;border-radius:inherit;pointer-events:none;background-color:#223c43}
+
 .sigil{width:100%;height:100%;display:block}
 .relic{display:block;position:relative;width:100%;height:100%;border-radius:4px;background-size:400% 400%;box-shadow:inset 0 0 0 1px #9dd5ca88}
 .relic.forged{box-shadow:inset 0 0 0 1px #ffe499bf}

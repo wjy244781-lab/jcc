@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { fight } from '../game/combat.js'
 import { HEROES, AUGMENTS } from '../game/content.js'
 
-const mana=[29,29,29], hp=[38,38,38]
+const mana=[30,30,30], hp=[38,38,38]
 function team(entries,augments=[]) {
   const board=Array(28).fill(null)
   for(const [pos,id,items=[],star=1] of entries) board[pos]={uid:pos,id,items,star}
@@ -59,7 +59,7 @@ test('麦迪锁定远处敌人，实际六发命中由前排格子记录',()=>{
 })
 
 test('金克丝轮转三种技能并指向棋盘中心，塞薇卡记录实际随机结果',()=>{
-  const jinx=fight(actor(53),opponent(),753)
+  const jinx=fight(actor(53),team([[3,18,hp,3]]),753)
   const variants=events(jinx,'cast')
   assert.deepEqual(variants.slice(0,4).map(e=>e.variant),[0,1,2,0])
   assert.equal(variants[2].target,24)

@@ -1,14 +1,16 @@
+import {chapters} from '../game/handbook.js'
 import {openModel} from './showcase.js'
-import { HEROES, TRAITS, ITEMS, AUGMENTS, MUTATIONS, starHp, starPower, skillText, synergies } from '../game/content.js'
+import { HEROES, TRAITS, ITEMS, AUGMENTS, OLD_AUGMENTS, grades, MUTATIONS, starHp, starPower, skillText, synergies } from '../game/content.js'
 import { ENCOUNTERS, POOL_SIZES, odds, xpNeed, recipe } from '../game/match.js'
-import { portrait, itemIcon, traitIcon, rarity } from './art.js'
+import { portrait, itemIcon, traitIcon, rarity, fullArt, escapeHTML } from './art.js'
 
 const tabs = {
   heroes: '棋子', traits: '羁绊', items: '装备', augments: '强化',
-  mutations: '觉醒', plans: '阵容', help: '玩法'
+  mutations: '突变', plans: '阵容', help: '玩法'
 }
 const byCost = [...HEROES].sort((a, b) => a.cost - b.cost || a.id - b.id)
-const parts = ITEMS.slice(0, 8)
+const parts = ITEMS.filter(it=>it.category==='基础装备')
+const categories = [...new Set(ITEMS.map(it=>it.category))]
 // Ids are ordered roughly by acquisition, not by board position.
 const plans = [
   {
@@ -109,11 +111,11 @@ function traitTags(ids) {
   return active.map(t => `<button data-trait="${t.id}" class="yb-tag">${icon(traitIcon, t.id)}${t.count} ${TRAITS[t.id].name}</button>`).join('')
 }
 
-function unitCard(unit, selected) {
+function unitCard(unit, selected, bodies) {
   const marked = targets.includes(unit.id)
   return `<div class="yb-card${selected ? ' is-active' : ''}" style="${costColor(unit)}">
     <button class="yb-hero" data-unit="${unit.id}" aria-pressed="${selected}" title="${unit.name} · ${unitNames(unit)}">
-      <span class="yb-face">${portrait(unit.id)}</span>
+      <span class="yb-face">${bodies?fullArt(unit.id):portrait(unit.id)}</span>
       <span class="yb-cost">${unit.cost}</span>
       <span class="yb-name">${unit.name}</span>
     </button>
@@ -138,16 +140,17 @@ function unitDetails(unit, rank) {
   const marked = targets.includes(unit.id)
   const teams = teamTraits(unit.id)
   const perk = AUGMENTS.find(a => a.hero === unit.id)
+  const stat = (key,coef=1)=>[...new Set([unit,unit.back].filter(Boolean).map(form=>form[key+'Stars']?.[rank-1] ?? Math.round((form[key]??unit[key])*coef)))].join(' / ')
   const stats = [
-    ['生命', Math.round(unit.hp * starHp(rank))], ['攻击', Math.round(unit.ad * starPower(rank))], ['双防', unit.armor],
-    ['攻速', unit.as], ['射程', (unit.back ? unit.range + ' / ' + unit.back.range : unit.range) + ' 格'],
+    ['生命',stat('hp',starHp(rank))], ['攻击',stat('ad',starPower(rank))], ['护甲',stat('armor')], ['魔抗',stat('resist')],
+    ['攻速',unit.back&&unit.as!==unit.back.as?unit.as+' / '+unit.back.as:unit.as], ['射程', (unit.back ? unit.range + ' / ' + unit.back.range : unit.range) + ' 格'],
     ['法力', unit.back ? '随站位' : unit.manaText]
   ]
   const skills = (unit.back ? [unit,unit.back] : [unit]).map((form,i) =>
     `<h4>${unit.back ? (i ? '后两排 · ' : '前两排 · ') : ''}${form.skill}${unit.back ? ` <small>${form.manaText}</small>` : ''}</h4>
       <p>${skillText(unit,rank,i*14)}</p>`).join('')
   return `<div class="yb-banner" style="${costColor(unit)}">
-      <span class="yb-face">${portrait(unit.id)}</span>
+      <button class="yb-art" data-art="${unit.id}" title="放大全身像">${fullArt(unit.id)}<em>查看全身像</em></button>
       <div><small>${unit.cost} 费 · ${['一','二','三','四'][rank - 1]}星</small><h3>${unit.name}</h3>
         ${unit.aliases.length ? `<small>${unit.aliases.join(' / ')}</small>` : ''}
         <div class="yb-stars" role="group" aria-label="切换星级">
@@ -157,6 +160,7 @@ function unitDetails(unit, rank) {
     </div>
     <button data-model="${unit.id}" class="yb-action model-open">3D 赏鉴　·　旋转与试招</button>
     <div class="yb-row">${unit.traits.map(tag).join('')}</div>
+    ${unit.back?'<p class="yb-form-note">成对数值依次为前两排、后两排。</p>':''}
     <dl class="yb-stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     ${skills}
     <details class="yb-appendix"><summary>完整倍率与特殊升星</summary>
@@ -186,40 +190,41 @@ function traitDetails(trait) {
     ${emblem ? `<div class="yb-row">${smallItem(emblem.id)}</div>` : ''}`
 }
 
-const itemType = item => item.id < 8 ? '散件' : item.parts.length ? '成装' : item.emblem != null ? '纹章' : item.blackMarket ? '黑市' : '组队赠品'
+const itemType = item => item.category
 function itemDetails(item) {
-  if (item.id >= 8 && !item.parts.length) {
-    const origin = item.emblem != null ? tag(item.emblem) : item.blackMarket ? tag(6) : tag(item.id===44 ? 35 : 30)
+  if (!parts.includes(item) && !item.parts.length) {
+    const origin = item.emblem != null ? tag(item.emblem) : item.blackMarket ? tag(6) : item.base!=null ? smallItem(item.base) : ''
     return `<div class="yb-emblem">${icon(itemIcon,item.id)}<div><small>${itemType(item)}</small><h3>${item.name}</h3></div></div>
-      <p>${item.desc}</p><h4>关联羁绊</h4><div class="yb-row">${origin}</div><p class="yb-muted">特殊装备无法用散件合成。</p>`
+      <p>${item.desc}</p>${origin?'<h4>关联条目</h4><div class="yb-row">'+origin+'</div>':''}<p class="yb-muted">${item.category==='历史道具'?'历史资料，标准对局不投放。':item.consumable?'点选道具，再选择目标棋子使用。':'此装备无法通过散件合成。'}</p>`
   }
-  const base = item.id < parts.length
+  const base = parts.includes(item)
   const formulas = base
     ? parts.map(other => `<div class="yb-combo">${smallItem(other.id)}<span>→</span>${smallItem(recipe(item.id, other.id))}</div>`).join('')
     : `<div class="yb-row">${item.parts.map(smallItem).join('<span>＋</span>')}</div>`
-  return `<div class="yb-emblem">${icon(itemIcon, item.id)}<div><small>${base ? '散件' : '成装'}</small><h3>${item.name}</h3></div></div>
-    <p>${item.desc}</p>
+  return `<div class="yb-emblem">${icon(itemIcon, item.id)}<div><small>${item.category}</small><h3>${item.name}</h3></div></div>
+    <p>${item.alias?'别名 · '+item.alias+'<br>':''}${item.desc}</p>
+    ${item.radiant!=null?'<div class="yb-row">光明版 '+smallItem(item.radiant)+'</div>':''}
     <h4>${base ? '再装备一件' : '合成材料'}</h4>
     ${formulas}
     <p class="yb-muted">同一棋子上的两件散件会自动合成，成装无法拆分。</p>`
 }
 
-function matrix(selected, query) {
-  if (query) {
-    const found = ITEMS.filter(it => [it.name, itemType(it), it.desc, ...it.parts.map(id => ITEMS[id].name)].some(text => text.includes(query)))
+function matrix(selected, query,category) {
+  if (query||category) {
+    const found = ITEMS.filter(it => (!category || it.category===categories[category-1])&&[it.name, it.alias||'', itemType(it), it.desc, ...it.parts.map(id => ITEMS[id].name)].some(text => text.includes(query)))
     if (!found.length) return '<div class="yb-empty">没有符合条件的装备<button data-tab="items" class="yb-action">返回合成表</button></div>'
     return `<div class="yb-traits">${found.map(it => `<button data-item="${it.id}" aria-pressed="${it.id === selected}">${icon(itemIcon, it.id)}
       <span>${it.name}<small>${itemType(it)}</small></span></button>`).join('')}</div>`
   }
   const cell = (it, head) => `<button data-item="${it.id}" aria-pressed="${selected === it.id}" title="${it.name} · ${it.desc}" aria-label="${it.name}"
-      class="${head ? 'yb-axis' : ''} ${(selected < 8 ? it.parts.includes(selected) : ITEMS[selected].parts.includes(it.id)) ? 'yb-part' : ''}">${icon(itemIcon, it.id)}</button>`
+      class="${head ? 'yb-axis' : ''} ${(parts.includes(ITEMS[selected]) ? it.parts.includes(selected) : ITEMS[selected].parts.includes(it.id)) ? 'yb-part' : ''}">${icon(itemIcon, it.id)}</button>`
   const axis = parts.map(p => cell(p, true)).join('')
   return `<div class="yb-matrix">
     <span aria-hidden="true">＋</span>${axis}
     ${parts.map(p => cell(p, true) + parts.map(q => cell(ITEMS[recipe(p.id, q.id)], false)).join('')).join('')}
   </div>
   <h4 class="yb-special">特殊装备</h4>
-  <div class="yb-traits">${ITEMS.filter(it=>it.id>=8&&!it.parts.length).map(it=>
+  <div class="yb-traits">${ITEMS.filter(it=>!parts.includes(it)&&!it.parts.length).map(it=>
     `<button data-item="${it.id}" aria-pressed="${selected === it.id}">${icon(itemIcon,it.id)}<span>${it.name}<small>${itemType(it)}</small></span></button>`).join('')}</div>`
 }
 
@@ -258,14 +263,14 @@ function planCards(expanded) {
 const guide = [
   ['01', '组建队伍', '和七名对手争夺第一。点击商店中的棋子购买，拖动或依次点击棋子与目标格上阵、换位。等级决定上阵人数。近战挡在前排，远程放在后排。', '商店共享卡池。凑齐三名同星同名棋子就会自动升星，最高三星。能立即合成时，备战席已满也能购买。'],
   ['02', '羁绊与装备', '同名棋子只计一次。外交官只在恰好一人或四人时激活，组队羁绊需要选中同名强化并同时上阵两人。双形战士的技能随前两排、后两排站位切换。试验品要站在高亮试验格上才能共享加成。', '点图鉴棋子卡右上角的「＋」可标记招募目标。先点装备，再点棋子穿戴。两件散件自动合成一件成装，每人最多装备三件。点击棋子查看详情，花 2 金卸装，出售时免费返还装备。'],
-  ['03', '经营金币', '每轮基础收入 5 金。每存 10 金多得 1 金利息，最多 5 金。对战获胜再得 1 金，连续胜利或失败达到 2、4、6 场分别额外获得 1、2、3 金。', '刷新一次商店花 2 金。每轮增加 2 点经验，也可以花 4 金买 4 经验，最高 10 级。出售一费棋子和一星棋子全额返还，其他二星、三星棋子分别少返 1 金、3 金。'],
-  ['04', '赛程与选择', '开局奇遇影响所有弈师。第一阶段共三轮野怪，之后每阶段第 4 轮选秀后仍需战斗，第 7 轮挑战野怪。选秀时低血量玩家优先，装备进背包，满席且不能升星的棋子折成金币。', '2-1、3-2、4-2 选择强化，每栏可免费重掷一次。第 2 至 7 阶段挑战野怪后可自选纹章。4-6 可为一名棋子觉醒，每次花 1 金刷新候选。之后商店有机会出现六费棋子。'],
+  ['03', '经营金币', '1-2 至 2-1 的基础收入依次为 2、2、3、4 金，之后为 5 金。每存 10 金多得 1 金利息，最多 5 金。对战获胜再得 1 金，连续胜利或失败达到 3、5、6 场分别额外获得 1、2、3 金。', '刷新一次商店花 2 金。每轮增加 2 点经验，也可以花 4 金买 4 经验，最高 10 级。出售一费棋子和一星棋子全额返还，其他二星、三星棋子分别少返 1 金、3 金。'],
+  ['04', '赛程与选择', '开局奇遇影响所有弈师。第一阶段共三轮野怪，之后每阶段第 4 轮选秀后进入第 5 轮，第 7 轮挑战野怪。选秀时低血量玩家优先，装备进背包，满席且不能升星的棋子折成金币。', '2-1、3-2、4-2 选择强化，每栏可免费重掷一次。第 2 至 7 阶段挑战野怪后可自选纹章。4-6 选择一名棋子进行异常突变，每次花 1 金刷新。普通对局从 4-6 起有机会刷出六费。'],
   ['05', '自动战斗', '点击顶部的布阵建议可预览并采用站位方案。若上阵人数未满，开战时会从备战席补位。棋子优先攻击附近的敌人，默认每次普攻恢复 10 点法力，法力充满时施放技能。基础暴击率为 25%，暴击伤害为 150%。', '双防可以抵御物理和法术伤害。例如 100 点双防会将伤害减半。来自装备、觉醒和强化的属性可以叠加，同一被动效果只触发一次。'],
-  ['06', '胜负与排名', '战斗进入第 24 秒后，伤害逐渐提高，治疗和护盾减弱。36 秒仍未决出胜负算平局。对战落败时，除基础伤害外，敌方每存活一名棋子额外造成 1 点伤害。第 2 至 7 阶段基础伤害依次为 1、3、5、8、11、15 点。平局时双方各受基础伤害加 1 点。', '战胜野怪可获得散件，挑战失败则受到当前阶段数加 1 点伤害。野怪战不会中断连胜或连败。生命耗尽就会淘汰，坚持到最后即可夺冠。']
+  ['06', '胜负与排名', '战斗进入第 30 秒后，伤害逐渐提高，治疗和护盾减弱。45 秒仍未决出胜负算平局。对战落败时，除基础伤害外，敌方每存活一名棋子额外造成 1 点伤害。第 2 至 7 阶段基础伤害依次为 2、5、8、10、12、17 点。平局时双方都可能受到伤害。', '战胜野怪可获得散件，挑战失败则受到当前阶段数加 1 点伤害。野怪战不会中断连胜或连败。生命耗尽就会淘汰，坚持到最后即可夺冠。']
 ]
 
 function shopTable(stage) {
-  const rows = Array.from({length: 8}, (_, i) => i + 3).map(level =>
+  const rows = Array.from({length: 9}, (_, i) => i + 2).map(level =>
     `<tr><th scope="row">${level}</th><td>${xpNeed(level) || '满级'}</td>${odds(level, stage)
       .map(rate => `<td>${rate ? rate + '%' : '–'}</td>`).join('')}</tr>`)
   return `<thead><tr><th>等级</th><th>经验</th>
@@ -275,15 +280,39 @@ function shopTable(stage) {
     <tfoot><tr><th colspan="2">每种数量</th>${POOL_SIZES.slice(1).map(n => `<td>${n}</td>`).join('')}</tr></tfoot>`
 }
 
+function reference(chapter,query) {
+  const q=query.toLowerCase()
+  const articles=chapters.flatMap(({heading,lines},i)=>{
+    if(chapter&&i+1!==chapter)return []
+    const selected=new Set()
+    lines.forEach((line,j)=>{
+      if(!q||line.toLowerCase().includes(q)||heading.includes(q)){
+        selected.add(j)
+        if(/^((旧 )?\d+　|羁绊 \d+　)/.test(line)){
+          for(let k=j+1;k<lines.length&&k<j+4&&!/^(\d+　|羁绊 \d+　|旧 \d+　)/.test(lines[k]);k++)selected.add(k)
+        }else if(j>0&&/^((旧 )?\d+　|羁绊 \d+　)/.test(lines[j-1]))selected.add(j-1)
+      }
+    })
+    if(!selected.size)return []
+    const body=lines.map((line,j)=>{
+      if(!selected.has(j))return ''
+      const tag=/^(【|[一二三四五六七八九十]+、)/.test(line)?'h3':/^(\d+　|羁绊 \d+　|旧 \d+　)/.test(line)?'h4':'p'
+      return '<'+tag+'>'+escapeHTML(line)+'</'+tag+'>'
+    }).join('')
+    return ['<article><h2>'+escapeHTML(heading)+'</h2>'+body+'</article>']
+  })
+  return articles.length?'<div class="reference">'+articles.join('')+'</div>':'<p class="yb-empty">未找到相应条目，可切回玩法速览搜索全部章节。</p>'
+}
+
 function howToPlay() {
-  return `<div class="yb-keys">${[['D','刷新'],['F','买经验'],['E','出售悬停棋子'],['右键','详情'],['空格','开战或暂停'],['Esc','关闭']].map(([key, action]) => `<span><kbd>${key}</kbd>${action}</span>`).join('')}</div>
+  return `<div class="chapter-grid">${chapters.map((c,i)=>`<button data-chapter="${i+1}"><b>${c.heading.slice(1,3)}</b>${c.heading.slice(5)}</button>`).join('')}</div><div class="yb-keys">${[['D','刷新'],['F','买经验'],['E','出售悬停棋子'],['右键','详情'],['空格','开战或暂停'],['Esc','关闭']].map(([key, action]) => `<span><kbd>${key}</kbd>${action}</span>`).join('')}</div>
     <div class="yb-builds">
       ${guide.map(([n, title, a, b]) => `<article><h3><small>${n}</small>${title}</h3><p>${a}</p><p>${b}</p></article>`).join('')}
       <article><h3><small>07</small>商店概率</h3>
-        <div class="yb-stages">${[['1-1','开局'],['4-7','4-7 起'],['6-1','6-1 起']].map(([stage, label], i) =>
+        <div class="yb-stages">${[['1-2','开局'],['4-6','4-6 起'],['6-1','6-1 起']].map(([stage, label], i) =>
           `<button data-stage="${stage}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
-        <table class="yb-odds" aria-label="等级与费用概率">${shopTable('1-1')}</table>
-        <p>经验为升至下一级所需的总量。卡池中每种棋子都有数量上限，同费棋子按剩余数量抽取。卖出棋子会将其返还卡池。锁定商店可保留未买走的棋子，主动刷新会解锁。</p>
+        <table class="yb-odds" aria-label="等级与费用概率">${shopTable('1-2')}</table>
+        <p>六费单独判定，文档未公布的逐轮概率为本作估值。经验为升至下一级所需的总量。卡池中每种棋子都有数量上限，同费棋子按剩余数量抽取。卖出棋子会将其返还卡池。锁定商店可保留未买走的棋子，主动刷新会解锁。</p>
       </article>
       <article><h3><small>08</small>开局奇遇</h3>
         <dl class="yb-encounters">${ENCOUNTERS.map(e => `<div><dt>${e.name}</dt><dd>${e.desc}</dd></div>`).join('')}</dl>
@@ -293,6 +322,7 @@ function howToPlay() {
 
 export function openLibrary(tab = 'heroes', id = null, star = 1) {
   closeLibrary?.()
+  let bodies=false
   const previousFocus = document.activeElement
   const root = document.createElement('div')
   root.className = 'codex-library'
@@ -355,7 +385,7 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
         (!cost || unit.cost === cost) && (trait < 0 || TRAITS[trait].members.includes(unit.id)) &&
         findText(query, unit.name, ...unit.aliases, unit.skill, unit.back?.skill, unitNames(unit), ...teamTraits(unit.id).map(t=>t.name)))
       if (!units.some(u => u.id === selected)) selected = units[0]?.id
-      html = units.length ? `<div class="yb-cards">${units.map(u => unitCard(u, selected === u.id)).join('')}</div>`
+      html = units.length ? `<div class="yb-cards${bodies?' bodies':''}">${units.map(u => unitCard(u, selected === u.id, bodies)).join('')}</div>`
         : '<div class="yb-empty">没有符合条件的棋子<button data-tab="heroes" class="yb-action">重置筛选</button></div>'
       side.innerHTML = units.length ? unitDetails(HEROES[selected], rank) : ''
     } else if (page === 'traits') {
@@ -367,21 +397,21 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
       ).join('')}</div>` : '<div class="yb-empty">没有符合条件的羁绊</div>'
       side.innerHTML = found.length ? traitDetails(TRAITS[selected]) : ''
     } else if (page === 'items') {
-      html = matrix(selected, query)
+      html = matrix(selected, query,cost)
       side.innerHTML = itemDetails(ITEMS[selected])
     } else if (page === 'augments' || page === 'mutations') {
-      const entries = page === 'augments' ? AUGMENTS : MUTATIONS
-      const filtered = entries.filter(entry => findText(query,entry.name,entry.desc,entry.trait!=null ? memberNames(TRAITS[entry.trait]) : ''))
+      const entries = page === 'augments' ? [...AUGMENTS,...OLD_AUGMENTS] : MUTATIONS
+      const filtered = entries.filter(entry => (!cost||(cost===4?!entry.active:entry.active&&entry.tier===cost))&&findText(query,entry.name,entry.category,entry.note,entry.status,entry.desc,String(entry.id+1).padStart(3,'0'),entry.trait!=null ? memberNames(TRAITS[entry.trait]) : ''))
       html = filtered.length ? `<div class="yb-effects">${filtered.map(entry =>
-        `<article class="${entry.id === selected ? 'is-active' : ''}"><h4>${entry.name}</h4>
+        `<article class="${entry.id === selected ? 'is-active' : ''}"><small class="grade grade${entry.tier||0}">${entry.tier?grades[entry.tier]+' · '+entry.category:'异常突变'}　${entry.status||'№ '+String(entry.id+1).padStart(3,'0')}</small><h4>${entry.name}</h4>
         ${entry.trait!=null ? `<div class="yb-row">${tag(entry.trait)} ${memberNames(TRAITS[entry.trait])}</div>` : ''}
         ${entry.hero!=null ? `<div class="yb-row"><button data-unit="${entry.hero}" class="yb-tag">${HEROES[entry.hero].name} · 专属强化 ›</button></div>` : ''}
-        <p>${entry.desc}</p></article>`
+        <p>${entry.desc}</p>${entry.trait!=null?'<small>'+entry.note+'</small>':''}</article>`
       ).join('')}</div>` : '<div class="yb-empty">没有符合条件的效果</div>'
     } else if (page === 'plans') {
       html = planCards(expanded)
     } else {
-      html = howToPlay()
+      html = cost||query?reference(cost,query):howToPlay()
     }
     list.innerHTML = html
     list.scrollTop = prev
@@ -405,20 +435,23 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
     foot.hidden = !['heroes', 'traits', 'plans'].includes(page)
     root.querySelectorAll('nav button').forEach(btn => btn.setAttribute('aria-current', btn.dataset.tab === page ? 'page' : 'false'))
     const back = stack.length ? `<button data-back class="yb-back">‹ ${tabs[stack.at(-1).page]}</button>` : ''
-    const searchable = ['heroes', 'traits', 'items', 'augments', 'mutations'].includes(page)
+    const searchable = ['heroes', 'traits', 'items', 'augments', 'mutations', 'help'].includes(page)
     let filters = searchable
-      ? `<input type="search" aria-label="搜索${tabs[page]}" placeholder="${page === 'heroes' ? '棋子 / 别名 / 羁绊 / 技能' : page==='traits'?'羁绊 / 成员 / 效果':'搜索名称或效果'}" maxlength="36" autocomplete="off">` : ''
+      ? `<input type="search" aria-label="搜索${tabs[page]}" placeholder="${page === 'heroes' ? '棋子 / 别名 / 羁绊 / 技能' : page==='traits'?'羁绊 / 成员 / 效果':page==='help'?'搜索八章资料 / 规则 / 版本':'搜索名称或效果'}" maxlength="36" autocomplete="off">` : ''
     if (page === 'heroes') {
       filters += `<select aria-label="费用" name="cost"><option value="0">全部费用</option>
           ${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}">${n} 费</option>`).join('')}</select>
         <select aria-label="羁绊" name="trait"><option value="-1">全部羁绊</option>
-          ${TRAITS.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}</select>`
+          ${TRAITS.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}</select>
+        <button class="yb-switch" data-gallery aria-label="切换头像和全身图" aria-pressed="${bodies}">${bodies?'看头像':'全身图'}</button>`
     }
+    const options={items:['合成表',...categories],augments:['全部强化','白银','黄金','棱彩','非标准 / 历史'],help:['玩法速览',...chapters.map(c=>c.heading.slice(1,3)+' '+c.heading.split('　')[1].split('、')[0].split('（')[0])]}[page]
+    if(options)filters+='<select name="cost" aria-label="分类">'+options.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')+'</select>'
     const notes = {
       traits: `${TRAITS.length} 种羁绊 · 同名只计一次`,
-      items: '下滑查看特殊装备',
+      items: '10 种基础装备 · 55 个配方',
       augments: '2-1、3-2、4-2 各选一次',
-      mutations: '4-6 选择一名棋子觉醒'
+      mutations: '4-6 · 65 项异常突变',help:'8 章资料 · 可全文检索'
     }
     const note = notes[page] ? `<span>${notes[page]}</span>` : ''
     main.innerHTML = `<div class="yb-column">
@@ -428,6 +461,7 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
     list = $('.yb-list')
     side = $('.yb-side')
     if (searchable) $('input').value = query
+    if(options)$('[name=cost]').value=cost
     if (page === 'heroes') {
       $('[name=cost]').value = cost
       $('[name=trait]').value = trait
@@ -469,6 +503,15 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
     if (event.target === root || btn?.hasAttribute('data-close')) return close()
     if (!btn) return
     const d = btn.dataset
+    if ('gallery' in d){
+      bodies=!bodies
+      btn.setAttribute('aria-pressed',String(bodies))
+      btn.textContent=bodies?'看头像':'全身图'
+      updateResults(false,true,true)
+      return
+    }
+    if ('chapter' in d){cost=Number(d.chapter);$('[name=cost]').value=cost;updateResults();return}
+    if ('art' in d) {openModel(+d.art,true);return}
     if ('model' in d) { openModel(+d.model);return }
     if ('tab' in d) {
       stack.length = 0

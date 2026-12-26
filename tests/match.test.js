@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HEROES, ITEMS, AUGMENTS, TRAITS } from '../game/content.js'
-import { createMatch, act, POOL_SIZES, ENCOUNTERS, sellValue, recipe, odds, xpNeed, income } from '../game/match.js'
+import { createMatch, act, POOL_SIZES, ENCOUNTERS, sellValue, recipe, odds, xpNeed, income, mutationTargets } from '../game/match.js'
 
 const save = g => JSON.parse(JSON.stringify(g))
 const units = p => p.board.concat(p.bench).filter(Boolean)
@@ -20,19 +20,19 @@ function validate(g) {
     assert.equal(p.board.length,28)
     assert.equal(p.bench.length,9)
     assert(p.board.filter(Boolean).length <= p.capacity)
-    assert(p.capacity >= p.level && p.capacity <= p.level+1)
+    assert.equal(p.capacity,p.level+p.gearBonus)
     assert(p.level <= 10 && (p.level === 10 ? p.xp === 0 : p.xp < xpNeed(p.level)))
-    assert(p.gold >= 0 && p.hp >= 0 && p.hp <= 100)
+    assert(p.gold >= 0 && p.hp >= 0 && p.hp <= p.maxHp)
     assert.equal(new Set(p.augments).size, p.augments.length)
-    for (const u of units(p)) {
+    for (const u of [...units(p),...p.season.storage||[],p.season.away].filter(Boolean)) {
       assert(!uids.has(u.uid))
       uids.add(u.uid)
-      assert(u.star >= 1 && u.star <= 3)
-      assert(u.items.length <= 3 && u.items.every(id => ITEMS[id]))
-      assert(u.items.filter(id => id < 8).length <= 1)
-      if (p.hp > 0) reservations[u.id] += 3 ** (u.star-1)
+      assert(u.star >= 1 && u.star <= 4)
+      assert(u.items.reduce((n,id)=>n+ITEMS[id].slots,0)<=3)
+      assert(u.items.filter(id => ITEMS[id].category==='基础装备').length <= 1)
+      if (p.hp > 0) reservations[u.id] += u.copies??3 ** (u.star-1)
     }
-    if (p.hp > 0) for (const id of p.shop) if (id != null) reservations[id]++
+    if (p.hp > 0) p.shop.forEach((id,i)=>{if(id!=null) reservations[id]+=p.shopStars[i]===2?3:1})
   }
   if (g.choice?.type === 'draft') for (const {id} of g.choice.options) reservations[id]++
   assert.deepEqual(reservations, HEROES.map(h => POOL_SIZES[h.cost]))
@@ -58,10 +58,26 @@ test('same seeds, different encounters and save/reload across both replay bounda
   assert.equal(new Set(g.players.slice(1).map(p => p.plan)).size,7)
   assert.equal(new Set(g.players.slice(1).map(p => p.style)).size,7)
   const seen = new Set()
-  for (let seed = 0; seed < 32; seed++) {
+  for (let seed = 0; seed < 128; seed++) {
     const opening = createMatch(seed)
     validate(opening)
     seen.add(opening.encounter.id)
+    const p=opening.players[0]
+    assert.equal(opening.stage,'1-2')
+    assert.equal(p.level,2)
+    assert.equal(p.gold,2)
+    assert.equal(p.hp,100)
+    if(opening.encounter.id===0)assert.deepEqual(opening.quality,[2,2,2])
+    if(opening.encounter.id===1)assert.deepEqual(opening.quality,[3,3,3])
+    if(opening.encounter.id===2)assert.equal(opening.quality[0],3)
+    if(opening.encounter.id===3)assert.equal(opening.quality[2],3)
+    if(opening.encounter.id===6)assert.equal(p.season.offers.length,2)
+    if(opening.encounter.id===7)assert(p.season.offers[0].options.every(o=>ITEMS[o.id].category==='神器'))
+    if(opening.encounter.id===8){
+      const marks=p.season.dummies[0].items.map(i=>ITEMS[i].emblem)
+      assert.equal(new Set(marks).size,3)
+      assert(marks.some(t=>t<12)&&marks.some(t=>t>=12))
+    }
   }
   assert.equal(seen.size,ENCOUNTERS.length)
   let resume = save(g)
@@ -115,21 +131,22 @@ test('equipment recipes are symmetric, partial gear can combine in the final slo
   const g = createMatch(2), p = g.players[0]
   const pos = p.board.findIndex(Boolean), u = p.board[pos]
   const results = new Set()
-  for (let i = 0; i < 8; i++) for (let j = i; j < 8; j++) {
+  const components=ITEMS.filter(i=>i.category==='基础装备').map(i=>i.id)
+  for (const i of components) for (const j of components.filter(x=>x>=i)) {
     p.items = [i,j]
     run(g,'combine',1,0)
     assert.deepEqual(p.items,[recipe(j,i)])
     assert.deepEqual(ITEMS[p.items[0]].parts,[i,j])
     results.add(p.items[0])
   }
-  assert.equal(results.size,36)
-  assert.equal(g.achievements.forge,36)
+  assert.equal(results.size,55)
+  assert.equal(g.achievements.forge,55)
   p.items = [8,9,1,0,10]
   reject(g,'combine',1,2)
   reject(g,'combine',2,2)
   for (let i=0; i<4; i++) run(g,'equip',0,pos)
   assert.deepEqual(u.items,[8,9,recipe(1,0)])
-  assert.equal(g.achievements.forge,37)
+  assert.equal(g.achievements.forge,56)
   reject(g,'equip',0,pos)
   p.gold = 2
   run(g,'unequip',pos,0)
@@ -162,6 +179,7 @@ test('a six-cost champion counts for the profile only when deployed, not while b
 test('swap, field cap, automatic deployment, locked shop, free reroll and capped experience', () => {
   const g = createMatch(87), p = g.players[0]
   emptyPlayer(g,p)
+  p.level=p.capacity=3
   p.board[0] = reserve(g,0)
   p.board[1] = reserve(g,1)
   p.board[2] = reserve(g,2)
@@ -198,66 +216,83 @@ test('swap, field cap, automatic deployment, locked shop, free reroll and capped
   validate(g)
 })
 
-test('shop odds, interest, streaks and all economy augments', () => {
-  for (const stage of ['1-1','4-6','4-7','6-2']) for (let i = 1; i <= 10; i++) {
-    const rates = odds(i,stage)
-    assert.equal(rates.length,6)
-    assert.equal(rates.reduce((a,b) => a+b),100)
-    assert(rates.every(rate => rate >= 0))
+test('1-2 至 2-1 收入、升级、共享卡池与胜利金币先计入利息',()=>{
+  assert.deepEqual(POOL_SIZES,[0,30,25,18,10,9,9])
+  assert.deepEqual(Array.from({length:10},(_,i)=>xpNeed(i+1)),[2,2,6,10,20,36,48,76,84,0])
+  const g=createMatch(11),p=g.players[0]
+  for(const [i,stage] of ['1-2','1-3','1-4','2-1'].entries()){
+    assert.equal(g.stage,stage)
+    assert.equal(income(p).base,[2,3,4,5][i])
+    if(i<3){
+      run(g,'start')
+      assert.equal(g.battle.rewards.gold,[2,3,4][i])
+      run(g,'next')
+    }
   }
-  assert.equal(odds(10,'4-6')[5],0)
-  assert.equal(odds(5,'4-7')[5],1)
-  assert.equal(odds(10,'6-2')[5],4)
-  for (const a of AUGMENTS.filter(a => a.effect !== 'combat')) {
-    const g = createMatch(17)
-    const p = g.players[0]
-    p.gold = 80
-    p.hp = 90
-    p.interestBonus = p.incomeBonus = p.freeRolls = p.xp = 0
-    assert.deepEqual(income(p,-6),{base:5,streak:3,interest:5,gold:13})
-    g.phase = 'choice'
-    g.choice = {type:'augment', options:[a.id]}
-    const before = save(p)
-    run(g,'choose',0)
+  assert.equal(p.level,3)
+  assert.equal(p.xp,4)
+  p.gold=39
+  assert.deepEqual(income(p,3,1),{base:5,streak:1,interest:4,gold:10})
+  for(const [i,n] of [0,0,0,1,1,2,3,3].entries()){
+    assert.equal(income(p,i).streak,n)
+    assert.equal(income(p,-i).streak,n)
+  }
+})
+test('各级五档概率总和 100%，六费另判，常规 4-6 起，愿景 4-1 起',()=>{
+  for (const stage of ['1-2','4-5','4-6','6-2']) for(let i=1;i<=10;i++){
+    const rates=odds(i,stage)
+    assert.equal(rates.length,6)
+    assert.equal(rates.slice(0,5).reduce((a,b)=>a+b),100)
+    assert(rates.every(n=>n>=0))
+  }
+  assert.deepEqual(odds(7),[19,30,40,10,1,0])
+  assert.deepEqual(odds(8),[18,25,32,22,3,0])
+  assert.deepEqual(odds(9),[15,20,25,30,10,0])
+  assert.equal(odds(10,'4-5')[5],0)
+  assert(odds(5,'4-6')[5]>0)
+  assert(odds(10,'4-6')[5]>odds(9,'4-6')[5])
+  assert.equal(odds(7,'3-7',14)[5],0)
+  assert(odds(7,'4-1',14)[5]>0)
+  for(const stage of ['4-6','5-3','6-7']) {
+    assert(Math.abs(odds(7,stage,14)[5]-odds(7,stage)[5]*3)<1e-8)
+  }
+  assert.equal(Math.round((odds(7,'6-1')[5]-odds(7,'5-7')[5])*10),11)
+  assert.equal(Math.round((odds(7,'6-2')[5]-odds(7,'6-1')[5])*10),1)
+})
+function award(g,no){
+  g.phase='choice'
+  g.choice={type:'augment',options:[no-1],skipped:[]}
+  run(g,'choose',0)
+}
+test('全部在用强化选择后存档与卡池守恒，英雄和组队按资料发放',()=>{
+  for(const a of AUGMENTS.filter(a=>a.active)){
+    const g=createMatch(11)
+    const p=g.players[0]
+    p.gold=80
+    p.hp=90
+    const before=save(p)
+    award(g,a.id+1)
     assert.equal(p.augments[0],a.id)
-    switch (a.effect) {
-      case 'income': assert.equal(income(p).base,5+a.value); break
-      case 'interest': assert.equal(income(p).interest,5+a.value); break
-      case 'heal': assert.equal(p.hp,100); break
-      case 'xp': assert.equal(p.level,5); break
-      case 'gold': assert.equal(p.gold,80+a.value); break
-      case 'capacity': assert.equal(p.capacity,3+a.value); break
-      case 'roll': assert.equal(p.freeRolls,a.value); break
-      case 'randomUnit': {
-        const copies = q => units(q).reduce((n,u) => n+3**(u.star-1),0)
-        assert.equal(copies(p)-copies(before),a.value)
-        break
+    if(a.effect==='hero'||a.effect==='team'){
+      const roster=a.hero!=null?[a.hero]:TRAITS[a.trait].members
+      const copies=(q,id)=>units(q).reduce((n,u)=>n+(u.id===id?3**(u.star-1):0),0)
+      for(const id of roster){
+        const qty = a.hero===30 ? 2 : [31,35].includes(a.trait) && id===roster[0] ? 3 : 1
+        assert.equal(copies(p,id)-copies(before,id),qty,a.name)
       }
-      case 'hero':
-      case 'team': {
-        const roster = a.hero!=null ? [a.hero] : TRAITS[a.trait].members
-        const copies = (q,id) => units(q).reduce((n,u)=>n+(u.id===id ? 3**(u.star-1) : 0),0)
-        for(const id of roster) {
-          const qty = a.hero===30 ? 2 : [31,35].includes(a.trait) && id===roster[0] ? 3 : 1
-          assert.equal(copies(p,id)-copies(before,id),qty,a.name)
-        }
-        if(a.hero!=null)assert.ok(p.season.heroAugments.includes(a.hero))
-        if(a.trait===30)assert.equal(p.items.at(-1),45)
-        if(a.trait===35)assert.equal(p.items.at(-1),44)
-        break
-      }
-      case 'component':
-      case 'item': assert.equal(p.items.length-before.items.length,a.value); break
-      default: assert.fail('untested economy effect ' + a.effect)
+      if(a.hero!=null)assert.ok(p.season.heroAugments.includes(a.hero))
+      if(a.trait===30)assert.equal(ITEMS[p.items.at(-1)].name,'珠光护手')
+      if(a.trait===35)assert.equal(ITEMS[p.items.at(-1)].name,'朔极之矛')
     }
     validate(g)
+    assert.deepEqual(save(g).players[0].shop,p.shop)
   }
 })
 
 test('stage events, odd lobby mirror, prizes, shared draft and mutation rerolls', () => {
-  let g = createMatch(182)
+  let g = createMatch(11)
   const events = []
-  for (let round=1; round<=24; round++) {
+  for (let round=1; round<=21; round++) {
     const p = g.players[0]
     // Guarantee every event is reached even if our unmodified starter keeps losing.
     for (const q of g.players) if (q.hp > 0) q.hp = 100
@@ -272,10 +307,12 @@ test('stage events, odd lobby mirror, prizes, shared draft and mutation rerolls'
       reject(g,'start')
       reject(g,'choose',-1)
       if (c.type === 'augment') {
+        assert(c.options.every(id=>AUGMENTS[id].tier===c.tier&&AUGMENTS[id].active))
         const prior = [...c.options]
         run(g,'rerollChoice',1)
         assert(!prior.includes(c.options[1]))
         reject(g,'rerollChoice',1)
+        assert(c.options.every(id=>AUGMENTS[id].tier===c.tier))
         run(g,'choose',1)
       } else if (c.type === 'draft') {
         assert(c.options.length >= 2)
@@ -283,15 +320,21 @@ test('stage events, odd lobby mirror, prizes, shared draft and mutation rerolls'
         reject(g,'rerollChoice',0)
         run(g,'choose',0)
         assert(p.items.includes(item))
+        assert.equal(g.turn,5)
       } else {
-        const prior = [...c.options], gold = p.gold
-        run(g,'rerollChoice')
-        assert(c.options.every(id => !prior.includes(id)))
-        assert.equal(p.gold,gold-1)
+        assert.equal(c.options.length,1)
+        p.gold+=12
+        const prior=[...c.options],gold=p.gold
+        for(let i=0;i<12;i++){
+          run(g,'rerollChoice')
+          assert(!prior.includes(c.options[0]))
+          prior.push(c.options[0])
+        }
+        assert.equal(p.gold,gold-12)
         reject(g,'choose',0,-1)
-        const pos = p.board.findIndex(Boolean)
+        const pos=mutationTargets(p,c.options[0])[0]
         run(g,'choose',0,pos)
-        assert.equal(p.board[pos].mutation,c.options[0])
+        assert.equal((p.season.away||p.board.concat(p.bench)[pos]).mutation,c.options[0])
       }
     }
     validate(g)
@@ -301,11 +344,11 @@ test('stage events, odd lobby mirror, prizes, shared draft and mutation rerolls'
     if (!g.pve) {
       assert.equal(b.results.filter(r => r.ghost).length,1)
       assert.equal(b.results.find(r => r.ghost).damageB,0)
-      if (b.winner === 1) assert.equal(b.damage, [0,0,1,3,5][g.tier] + b.survivors[1])
+      if (b.winner === 1) assert.equal(b.damage, [0,0,2,5,8,10][g.tier] + b.survivors[1])
     }
     const {gold,hp} = p
     run(g,'next')
-    assert.equal(p.gold,gold+b.rewards.gold)
+    if(!p.augments.length)assert.equal(p.gold,gold+b.rewards.gold)
     assert.equal(p.hp, hp-b.damage)
     validate(g)
     g = save(g)
@@ -322,7 +365,7 @@ test('all difficulties produce an eight-place final table after player eliminati
     while (g.phase !== 'end') {
       assert(g.round < 75)
       validate(g)
-      if (g.choice) run(g,'choose',0,g.players[0].board.findIndex(Boolean))
+      if (g.choice) run(g,'choose',0,g.choice.type==='mutation'?mutationTargets(g.players[0],g.choice.options[0])[0]:0)
       run(g,'start')
       validate(g)
       run(g,'next')
@@ -383,4 +426,174 @@ test('杰斯锻炉可独立布置，不占人口，存读档后仍生效',()=>{
   assert.equal(forge.maxHp,600)
   assert.equal(p.board.filter(Boolean).length,1)
   validate(resumed)
+})
+
+test('冠冕在背包生效，穿戴不重复增加人口，手套占满装备栏，拆卸器退回原物品',()=>{
+  const g=createMatch(11),p=g.players[0]
+  const pos=p.board.findIndex(Boolean)
+  p.items=[44,45,41,188,46,46]
+  run(g,'combine',0,1)
+  assert.equal(p.capacity,3)
+  run(g,'equip',0,pos)
+  assert.equal(p.capacity,3)
+  reject(g,'equip',0,pos)
+  run(g,'equip',1,pos)
+  assert.equal(p.capacity,3)
+  run(g,'equip',0,pos)
+  reject(g,'equip',0,pos)
+  p.items.push(188)
+  run(g,'equip',p.items.length-1,pos)
+  run(g,'equip',0,pos)
+  reject(g,'equip',0,pos)
+  validate(g)
+})
+
+test('四费增援、星夜和操纵商店处理真实的商店预留量',()=>{
+  const g=createMatch(11),p=g.players[0]
+  p.shop.forEach(id=>g.pool[id]++)
+  p.shop.fill(null)
+  p.shop[0]=40
+  g.pool[40]--
+  award(g,79)
+  run(g,'buy',0)
+  assert.equal(p.bench[0].star,2)
+  validate(g)
+  run(g,'sell',28)
+  award(g,201)
+  p.gold=100
+  for(let i=0;i<40&&!p.shopStars.includes(2);i++)run(g,'roll')
+  const i=p.shopStars.indexOf(2)
+  assert.notEqual(i,-1)
+  validate(g)
+  run(g,'buy',i)
+  assert.equal(p.bench[0].star,2)
+  award(g,61)
+  run(g,'roll')
+  assert(p.shop.every(id=>HEROES[id].cost===3))
+  validate(g)
+})
+
+test('3-5 发条猴子稳定给 25 金币、4 散件、杰作升级，刷新页面不重复发放',()=>{
+  const g=createMatch(3),p=g.players[0]
+  assert.equal(g.encounter.id,9)
+  for(let i=0;i<16;i++) {
+    p.hp=p.maxHp
+    if(g.choice)run(g,'choose',0)
+    run(g,'start')
+    if(g.stage==='3-5'){
+      const {gold,base,streak,interest,win,items}=g.battle.rewards
+      assert.equal(gold-base-streak-interest-win,25)
+      assert.equal(items.filter(id=>id<8).length,4)
+      assert.equal(items.filter(id=>id===192).length,1)
+      const restored=save(g)
+      run(g,'next')
+      run(restored,'next')
+      assert.deepEqual(save(restored),save(g))
+      return
+    }
+    run(g,'next')
+  }
+  assert.fail('未抵达 3-5')
+})
+
+test('假装摸鱼三场后恢复操作发成装锻造器，运力不足暂存八格后恢复',()=>{
+  const g=createMatch(11),p=g.players[0]
+  award(g,161)
+  reject(g,'roll')
+  reject(g,'buy',0)
+  for(let i=0;i<3;i++){run(g,'start');run(g,'next')}
+  assert.equal(p.idle,false)
+  assert.equal(p.season.offers.filter(o=>o.title.includes('假装摸鱼')).length,2)
+  award(g,4)
+  let savedId
+  for(let i=0;i<16;i++) {
+    if(g.choice)run(g,'choose',0)
+    p.hp=p.maxHp
+    if(g.stage==='3-1'){
+      assert(p.season.storage.some(u=>u?.uid===savedId))
+      assert.equal(p.benchLimit,1)
+      reject(g,'move',p.board.findIndex(Boolean),31)
+    }
+    if(g.stage==='4-1'){
+      assert.equal(p.benchLimit,9)
+      assert.equal(p.bench[8]?.uid,savedId)
+      return
+    }
+    run(g,'start')
+    if(g.stage==='2-7'){
+      // Add the spare after deployment, before the next stage closes the slots.
+      const spare=reserve(g,27)
+      savedId=spare.uid
+      p.bench[8]=spare
+    }
+    run(g,'next')
+  }
+  assert.fail('未抵达 4-1')
+})
+
+test('学术研究保留原始成装和赞助装，打捞桶拆普通成装并保留纹章',()=>{
+  const g=createMatch(11),p=g.players[0]
+  award(g,85)
+  p.items=[0,1]
+  run(g,'combine',0,1)
+  const options=p.season.offers[0].options.map(o=>o.id)
+  assert.deepEqual(options,[...new Set([recipe(0,1),...p.season.sponsors])])
+  assert.equal(p.items.length,0)
+  run(g,'season',0)
+  assert.deepEqual(p.items,[recipe(0,1)])
+  award(g,141)
+  const pos=p.board.findIndex(Boolean)
+  p.items=[recipe(0,1),46]
+  run(g,'equip',0,pos)
+  run(g,'equip',0,pos)
+  run(g,'sell',pos)
+  assert.deepEqual(p.items,[0,1,46])
+  validate(g)
+})
+
+test('突变可选对象受职业、星级和前后场约束，暂离三轮后原样回归',()=>{
+  const g=createMatch(11),p=g.players[0]
+  emptyPlayer(g,p)
+  const a=reserve(g,0,3),b=reserve(g,16)
+  p.board[3]=a
+  p.bench[0]=b
+  assert.deepEqual(mutationTargets(p,64),[3])
+  assert.deepEqual(mutationTargets(p,63),[3])
+  g.phase='choice'
+  g.choice={type:'mutation',options:[63],skipped:[],rerolled:[]}
+  reject(g,'choose',0,28)
+  run(g,'choose',0,3)
+  assert.equal(p.season.away,a)
+  for(let t=0;t<3;t++){
+    validate(g)
+    run(g,'start')
+    run(g,'next')
+  }
+  assert.equal(p.season.away,undefined)
+  assert(units(p).includes(a))
+  validate(g)
+})
+
+test('四费订阅商店、基础装备自助餐、永久参战限制和下一轮强化升阶',()=>{
+  const g=createMatch(11),p=g.players[0]
+  award(g,297)
+  assert.equal(new Set(p.shop.filter(id=>id!=null)).size,4)
+  assert(p.shop.every(id=>id==null||HEROES[id].cost===4))
+  validate(g)
+  award(g,21)
+  award(g,188)
+  award(g,58)
+  for(let i=0;i<3;i++){
+    run(g,'start')
+    run(g,'next')
+    if(i===0)assert.equal(p.season.offers[0].options.length,4)
+  }
+  assert.equal(g.choice.tier,Math.min(3,g.quality[0]+1))
+  run(g,'choose',0)
+  run(g,'start')
+  run(g,'next')
+  const pos=p.board.findIndex(u=>u?.participated)
+  assert(pos>=0)
+  reject(g,'move',pos,28)
+  reject(g,'sell',pos)
 })

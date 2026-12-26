@@ -64,7 +64,7 @@ export function deployModels(g,selected) {
     layer.append(info)
     members.push({pos,slot,enemy,bench,info,shadow,
       state:{key,id:u.id,phase:u.uid*.72,heading:enemy?-.4:.46,selected:!enemy&&selected===pos,tilt:bench?.24:.44},
-      star:u.star})
+      giant:u.mutation===33,star:u.star})
   }
   const states=members.map(m=>m.state)
   let origin
@@ -97,7 +97,7 @@ export function deployModels(g,selected) {
       const y=pick?held.y-origin.top+m.size*.75:m.y
       state.x=x;state.y=y
       state.time=user.motion?t/1000:0
-      state.size=m.size*(pick?1.44:state.selected?1.09:1)
+      state.size=m.size*(m.giant?1.23:1)*(pick?1.44:state.selected?1.09:1)
       state.heading=pick?-.44:m.bench?-.29:(m.x<origin.width/2?1:-1)*(m.enemy?.48:.68)
       if(m.lastX!==x||m.lastY!==y||m.info.hidden!==pick){
         m.info.style.left=x+'px';m.info.style.top=y+'px'

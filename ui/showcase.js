@@ -1,7 +1,7 @@
 import {trial} from './skill-preview.js'
 import {exhibitStage} from './stage.js'
 import {palette} from './rig.js'
-import {icon,portrait,traitIcon,rarity} from './art.js'
+import {icon,portrait,traitIcon,rarity,fullArt} from './art.js'
 import {HEROES,TRAITS,skillText} from '../game/content.js'
 import {user} from './profile.js'
 
@@ -9,13 +9,14 @@ const actions={idle:'待机',walk:'行走',attack:'普攻',skill:'施法'}
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 const button=(key,title,glyph)=>`<button class="ib" data-view="${key}" title="${title}" aria-label="${title}">${icon(glyph)}</button>`
 
-export function openModel(initial){
+export function openModel(initial,art=false){
   if(document.querySelector('.showcase'))return
   const root=document.createElement('dialog')
   root.className='showcase'
   root.setAttribute('aria-label','弈子 3D 赏鉴')
   root.innerHTML=`<div class="vista"></div><div class="mist"></div>
     <header><button data-view="close" autofocus>${icon('back')} 返回</button><span>弈子赏鉴</span>
+      <div class="art-toggle"><button data-view="3d">3D 模型</button><button data-view="face">头像</button><button data-view="art">全身像</button></div>
       <select class="filter-cost" aria-label="按费用筛选">
         <option value="0">全部费用</option>${[1,2,3,4,5,6].map(c=>`<option value="${c}">${c} 费</option>`).join('')}
       </select><small></small></header>
@@ -24,6 +25,7 @@ export function openModel(initial){
       <div class="doll"></div>
       <span class="orbit-hint">拖动旋转　·　上下调整视角</span>
     </div>
+    <div class="gallery-art"></div>
     <div class="model-zoom">${button('plus','放大','plus')}${button('minus','缩小','minus')}${button('reset','恢复视角','roll')}</div>
     <div class="bio"><div class="story"></div>
       <div class="perform">${Object.entries(actions).map(([k,v])=>`<button data-view="${k}">${v}</button>`).join('')}</div>
@@ -39,6 +41,7 @@ export function openModel(initial){
   let roster=HEROES.map(h=>h.id)
   let id,frame=0,angle,tilt,zoom,spin=false,hold=null,mode='idle',start=0,last=0,dirty=false
   function paint(now){
+    if(art)return
     const dt=clamp((now-last)*.001,0,.1)
     last=now
     if(spin)angle+=dt*.68
@@ -53,7 +56,7 @@ export function openModel(initial){
       phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:!!spell,castTint:spell?.ink}])
   }
   function schedule(){
-    if(!frame&&!document.hidden&&(dirty||user.motion||mode!=='idle'||spin))
+    if(!frame&&!art&&!document.hidden&&(dirty||user.motion||mode!=='idle'||spin))
       frame=requestAnimationFrame(animate)
   }
   function animate(t){
@@ -72,8 +75,11 @@ export function openModel(initial){
     }else schedule()
   }
   function controls(){
+    root.classList.toggle('art-open',!!art)
+    root.classList.toggle('face-open',art==='face')
+    for(const btn of root.querySelectorAll('.art-toggle button'))btn.setAttribute('aria-pressed',String(btn.dataset.view===(art==='face'?'face':art?'art':'3d')))
     select('[data-view=spin]').setAttribute('aria-pressed',String(spin))
-    for(const el of root.querySelectorAll('.perform button'))el.setAttribute('aria-pressed',el.dataset.view===mode?'true':'false')
+    for(const el of root.querySelectorAll('.perform button'))el.setAttribute('aria-pressed',!art&&el.dataset.view===mode?'true':'false')
     select('.orbit-hint').hidden=zoom>1.02
     select('[data-view=plus]').disabled=zoom>=1.85
     select('[data-view=minus]').disabled=zoom<=.66
@@ -87,6 +93,8 @@ export function openModel(initial){
   function change(next){
     id=next
     const hero=HEROES[id],style=palette(id)
+    select('.gallery-art').innerHTML=fullArt(id)+portrait(id)
+    select('.gallery-art').style.setProperty('--border',rarity[hero.cost-1])
     root.style.setProperty('--gem',style.gem)
     root.style.setProperty('--tone',style.primary)
     select('header small').textContent=String(roster.indexOf(id)+1).padStart(2,'0')+' / '+roster.length
@@ -135,16 +143,34 @@ export function openModel(initial){
     const k=b.dataset.view
     if('hero' in b.dataset)return change(+b.dataset.hero)
     if(k==='close')return root.close()
+    if(k==='art'||k==='3d'||k==='face'){
+      art=k==='face'?'face':k==='art'
+      start=performance.now()
+      return controls()
+    }
     if(k==='prev'||k==='next')return step(k==='prev'?-1:1)
     if(k==='reset')return reset()
     if(k==='plus'||k==='minus')return magnify(k==='plus'?.17:-.17)
     if(k==='spin')spin=!spin
-    if(k in actions){mode=k;start=performance.now()}
+    if(k in actions){art=false;mode=k;start=performance.now()}
     controls()
   })
   select('.reel').addEventListener('wheel',e=>{
     if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();e.currentTarget.scrollLeft+=e.deltaY}
   },{passive:false})
+  const print=select('.gallery-art')
+  let swipe
+  print.onpointerdown=e=>{
+    swipe={x:e.clientX,y:e.clientY}
+    print.setPointerCapture(e.pointerId)
+  }
+  print.onpointerup=e=>{
+    if(!swipe)return
+    const dx=e.clientX-swipe.x
+    if(Math.abs(dx)>Math.max(35,Math.abs(e.clientY-swipe.y)))step(dx<0?1:-1)
+    swipe=null
+  }
+  print.onlostpointercapture=()=>{swipe=null}
   view.onpointerdown=e=>{
     if(hold||e.button!==0)return
     view.setPointerCapture(e.pointerId)

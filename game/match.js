@@ -1,49 +1,67 @@
 import { initSeason, beforeFight, afterFight, chooseSeason, autoSeason } from './season.js'
 import { HEROES, ITEMS, AUGMENTS, MUTATIONS, TRAITS } from './content.js'
+import { augmentEvent } from './augments.js'
+import { applyMutation, canMutate, settleMutation, useSnack } from './mutations.js'
+import { canWear, isComponent, fuse, useConsumable, gearCapacity, syncInventory } from './gear.js'
 import { fight } from './combat.js'
-import { STRATEGIES, arrange, autoSlot, budget, carryPosition, refine, tuneMutation, purchaseScore, spare } from './ai.js'
+import { STRATEGIES, augmentScore, arrange, autoSlot, budget, carryPosition, gearFit, refine, tuneMutation, purchaseScore, spare } from './ai.js'
 
 // All state, including the random cursor and reserved cards, lives in the save.
 // No timers or DOM access here: a match can resume even halfway through a replay.
+// 第 07 章。资料给出的不同日期权重合计为 99。保留 13.8 明确的五项
+// 概率，仅把剩余概率按其他十项的历史相对权重分配。
 export const ENCOUNTERS = [
-  ['金泉初涌', '所有弈师开局额外获得 8 金币。'],
-  ['镜月商旅', '每回合获得 1 次免费刷新，可跨回合积累。'],
-  ['玉楼藏珍', '所有弈师开局额外获得同一件随机成装。'],
-  ['万灯同明', '每回合结算时额外获得 1 金币。'],
-  ['玉简藏经', '所有弈师开局额外获得 4 点经验。'],
-  ['双影同来', '开局在备战席获得初始棋子的一个分身。'],
-  ['潮汐赐福', '击败野怪时额外获得 1 件随机散件。'],
-  ['藏风纳财', '每回合的利息上限提高 2 金币。']
-].map(([name, desc], id) => ({ id, name, desc }))
+  ['范德尔 · 金金金', '三次常规强化均为黄金阶。',10],
+  ['艾克 · 彩彩彩', '三次常规强化均为棱彩阶。',6,true],
+  ['黑默丁格 · 棱彩开局', '第一次常规强化为棱彩阶。',8],
+  ['黑默丁格 · 棱彩谢幕', '最后一次常规强化为棱彩阶。',4],
+  ['凯特琳 · 金币订阅', '从第二阶段起，每阶段开始获得 6 金币。',8],
+  ['塞薇卡 · 战利品订阅', '从第二阶段起，每阶段开始获得随机战利品。',7.5,true],
+  ['蔚 · 基础装备锻造器', '开局获得 2 个基础装备锻造器，各选 1 件散件。',10],
+  ['杰斯 · 神器锻造器', '开局从 3 件神器中选择 1 件。',4],
+  ['安蓓萨 · 漫游训练师', '获得携带 3 枚不同纹章的魔像，至少各有一枚特质和职业纹章。',5,true],
+  ['爆爆 · 发条猴子', '3-5 结算时获得 25 金币、4 件基础装备和 1 个杰作升级。',12,true],
+  ['梅尔 · 梅尔的援手', '生命值首次降至 40 或以下时获得 1 件光明装备和 10 金币。',4],
+  ['沃里克 · 沃里克的饥饿', '每击杀一名敌方棋子有机会掉落额外金币或散件。',3],
+  ['金克丝 · 迅捷蟹水潭', '野怪替换为迅捷蟹，击败后获得额外战利品。',10,true],
+  ['金克丝 · 蟹之狂欢', '击败迅捷蟹可获得额外战利品。第五阶段起出现强力巨蟹。',2.5],
+  ['维克托 · 维克托的愿景', '六费棋子从 4-1 起进入商店，出现率提升为常规规则的 3 倍。',5]
+].map(([name,desc,weight,current=false], id) => ({id,name,desc,weight,current}))
 
-export const POOL_SIZES = [0, 30, 24, 18, 12, 9, 9]
+export const POOL_SIZES = [0, 30, 25, 18, 10, 9, 9]
 const groups = POOL_SIZES.map((_, cost) => HEROES.filter(h => h.cost === cost).map(h => h.id))
 const weights = [
   [], [100,0,0,0,0], [100,0,0,0,0], [75,25,0,0,0], [55,30,15,0,0],
-  [45,33,20,2,0], [30,40,25,5,0], [19,30,39,11,1],
-  [14,21,32,30,3], [9,16,28,37,10], [5,10,20,40,25]
+  [45,33,20,2,0], [30,40,25,5,0], [19,30,40,10,1],
+  [18,25,32,22,3], [15,20,25,30,10], [5,10,20,40,25]
 ]
-export const xpNeed = level => [0,2,2,6,10,20,36,48,64,72][level] ?? 0
+export const xpNeed = level => [0,2,2,6,10,20,36,48,76,84][level] ?? 0
+const maxLevel = p => p.maxLevel ?? 10
+const copies = u => u.copies ?? 3 ** (Math.min(3,u.star)-1)
+const has = (p,n) => p.augments.includes(n-1)
 
-export function odds(level, stage = '1-1') {
-  const [s, r] = String(stage).split('-').map(Number)
-  const legacy = s > 4 || (s === 4 && r > 6)
-  const rare = legacy ? (s >= 6 ? 2 : 1) + (level >= 10 ? 2 : 0) : 0
-  const out = [...weights[Math.max(1, Math.min(10, level))], rare]
-  out[0] -= rare
-  return out
+// 前五项仅表示普通商店分布，第六项先单独判定。本地平衡参数用于
+// 未公开的基础几率、逐回合增量和满级加成。6-1 的 +1 只应用一次。
+export function odds(level, stage = '1-2', encounter) {
+  const [s,r] = String(stage).split('-').map(Number)
+  const vision = (encounter?.id ?? encounter) === 14
+  const elapsed = (s-4)*7 + r-6
+  const available = elapsed>=0 || (vision && s===4 && r>=1)
+  const rare = available ? ((1+Math.max(0,elapsed)+(level>=10?9:0)+(s>=6?10:0))*(vision?3:1))/10 : 0
+  return [...weights[Math.max(1, Math.min(10,level))], Math.min(100,rare)]
 }
 
 export function sellValue(u) {
   const cost = HEROES[u.id].cost
-  return cost * 3 ** (u.star - 1) - (cost === 1 ? 0 : [0,0,1,3][u.star])
+  return cost * copies(u) - (cost === 1 ? 0 : [0,0,1,3,3][u.star])
 }
 
-export function income(p, nextStreak = p.streak) {
-  const base = 5 + p.incomeBonus
-  const interest = Math.min(5 + p.interestBonus, Math.floor(p.gold / 10))
-  const streak = Math.min(3, Math.floor(Math.abs(nextStreak) / 2))
-  return { base, interest, streak, gold: base + interest + streak }
+export function income(p, nextStreak = p.streak, win = 0) {
+  const base = (p.incomeBase ?? 5) + (p.incomeBonus ?? 0)
+  const interest = p.noInterest ? 0 : Math.min(5 + (p.interestBonus ?? 0), Math.floor((p.gold+win) / 10))
+  const length = Math.abs(nextStreak)
+  const streak = length >= 6 ? 3 : length >= 5 ? 2 : length >= 3 ? 1 : 0
+  return {base, interest, streak, gold:base+interest+streak}
 }
 
 function seedValue(seed) {
@@ -71,6 +89,23 @@ function shuffle(g, a) {
   }
   return out
 }
+// 第 01 章的条件分布，首轮分布未公布，采用 28/56/16 的本地权重。
+const distributions = [
+  [],[['12',17.9],['13',17.9],['22',42.9],['23',17.9],['33',3.6]],
+  [['12',25.4],['13',2.8],['22',31],['23',16.8],['31',8.5],['32',14.1],['33',1.4]],
+  [['12',40],['13',10],['22',20],['23',10],['32',10],['33',10]]
+]
+function weighted(g,entries) {
+  let n = random(g)*entries.reduce((sum,[,w])=>sum+w,0)
+  return (entries.find(([,w])=>(n-=w)<0) ?? entries.at(-1))[0]
+}
+function qualities(g) {
+  if (g.encounter.id===0) return [2,2,2]
+  if (g.encounter.id===1) return [3,3,3]
+  const first = g.encounter.id===2 ? 3 : weighted(g,[[1,28],[2,56],[3,16]])
+  const [second,last] = Array.from(weighted(g,distributions[first]),Number)
+  return [first,second,g.encounter.id===3 ? 3 : last]
+}
 const component = g => number(g, 8)
 const fullItem = g => 8 + number(g, 36)
 const valid = (a, i) => Number.isInteger(i) && i >= 0 && i < a.length
@@ -79,91 +114,184 @@ const field = p => p.board.filter(Boolean)
 const at = (p, pos) => Number.isInteger(pos) ? (pos < 28 ? p.board[pos] : p.bench[pos-28]) : null
 const put = (p, pos, u) => { if (pos < 28) p.board[pos] = u; else p.bench[pos-28] = u }
 const all = p => p.board.concat(p.bench)
+const seat = p => p.bench.findIndex((u,i)=>!u && i<(p.benchLimit??9))
 
 function player(id, name) {
   return {
-    id, name, level: 3, xp: 0, hp: 100, gold: 10, streak: 0, wins: 0, losses: 0, rank: null,
+    id, name, level: 2, xp: 0, hp: 100, maxHp:100, gold: 2, streak: 0, wins: 0, losses: 0, rank: null,
     board: Array(28).fill(null), bench: Array(9).fill(null), items: [], augments: [],
-    shop: Array(5).fill(null), locked: false, freeRolls: 0, capacity: 3,
+    shop: Array(5).fill(null), shopStars:Array(5).fill(1), locked: false, freeRolls: 0, capacity: 2, gearBonus:0,
     incomeBonus: 0, interestBonus: 0, opponents: []
   }
 }
 
 function gainXp(p, n) {
-  if (p.level >= 10) return
+  if (p.level >= maxLevel(p)) return
   p.xp += n
-  while (p.level < 10 && p.xp >= xpNeed(p.level)) {
+  while (p.level < maxLevel(p) && p.xp >= xpNeed(p.level)) {
     p.xp -= xpNeed(p.level++)
     p.capacity++
   }
-  if (p.level === 10) p.xp = 0
+  if (p.level === maxLevel(p)) p.xp = 0
 }
 
-function buyXp(p) {
-  if (p.level >= 10) return '已到满级'
-  if (p.gold < 4) return '购买经验需要 4 金币'
-  p.gold -= 4
-  gainXp(p, 4)
+function buyXp(g,p) {
+  if (p.level >= maxLevel(p)) return '已到满级'
+  const cost=p.xpCost??4
+  if (p.gold < cost) return '购买经验需要 '+cost+' 金币'
+  p.gold -= cost
+  const level=p.level
+  gainXp(p, p.xpValue??4)
+  augmentEvent(g,p,'xp',tools,{level})
   return null
 }
 
 // Cards leave the shared pool as soon as they appear in a shop or draft.
 // Refreshing, selling, skipping a draft card and elimination release reservations.
-function draw(g, rates) {
-  const available = rates.map((rate, i) =>
-    rate && groups[i+1].some(id => g.pool[id] > 0) ? rate : 0)
-  const total = available.reduce((a,b) => a+b, 0)
-  if (!total) return null
-  let coin = number(g, total)
-  const tier = available.findIndex(rate => (coin -= rate) < 0) + 1
-  const group = groups[tier]
-  let ticket = number(g, group.reduce((n, id) => n + g.pool[id], 0))
-  const id = group.find(id => (ticket -= g.pool[id]) < 0)
+function draw(g, rates, accept) {
+  const stock = accept ? groups.map(row=>row.filter(accept)) : groups
+  const totals = stock.map(row=>row.reduce((n,id)=>n+g.pool[id],0))
+  let tier
+  if (rates[5]>0 && totals[6] && random(g)*100 < rates[5]) tier=6
+  else {
+    const normal=rates.slice(0,5).map((rate,i)=>[i+1,rate]).filter(([i,w])=>w && totals[i])
+    if (!normal.length) return null
+    tier=weighted(g,normal)
+  }
+  let ticket = number(g, totals[tier])
+  const id = stock[tier].find(id => (ticket -= g.pool[id]) < 0)
   g.pool[id]--
   return id
 }
 
-function unreserve(g, p) {
-  for (const id of p.shop) if (id != null) g.pool[id]++
+function unreserve(g,p) {
+  p.shop.forEach((id,i)=>{if (id!=null) g.pool[id] += p.shopStars[i]===2?3:1})
   p.shop.fill(null)
+  p.shopStars.fill(1)
 }
-
-function refresh(g, p, auto = false) {
+function shopCard(g,p,i,id) {
+  p.shop[i]=id
+  // 星夜概率没有公开精确表，按等级递增至 20%。只有足够库存才生成二星。
+  if (id!=null && g.pool[id]>=2 && HEROES[id].cost<=2 &&
+       (has(p,201)||has(p,202)) && random(g)<p.level*.02) {
+    p.shopStars[i]=2
+    g.pool[id]-=2
+  }
+}
+function subscription(g,p) {
+  unreserve(g,p)
+  for(let i=0;i<4;i++)shopCard(g,p,i,draw(g,[0,0,0,100,0],id=>!p.shop.includes(id)))
+  p.locked=false
+}
+function refresh(g,p,auto=false,filter) {
+  if (p.closed) return '延迟开始生效中，商店暂时关闭'
   if (!auto) {
+    const cost=p.rollCost??2
     if (p.freeRolls > 0) p.freeRolls--
-    else if (p.gold >= 2) p.gold -= 2
-    else return '刷新需要 2 金币'
+    else if (p.gold >= cost) p.gold -= cost
+    else return '刷新需要 '+cost+' 金币'
     p.locked = false
   }
-  unreserve(g, p)
-  const rates = odds(p.level, g.stage)
-  for (let i = 0; i < p.shop.length; i++) p.shop[i] = draw(g, rates)
+  unreserve(g,p)
+  const forced=has(p,61) && !filter && ((p.shopRefreshCount=(p.shopRefreshCount??0)+1)%4===1)
+  const rates = forced ? [0,0,100,0,0] : odds(p.level,g.stage,g.encounter)
+  for (let i=0;i<p.shop.length;i++) shopCard(g,p,i,draw(g,rates,filter))
+  if (!auto) augmentEvent(g,p,'refresh',tools,{})
   return null
 }
 
 function unit(g, id, star = 1) { return {uid:g.uid++, id, star, items:[], mutation:null} }
 
-export function recipe(a, b) {
-  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= 8 || b >= 8) return null
-  return ITEMS.find(({parts:[l,r]}) => (l === a && r === b) || (l === b && r === a))?.id ?? null
+const itemId = name => ITEMS.find(e=>e.name===name).id
+const itemPool = category => ITEMS.filter(e=>e.category===category).map(e=>e.id)
+function armory(p,title,items) {
+  if (!items.length) return
+  p.season.offers.push({title,kind:'loot',options:items.map(id=>({
+    id,name:ITEMS[id].name,desc:ITEMS[id].desc,cost:0
+  }))})
+}
+function syncGear(p) {
+  syncInventory(p)
+  const parked=[...(p.season.storage||[]),p.season.away]
+  const count=gearCapacity(p)+parked.flatMap(u=>u?.items||[]).filter(id=>ITEMS[id].category==='冠冕').length
+  p.capacity+=count-p.gearBonus
+  p.gearBonus=count
+}
+function dummy(g,p,items=[]) {
+  ;(p.season.dummies??=[]).push({uid:g.uid++,name:items.length?'纹章魔像':'训练假人',items})
+  return true
+}
+function opening(g,p) {
+  switch(g.encounter.id) {
+    case 6:
+      for (let i=0;i<2;i++)armory(p,'蔚 · 基础装备锻造器',shuffle(g,[0,1,2,3,4,5,6,7]).slice(0,4))
+      break
+    case 7:
+      armory(p,'杰斯 · 神器锻造器',shuffle(g,itemPool('神器')).slice(0,3))
+      break
+    case 8: {
+      const badges = itemPool('纹章')
+      const origin = pick(g,badges.filter(i=>ITEMS[i].emblem<12))
+      const role = pick(g,badges.filter(i=>ITEMS[i].emblem>=12))
+      dummy(g,p,[origin,role,pick(g,badges.filter(i=>i!==origin && i!==role))])
+      break
+    }
+  }
 }
 
-function wear(g, p, u, id) {
-  const i = id < 8 ? u.items.findIndex(x => x < 8) : -1
-  if (i >= 0) {
-    u.items[i] = recipe(u.items[i], id)
-    if (p.id === 0) g.achievements.forge++
-  } else if (u.items.length < 3) u.items.push(id)
+export function recipe(a,b) {
+  const id=fuse(a,b)
+  return id<0?null:id
+}
+
+// The same path handles forging on the bench and on a champion, including
+// automatic promotion of champions carrying two separate base components.
+function forged(g,p,id) {
+  if (p.id===0) g.achievements.forge++
+  if (ITEMS[id].category!=='普通成装') return false
+  if (has(p,40)) p.freeRolls+=2
+  if (!has(p,85)) return false
+  armory(p,'学术研究 · 成装锻造器',[...new Set([id,...p.season.sponsors])])
+  return true
+}
+function wear(g,p,u,id) {
+  const i=isComponent(id)?u.items.findIndex(isComponent):-1
+  if (i>=0) {
+    const result=recipe(u.items[i],id)
+    if(result==null||!canWear({...u,items:u.items.filter((_,j)=>j!==i)},result))return false
+    if(forged(g,p,result))u.items.splice(i,1)
+    else u.items[i]=result
+  } else if(canWear(u,id)) u.items.push(id)
   else return false
   return true
 }
 
-function equip(g, p, i, pos) {
-  const u = at(p, pos)
+function equip(g,p,i,pos) {
+  const u=at(p,pos)
   if (!u) return '请选择要装备的棋子'
   if (!valid(p.items, i)) return '背包中没有这件装备'
-  if (!wear(g, p, u, p.items[i])) return '这枚棋子的装备栏已满'
-  p.items.splice(i, 1)
+  const id=p.items[i]
+  if (ITEMS[id].consumable) {
+    const ok=useConsumable(g,p,u,i,{
+      pick:row=>pick(g,row),
+      copy:hero=>{
+        if(seat(p)<0&&!canMerge(p,hero))return false
+        // Stores without sufficient stock give a copy that cannot inflate the shared pool.
+        const stock=g.pool[hero]>0?1:0
+        g.pool[hero]-=stock
+        recruit(g,p,hero,1,stock)
+        return true
+      },
+      dice:hero=>{
+        const common=h=>HEROES[h].traits.some(t=>HEROES[hero].traits.includes(t))
+        return refresh(g,p,true,common)===null
+      },
+      dummy:badges=>dummy(g,p,badges)
+    })
+    return ok?null:'这件道具无法用于当前棋子，请检查目标与备战席'
+  }
+  if (!wear(g,p,u,id)) return '请检查唯一装备限制和剩余装备栏'
+  p.items.splice(i,1)
   return null
 }
 
@@ -181,13 +309,13 @@ function combine(g, p, a, b) {
   const id = recipe(p.items[a], p.items[b])
   if (id == null) return '仅散件可以合成'
   p.items.splice(Math.max(a,b), 1)
-  p.items[Math.min(a,b)] = id
-  if (p.id === 0) g.achievements.forge++
+  if (forged(g,p,id)) p.items.splice(Math.min(a,b),1)
+  else p.items[Math.min(a,b)] = id
   return null
 }
 
-function canMerge(p, id) {
-  return all(p).filter(u => u?.id === id && u.star === 1).length >= 2
+function canMerge(p, id, star=1) {
+  return all(p).filter(u => u?.id === id && u.star === star).length >= 2
 }
 
 function permanentGrowth(p,id) {
@@ -196,8 +324,9 @@ function permanentGrowth(p,id) {
 
 // An incoming card need not occupy a bench cell when it completes a triple.
 // Keep the first deployed position and the awakened copy through cascading merges.
-function recruit(g, p, id, initialStar = 1) {
+function recruit(g, p, id, initialStar = 1, reserved = 3**(initialStar-1)) {
   let token = unit(g, id, initialStar)
+  if(reserved!==copies(token))token.copies=reserved
   let pos = -1
   for (let star = initialStar; star <= 2; star++) {
     const matches = []
@@ -217,16 +346,22 @@ function recruit(g, p, id, initialStar = 1) {
       for (const u of units) delete growth[u.uid]
       if (total) growth[token.uid]=total
     }
+    const stock=units.reduce((n,u)=>n+copies(u),0)
+    const participated=Math.max(...units.map(u=>u.participated||0))
+    if (participated) token.participated=participated
     token.star++
+    if (stock!==3**(token.star-1)) token.copies=stock
+    else delete token.copies
+    if (has(p,233)) p.perkStars=(p.perkStars||0)+1
     if (p.id === 0 && token.star === 3) g.achievements.stars++
     token.items = []
     for (const item of gear) if (!wear(g, p, token, item)) p.items.push(item)
   }
   if (pos < 0) {
-    const free = p.bench.indexOf(null)
+    const free = seat(p)
     if (free < 0) {
       // Overflow from free gifts is paid out at face value.
-      g.pool[id] += 3 ** (initialStar-1)
+      g.pool[id] += reserved
       p.gold += HEROES[id].cost * 3 ** (initialStar-1)
       return
     }
@@ -239,10 +374,20 @@ function buy(g, p, i) {
   const id = p.shop[i]
   if (!valid(p.shop,i) || id == null) return '这个位置没有棋子'
   if (p.gold < HEROES[id].cost) return '金币不足'
-  if (!p.bench.includes(null) && !canMerge(p,id)) return '备战席已满，先出售或上阵棋子'
+  const upgrade=HEROES[id].cost===4 && has(p,79) && !p.reinforced
+  const star=upgrade?2:p.shopStars[i]
+  if (seat(p)<0 && !canMerge(p,id,star)) return '备战席已满，先出售或上阵棋子'
   p.shop[i] = null
+  p.shopStars[i] = 1
   p.gold -= HEROES[id].cost
-  recruit(g, p, id)
+  let count=3**(star-1)
+  if (upgrade) {
+    p.reinforced=true
+    count=1+Math.min(2,g.pool[id])
+    g.pool[id]-=count-1
+  }
+  recruit(g,p,id,star,count)
+  augmentEvent(g,p,'buy',tools,{id})
   return null
 }
 
@@ -251,6 +396,9 @@ function move(p, from, to) {
   if (!u) return '请先选中一枚棋子'
   if (!Number.isInteger(to) || to < 0 || to >= 37) return '该位置无法落子'
   const target = at(p,to)
+  if (to>=28+(p.benchLimit??9)) return '运力不足生效中，当前仅开放第一个备战席'
+  if (has(p,188) && (to>=28&&u.participated || from>=28&&target?.participated))
+    return '已参加过玩家对战的棋子无法撤回'
   if (to < 28 && from >= 28 && !target && field(p).length >= p.capacity)
     return '上阵人数已满，可与场上棋子交换'
   put(p,from,target)
@@ -261,11 +409,16 @@ function move(p, from, to) {
 function sell(g, p, pos) {
   const u = at(p, pos)
   if (!u) return '该位置没有棋子'
-  g.pool[u.id] += 3 ** (u.star - 1)
+  if (has(p,188) && u.participated) return '已参加过玩家对战的棋子无法出售'
+  g.pool[u.id] += copies(u)
   p.gold += sellValue(u)
   const growth=permanentGrowth(p,u.id)
   if (growth) delete growth[u.uid]
-  p.items.push(...u.items)
+  const salvage=has(p,141)||has(p,146)
+  for(const item of u.items) {
+    if(salvage&&ITEMS[item].category==='普通成装')p.items.push(...ITEMS[item].parts)
+    else p.items.push(item)
+  }
   put(p, pos, null)
   return null
 }
@@ -293,64 +446,64 @@ function gift(g,p,id,star=1) {
   recruit(g,p,id,star)
 }
 
-function applyAugment(g, p, id) {
-  const {effect, value} = AUGMENTS[id]
+const tools={random,pick,gift,gainXp,component,fullItem,number,shuffle,refresh}
+
+function applyAugment(g,p,id,skipped=[]) {
+  const {effect,hero,trait}=AUGMENTS[id]
+  if (has(p,59)) p.freeRolls+=3*Math.max(0,(has(p,34)?6:3)-skipped.length)
   p.augments.push(id)
-  switch (effect) {
-    case 'hero': {
-      const hero = AUGMENTS[id].hero
-      ;(p.season.heroAugments ??= []).push(hero)
-      gift(g,p,hero)
-      if (hero === 30) gift(g,p,hero)
-      break
+  p.nextQuality=false
+  if (effect==='hero') {
+    ;(p.season.heroAugments??=[]).push(hero)
+    gift(g,p,hero)
+    if(hero===30) gift(g,p,hero)
+  } else if (effect==='team') {
+    const [first,second]=TRAITS[trait].members
+    gift(g,p,first,[31,35].includes(trait)?2:1)
+    gift(g,p,second)
+    if(trait===30)p.items.push(itemId('珠光护手'))
+    if(trait===35)p.items.push(itemId('朔极之矛'))
+  } else {
+    augmentEvent(g,p,'grant',tools,{id})
+    if(id===3) p.shortStage=g.tier+1
+    if(id===48) {
+      p.closed=true
+      p.closedUntil=g.round+3
+      unreserve(g,p)
     }
-    case 'team': {
-      const {trait} = AUGMENTS[id]
-      const [first,second] = TRAITS[trait].members
-      gift(g,p,first,[31,35].includes(trait) ? 2 : 1)
-      gift(g,p,second)
-      if (trait === 30) p.items.push(45)
-      if (trait === 35) p.items.push(44)
-      break
+    if(id===160) {
+      p.idle=true
+      p.idleUntil=g.round+3
     }
-    case 'gold': p.gold += value; break
-    case 'xp': {
-      const level = p.level
-      if (level === 10) p.gold += value
-      else gainXp(p, value)
-      break
-    }
-    case 'income': p.incomeBonus += value; break
-    case 'interest': p.interestBonus += value; break
-    case 'capacity': p.capacity += value; break
-    case 'roll': p.freeRolls += value; break
-    case 'heal': p.hp = Math.min(100, p.hp + value); break
-    case 'item':
-    case 'component':
-      for (let i = 0; i < value; i++)
-        p.items.push(effect === 'item' ? fullItem(g) : component(g))
-      break
-    case 'randomUnit':
-      for (let i = 0; i < value; i++) {
-        const card = draw(g, odds(p.level, g.stage))
-        if (card != null) recruit(g, p, card)
-      }
-      break
+    if(id===57) p.nextQuality=true
+    if(id===287)p.maxLevel=7
+    if(id===296)subscription(g,p)
   }
+  syncGear(p)
 }
 
+function quality(g,p) {
+  const q=g.quality[['2-1','3-2','4-2'].indexOf(g.stage)]
+  return Math.min(3,q+(p.nextQuality?1:0))
+}
 function eligible(g,p) {
-  return AUGMENTS.filter(a => !p.augments.includes(a.id) &&
-    (a.trait == null || g.tier >= (TRAITS[a.trait].members.some(i=>HEROES[i].cost===5) ? 4 : 3)))
+  const tier=quality(g,p)
+  return AUGMENTS.filter(a=>a.active && a.tier===tier && !p.augments.includes(a.id)
+    && !(a.id===287 && p.level>7)
+    && !(a.id===215 && (p.level>6 || g.stage!=='2-1'))
+    && !(a.id===3 && p.shortStage)
+    && !(g.stage==='3-2' && [31,199,209].includes(a.id+1))
+    && !(g.stage==='2-1' && [48,176,190].includes(a.id+1))
+    && !(g.stage==='4-2' && [58,260].includes(a.id+1))
+    && (a.trait==null || g.tier >= (TRAITS[a.trait].members.some(i=>HEROES[i].cost===5)?4:3)))
 }
 
-function augments(g, p) {
-  // 每轮留一个赛季选项，优先推荐已有成员能激活的符文。
-  const offers = shuffle(g, eligible(g,p))
-  const featured = offers.filter(a => g.tier < 3 ? a.effect==='hero' : a.effect==='team')
-  const owned = new Set(all(p).map(u=>u?.id))
-  const choice = featured.find(a=>a.hero!=null ? owned.has(a.hero) :
-    TRAITS[a.trait].members.some(id=>owned.has(id))) ?? featured[0]
+function augments(g,p) {
+  const offers=shuffle(g,eligible(g,p))
+  const featured=offers.filter(a=>g.tier<3?a.effect==='hero':a.effect==='team')
+  const owned=new Set(all(p).map(u=>u?.id))
+  const choice=featured.find(a=>a.hero!=null?owned.has(a.hero):
+    TRAITS[a.trait].members.some(id=>owned.has(id)))
   return shuffle(g,[choice,...offers.filter(a=>a!==choice)].filter(Boolean).slice(0,3)).map(a=>a.id)
 }
 
@@ -364,7 +517,7 @@ function replaceAugment(g, p, options, skipped, i) {
 }
 
 function pickBotAugment(g, p) {
-  const choices = augments(g,p)
+  const choices = augments(g,p), skipped=[]
   const score = id => {
     const {effect} = AUGMENTS[id]
     const weight = {
@@ -380,26 +533,14 @@ function pickBotAugment(g, p) {
     }
     return (weight[effect] ?? 3) + random(g)
   }
-  // Hard rivals can spend the same single free reroll per column as the player.
-  const strategicValue = id => {
-    const perk = AUGMENTS[id]
-    if (perk.effect === 'income' && g.tier < 4) return 6
-    if (perk.effect === 'capacity') return 7
-    if (perk.effect === 'heal' && p.hp < 35) return 5
-    if (perk.effect !== 'combat') return score(id)
-    const {passive,stats} = perk
-    if (stats.armor || stats.vamp || stats.speed || stats.manaHit || stats.hp) return 6
-    if (['burn','solo','comeback','sorrow','last','veil','rage'].includes(passive)) return 6
-    return 4
-  }
+  const strategicValue=id=>augmentScore(p,AUGMENTS[id],g.tier)
   if (g.difficulty === 'hard') {
-    const skipped = []
-    choices.forEach((id,i) => {
-      if (strategicValue(id) < 5) replaceAugment(g,p,choices,skipped,i)
+    for(let pass=0;pass<(has(p,34)?2:1);pass++)choices.forEach((id,i) => {
+      if (strategicValue(id) < 6) replaceAugment(g,p,choices,skipped,i)
     })
   }
   const scores = choices.map(g.difficulty === 'hard' ? strategicValue : score)
-  applyAugment(g, p, choices[scores.indexOf(Math.max(...scores))])
+  applyAugment(g,p,choices[scores.indexOf(Math.max(...scores))],skipped)
 }
 
 function takeDraft(g, p, offers, i) {
@@ -415,17 +556,25 @@ function botDraft(g, p, offers) {
 
 function finishDraft(g, offers, waiting) {
   for (const id of waiting) botDraft(g, g.players[id], offers)
+  for (const p of shuffle(g,alive(g))) {
+    if (!offers.length)break
+    if (has(p,66) && (p.leftovers||0)<3) {
+      takeDraft(g,p,offers,number(g,offers.length))
+      p.leftovers=(p.leftovers||0)+1
+    }
+  }
   for (const {id} of offers) g.pool[id]++
 }
 
 function draft(g) {
-  const queue = shuffle(g,alive(g)).sort((a,b) => a.hp - b.hp)
+  const priority=p=>has(p,31)?-1:has(p,67)?p.hp-25:p.hp
+  const queue = shuffle(g,alive(g)).sort((a,b) => priority(a)-priority(b))
   const offers = []
   const costs = [
-    [0,90,10,0,0,0], [0,20,75,5,0,0], [0,0,50,45,5,0], [0,0,0,65,33,2]
+    [0,90,10,0,0,0], [0,20,75,5,0,0], [0,0,50,45,5,0], [0,0,0,65,35,0]
   ][Math.min(g.tier-2,3)]
-  const components = shuffle(g,[0,1,2,3,4,5,6,7])
-  for (let i = 0; i <= queue.length; i++) {
+  const components=shuffle(g,[0,1,2,3,4,5,6,7,random(g)<.4?44:45])
+  for (let i=0;i<9;i++) {
     const id = draw(g,costs) ?? draw(g, [1,1,1,1,1,0])
     if (id == null) break
     offers.push({ id, item:g.tier >= 5 ? fullItem(g) : components[i] ?? component(g) })
@@ -447,50 +596,86 @@ function choose(g, i, pos) {
   if (c.type === 'mutation') {
     const u = at(p,pos)
     if (!u) return '请指定一枚觉醒棋子'
-    u.mutation = c.options[i]
+    if(!applyMutation(p,u,c.options[i]))return '这枚棋子不满足该突变条件，请更换目标'
   } else if (c.type === 'augment') {
-    applyAugment(g,p,c.options[i])
+    applyAugment(g,p,c.options[i],c.skipped)
   } else {
     takeDraft(g, p, c.options, i)
     finishDraft(g, c.options, c.waiting)
+    g.turn=5
+    g.stage=g.tier+'-5'
+    beginPrep(g)
     prepareBots(g)
     updateOpponent(g)
   }
+  syncGear(p)
   g.choice = null
   g.phase = 'prep'
   return null
 }
 
+export function mutationTargets(p,id) {
+  return all(p).flatMap((u,i)=>canMutate(u,id) && (id!==63||i<28)?[i]:[])
+}
+function nextMutation(g,p,skipped=[]) {
+  // 13.4 调整后前十二刷尽量不重复，随后允许重新遇到此前的选项。
+  const options=MUTATIONS.filter(m=>mutationTargets(p,m.id).length).map(m=>m.id)
+  const unseen=skipped.length<=12 ? options.filter(id=>!skipped.includes(id)) : options
+  return pick(g,unseen.length?unseen:options)
+}
 function rerollChoice(g,i) {
   const p = g.players[0], c = g.choice
   if (c.type === 'draft') return '选秀不能重掷'
   if (c.type === 'mutation') {
     if (p.gold < 1) return '重掷需要 1 金币'
     p.gold--
-    c.options = shuffle(g, MUTATIONS.map(m => m.id).filter(id => !c.options.includes(id))).slice(0,3)
+    c.skipped.push(c.options[0])
+    c.options=[nextMutation(g,p,c.skipped)]
     return null
   }
   if (!valid(c.options,i)) return '请选择要重掷的强化'
   if (c.rerolled[i]) return '此栏的重掷机会已用完'
   if (!replaceAugment(g,p,c.options,c.skipped,i)) return '没有其他强化'
-  c.rerolled[i] = true
+  c.used[i]++
+  c.rerolled[i] = c.used[i]>=(has(p,34)?2:1)
   return null
 }
 
 function prepareBot(g, p) {
   autoSeason(p)
+  syncGear(p)
+  if (p.idle) deploy(p)
+  else botShop(g,p)
+  // Bots pay for each reroll under the same one-at-a-time mutation rules.
+  if (g.stage==='4-6' && p.id!==0 && field(p).length) {
+    const skipped=[]
+    let id=nextMutation(g,p)
+    while (g.difficulty==='hard' && p.gold>0 && skipped.length<3 && !tuneMutation(p,id).preferred) {
+      p.gold--
+      skipped.push(id)
+      id=nextMutation(g,p,skipped)
+    }
+    const {target}=tuneMutation(p,id)
+    if(target)applyMutation(p,target,id)
+  }
+}
+
+function botShop(g,p) {
   const plan = budget(g,p)
+  const hard=g.difficulty==='hard'
   const needed = () => Math.max(0, xpNeed(p.level) - p.xp)
   const shouldLevel = () => {
-    const expense = Math.ceil(needed()/4) * 4
-    if (p.level >= 10 || p.gold < expense) return false
+    const expense = Math.ceil(needed()/(p.xpValue??4)) * (p.xpCost??4)
+    if (p.level >= maxLevel(p) || p.gold < expense) return false
+    if(hard) {
+      if(plan.reroll)return false
+      if(!plan.reserve)return p.bench.some(Boolean)&&expense<=Math.max(8,p.gold*.6)
+      return p.level<plan.target && p.gold>=expense+Math.floor(plan.reserve*.65)
+    }
     if (p.level < plan.target) return p.gold >= expense + Math.floor(plan.reserve / 3)
     return g.difficulty !== 'easy' && !plan.reroll && p.level <= plan.target && p.gold >= 50 + expense
   }
-  while (shouldLevel()) {
-    const toNext = Math.ceil(needed()/4)
-    for (let i = 0; i < toNext; i++) buyXp(p)
-  }
+  while (shouldLevel()) if(buyXp(g,p))break
 
   arrange(p)
   let purchases = 0
@@ -501,13 +686,18 @@ function prepareBot(g, p) {
       let best = -1, highest = -Infinity
       p.shop.forEach((id, i) => {
         if (id == null || HEROES[id].cost > p.gold) return
-        const score = purchaseScore(p,id)
+        let score = purchaseScore(p,id)
+        if(hard) {
+          if (p.shopStars[i]===2)score+=20
+          if (p.board.some(u=>u?.id===id&&u.star===1))score+=6
+          if (!filling && p.gold<=plan.reserve && score<40)return
+        }
         if (score > highest) { best = i; highest = score }
       })
       if (best < 0 || highest <= (g.difficulty === 'easy' ? 3 : 1)) break
       const id = p.shop[best]
       if (!filling && p.gold < plan.reserve && highest < 18) break
-      if (!p.bench.includes(null) && !canMerge(p,id)) {
+      if (seat(p)<0 && !canMerge(p,id)) {
         const excess = spare(p)
         if (excess < 0 || highest < 6) break
         sell(g,p,28+excess)
@@ -518,10 +708,11 @@ function prepareBot(g, p) {
     }
     // Do not burn through savings for one-cost pairs on the way to level nine.
     if (g.difficulty === 'easy' && purchases >= 2) break
-    const stopAt = plan.reroll || p.hp < 35 || p.level >= plan.target || g.tier >= 6
+    const stopAt = plan.reroll || p.hp < 35 || p.level >= plan.target || g.tier >= 6 || (hard&&!plan.reserve)
       ? plan.reserve : 50
-    if (rolls >= plan.maxRolls || (!p.freeRolls && (p.gold < stopAt + 6 || g.tier === 2 && !plan.reroll))) break
-    if (refresh(g,p)) break
+    if (rolls >= plan.maxRolls+(p.glitch||0) || (!p.freeRolls && (p.gold < stopAt + 6 || g.tier === 2 && !plan.reroll))) break
+    if(p.glitch>0) { p.glitch--;refresh(g,p,true) }
+    else if (refresh(g,p)) break
   }
   // Sell weak bench singles once they would block future upgrades.
   while (p.bench.filter(Boolean).length > 6) {
@@ -529,30 +720,39 @@ function prepareBot(g, p) {
     if (excess < 0) break
     sell(g,p,28+excess)
   }
-  if (g.difficulty === 'hard') refine(p)
+  if (hard) {
+    refine(p)
+    // Reclaim items by selling obsolete carriers or using a real remover.
+    p.bench.forEach((u,i)=>{
+      if(!u?.items.length||u.mutation!=null)return
+      const remover=p.items.findIndex(id=>/装备拆卸器/.test(ITEMS[id].name))
+      if(remover>=0)equip(g,p,remover,i+28)
+      else if(u.star<3&&!p.board.some(v=>v?.id===u.id))sell(g,p,i+28)
+    })
+  }
   beforeFight(p,g.round)
-  while (p.items.length && (g.difficulty !== 'easy' || g.round % 3 === 0)) {
-    const id = p.items[0]
-    const parts = id < 8 ? [id] : ITEMS[id].parts
-    const front = parts.some(part => [4,5].includes(part))
-    const partial = id < 8 ? p.board.findIndex(u => u?.items.some(x => x < 8)) : -1
-    let pos = partial >= 0 ? partial : carryPosition(p,front)
-    const mark=ITEMS[id].emblem
-    if (mark!=null) {
-      const better=p.board.findIndex(u=>u && u.items.length<3 && !HEROES[u.id].traits.includes(mark)
-        && !u.items.includes(id))
-      if (better>=0) pos=better
+  // Postpone an unusable item instead of blocking every later item.
+  if(g.difficulty!=='easy'||g.round%3===0) {
+    for(let i=0;i<p.items.length;){
+      const id=p.items[i], gear=ITEMS[id], mark=gear.emblem
+      const front=gear.parts.some(part=>[4,5,6].includes(part)) || (gear.stats?.hp||0)>=200
+      const primary=carryPosition(p,front)
+      const score=u=>(isComponent(id)&&u.items.some(isComponent)?12:0)
+        +(mark!=null&&!HEROES[u.id].traits.includes(mark)?9:0)
+        +(gear.consumable?u.items.length:0)
+        +(hard&&!gear.consumable?gearFit(u,gear,p.board.indexOf(u)):0)
+      const positions=p.board.flatMap((u,k)=>u?[k]:[]).sort((a,b)=>
+        score(p.board[b])-score(p.board[a])+Number(b===primary)-Number(a===primary))
+      const count=p.items.length
+      if(gear.consumable && /拆卸器|重铸器/.test(gear.name)){i++;continue}
+      for(const pos of positions) if(equip(g,p,i,pos)==null)break
+      if(p.items.length>=count && p.items[i]===id)i++
+      if(p.season.offers.length)autoSeason(p)
     }
-    if (pos < 0 || equip(g,p,0,pos)) break
   }
-  // The human slot has already chosen its single mutation via the command API,
-  // including when the simulation script delegates its shopping to this bot.
-  if (g.stage === '4-6' && p.id !== 0) {
-    if (g.difficulty === 'hard') return tuneMutation(p, shuffle(g, MUTATIONS.map(m => m.id)).slice(0,3))
-    const target = field(p).sort((a,b) =>
-      b.star * 3 + HEROES[b.id].cost + b.items.length - (a.star * 3 + HEROES[a.id].cost + a.items.length))[0]
-    if (target) target.mutation = pick(g, MUTATIONS).id
-  }
+  syncGear(p)
+  const eater=field(p).find(u=>u.snacks>0)
+  if(eater&&p.hp>35)useSnack(p,eater)
 }
 
 function prepareBots(g) {
@@ -562,18 +762,21 @@ function prepareBots(g) {
 export { prepareBot as prepareBotForSimulation }
 
 function monsters(g) {
-  const wave = g.tier === 1 ? g.turn : g.tier + 2
-  const name = ['','山门试剑','竹林双影','雾谷三灵','玄石卫队','灵兽巡游','月宫幻阵','雷霆将军','九重天关']
-  const mob = player(-1, name[wave] || '云海之巅')
+  const wave = g.tier === 1 ? g.turn-1 : g.tier + 2
+  const name = ['','小兵','小兵','小兵','石甲虫','狼群','锋喙鸟','峡谷先锋','远古巨龙']
+  const crab = [12,13].includes(g.encounter.id)
+  const giant = g.encounter.id===13 && g.tier>=5
+  const mob = player(-1, crab ? giant ? '巨型迅捷蟹' : '迅捷蟹' : name[wave]||'终局首领')
   initSeason(mob,()=>0)
   mob.level = mob.capacity = Math.min(10,wave)
   mob.gold = 0
   mob.power = [0,.58,.72,.78,.87,.82,.93,1,1.1][wave] ?? 1.2
+  if(crab)mob.power*=giant?1.35:.85
   const cost = Math.min(5,Math.max(1, wave - 2))
   const roster = shuffle(g,groups[cost])
   for (let i = 0; i < mob.level; i++) {
     const star = wave < 5 ? 1 : wave >= 8 && !i ? 3 : 2
-    const u = unit(g, roster[i % roster.length],star)
+    const u = unit(g, crab?36:roster[i % roster.length],star)
     mob.board[autoSlot(mob,u)] = u
   }
   return mob
@@ -611,49 +814,108 @@ function updateOpponent(g) {
   g.enemy = g.pve ? monsters(g) : g.players[g.opponent] ?? null
 }
 
+function beginPrep(g) {
+  for(const p of shuffle(g,alive(g))) {
+    p.incomeBase=[0,2,3,4][g.round]??5
+    if (p.closedUntil===g.round)p.closed=false
+    if (p.idleUntil===g.round) {
+      p.idle=false
+      for(let i=0;i<2;i++)armory(p,'假装摸鱼 · 成装锻造器',shuffle(g,itemPool('普通成装')).slice(0,3))
+    }
+    if(p.shortStage===g.tier && g.turn===1) {
+      p.benchLimit=1
+      p.season.storage=p.bench.slice(1)
+      p.bench.fill(null,1)
+    } else if(p.shortStage===g.tier-1 && g.turn===1) {
+      p.benchLimit=9
+      p.bench.splice(1,8,...p.season.storage)
+      delete p.season.storage
+      p.items.push(component(g),component(g),component(g))
+    }
+    if(g.tier>=2 && g.turn===1) {
+      if(g.encounter.id===4)p.gold+=6
+      if(g.encounter.id===5) {
+        switch(number(g,4)) {
+          case 0:p.gold+=7;break
+          case 1:
+            for(let j=0;j<2;j++)if(has(p,21))armory(p,'基础装备自助餐',shuffle(g,[0,1,2,3,4,5,6,7]).slice(0,4))
+            else p.items.push(component(g))
+            break
+          case 2:p.items.push(fullItem(g));break
+          case 3:p.freeRolls+=4;break
+        }
+      }
+    }
+    p.glitch=has(p,199)&&g.pve?12:0
+    augmentEvent(g,p,'round',tools,{})
+    if (!p.closed) {
+      if (has(p,297) && g.turn===1)subscription(g,p)
+      else if (!p.locked)refresh(g,p,true)
+      if(has(p,47)) {
+        const valid=p.shop.flatMap((id,i)=>id!=null&&HEROES[id].cost<=3?[i]:[])
+        if(valid.length) {
+          const i=pick(g,valid)
+          recruit(g,p,p.shop[i],p.shopStars[i])
+          p.shop[i]=null
+          p.shopStars[i]=1
+        }
+      }
+    }
+    syncGear(p)
+  }
+}
 function startRound(g) {
+  // 1-2、1-3、1-4 后，每阶段仅有六场战斗；x-4 选秀不结算战斗和经济。
   g.round++
-  g.tier = g.round <= 3 ? 1 : 2 + Math.floor((g.round - 4)/7)
-  g.turn = g.tier === 1 ? g.round : 1 + ((g.round - 4)%7)
-  g.stage = g.tier + '-' + g.turn
-  g.pve = g.tier === 1 || g.turn === 7
+  g.tier = g.round<=3 ? 1 : 2+Math.floor((g.round-4)/6)
+  g.turn = g.tier===1 ? g.round+1 : [1,2,3,4,6,7][(g.round-4)%6]
+  g.stage = g.tier+'-'+g.turn
+  g.pve = g.tier===1||g.turn===7
   g.phase = 'prep'
   g.pairs = pairings(g)
   g.battle = null
-  const human = g.players[0].hp > 0
-  for (const p of shuffle(g,alive(g))) {
-    if (g.encounter.id === 1) p.freeRolls++
-    if (!p.locked) refresh(g,p,true)
-  }
-
-  if (['2-1','3-2','4-2'].includes(g.stage)) {
-    for (const p of alive(g)) if (p.id !== 0) pickBotAugment(g,p)
-    if (human) g.choice = {type:'augment', options:augments(g,g.players[0]), skipped:[], rerolled:[false,false,false]}
-  } else if (g.stage === '4-6' && human) {
-    const p = g.players[0]
-    if (!all(p).some(Boolean)) {
-      const id = draw(g,odds(1))
-      if (id != null) p.board[3] = unit(g,id)
+  g.choice = null
+  const p=g.players[0]
+  if(g.tier>1 && g.turn===4) {
+    g.choice=draft(g)
+    if(g.choice) {
+      g.phase='choice'
+      updateOpponent(g)
+      return
     }
-    g.choice = {type:'mutation',options:shuffle(g,MUTATIONS.map(m => m.id)).slice(0,3),rerolled:[]}
-  } else if (g.turn === 4) g.choice = draft(g)
-
-  if (g.choice) g.phase = 'choice'
-  if (g.choice?.type !== 'draft') prepareBots(g)
+    g.turn=5
+    g.stage=g.tier+'-5'
+  }
+  beginPrep(g)
+  if (['2-1','3-2','4-2'].includes(g.stage)) {
+    for(const bot of alive(g)) if(bot.id!==0 && !bot.noAugments)pickBotAugment(g,bot)
+    if(p.hp>0 && !p.noAugments) {
+      g.choice={type:'augment',tier:quality(g,p),options:augments(g,p),
+        skipped:[],used:[0,0,0],rerolled:[false,false,false]}
+    }
+  } else if(g.stage==='4-6' && p.hp>0) {
+    if(!all(p).some(Boolean)) {
+      const id=draw(g,odds(1))
+      if(id!=null)p.board[3]=unit(g,id)
+    }
+    if(all(p).some(Boolean))g.choice={type:'mutation',options:[nextMutation(g,p)],skipped:[],rerolled:[]}
+  }
+  if(g.choice)g.phase='choice'
+  prepareBots(g)
   updateOpponent(g)
 }
 
 export function createMatch(seed = Date.now(), difficulty = 'normal', name = '弈师') {
   const g = {
-    seasonId:'s13-13.8', seed, rng:seedValue(seed), uid:1, difficulty:['easy','normal','hard'].includes(difficulty) ? difficulty : 'normal',
+    seasonId:'s13-13.8-resource', seed, rng:seedValue(seed), uid:1, difficulty:['easy','normal','hard'].includes(difficulty) ? difficulty : 'normal',
     players:[], round:0, choice:null, battle:null, lastBattle:null, history:[], placement:null,
     achievements:{stars:0, destiny:0, forge:0},
     ranking:[0,1,2,3,4,5,6,7], pool:HEROES.map(h => POOL_SIZES[h.cost])
   }
   // Decorrelate the first choice when testing consecutive integer seeds.
   random(g); random(g)
-  g.encounter = {...pick(g,ENCOUNTERS)}
-  const starterItem = fullItem(g)
+  g.encounter={...weighted(g,ENCOUNTERS.map(e=>[e,e.weight*(e.current?1:59.5/58.5)]))}
+  g.quality=qualities(g)
   const plans = shuffle(g,STRATEGIES.map((_,i) => i))
   for (let i = 0; i < 8; i++) {
     const plan = plans[i-1]
@@ -669,14 +931,7 @@ export function createMatch(seed = Date.now(), difficulty = 'normal', name = '�
     const u = unit(g,id)
     p.board[autoSlot(p,u)] = u
     p.items.push(component(g))
-    switch (g.encounter.id) {
-      case 0: p.gold += 8; break
-      case 2: p.items.push(starterItem); break
-      case 3: p.incomeBonus++; break
-      case 4: gainXp(p,4); break
-      case 5: g.pool[id]--; recruit(g,p,id); break
-      case 7: p.interestBonus += 2; break
-    }
+    opening(g,p)
     g.players.push(p)
   }
   startRound(g)
@@ -686,20 +941,43 @@ export function createMatch(seed = Date.now(), difficulty = 'normal', name = '�
 function damage(g, win, drawGame, enemies) {
   if (win) return 0
   if (g.pve) return g.tier + 1
-  const base = [0,0,1,3,5,8,11,15][g.tier] ?? 20 + (g.tier - 8) * 5
-  return base + (drawGame ? 1 : enemies)
+  const base = [0,0,2,5,8,10,12,17][g.tier] ?? 150
+  return base+enemies
 }
 
-function outcome(g, p, opponent, won, loss) {
+function outcome(g,p,opponent,won,loss,dealt,report,side) {
   const streak = g.pve ? p.streak : won ? Math.max(1, p.streak+1) : Math.min(-1, p.streak-1)
   const win = !g.pve && won ? 1 : 0
-  const rewards = {...income(p, streak), win, items:[], xp:p.level < 10 ? 2 : 0}
+  const rewards = {...income(p,streak,win), win, items:[], xp:p.level < maxLevel(p) ? 2 : 0}
   rewards.gold += win
+  if (won) for (const u of p.board) for(const id of u?.items||[])
+    if(ITEMS[id].name==='金铲铲冠冕' && random(g)<.1)rewards.gold++
   if (g.pve && won) {
     rewards.items.push(component(g))
-    if (g.encounter.id === 6) rewards.items.push(component(g))
+    if ([12,13].includes(g.encounter.id)) {
+      rewards.items.push(g.tier>=5?fullItem(g):component(g))
+      rewards.gold+=g.tier
+    }
+    if (g.tier>=2)rewards.items.push(itemId('装备拆卸器'))
   }
-  return {won, opponent, loss, streak, rewards}
+  const season=report.season[side]
+  if(g.encounter.id===9 && g.stage==='3-5') {
+    rewards.gold+=25
+    for(let i=0;i<4;i++)rewards.items.push(component(g))
+    rewards.items.push(itemId('杰作升级'))
+  }
+  if(g.encounter.id===10 && p.hp-loss<=40 && !p.melLoot) {
+    rewards.gold+=10
+    rewards.items.push(pick(g,itemPool('光明装备')))
+  }
+  if(g.encounter.id===11) {
+    for(let i=0;i<season.kills;i++)if(random(g)<.15) {
+      if(number(g,4)===0)rewards.items.push(component(g))
+      else rewards.gold+=2
+    }
+  }
+  const stats=report.stats.filter(s=>s.side===side)
+  return {won,opponent,loss,streak,rewards,dealt,season,stats}
 }
 
 function resolve(g) {
@@ -709,6 +987,7 @@ function resolve(g) {
   }
   for (const p of alive(g)) {
     autoSeason(p)
+    syncGear(p)
     beforeFight(p,g.round)
   }
   const outcomes = Array(8).fill(null), results = []
@@ -719,11 +998,9 @@ function resolve(g) {
     const {winner,survivors} = report
     const damageA = damage(g, winner === 0, winner === -1, survivors[1])
     const damageB = ghost || g.pve ? 0 : damage(g, winner === 1, winner === -1, survivors[0])
-    outcomes[a] = outcome(g, left, b, winner === 0, damageA)
-    outcomes[a].season = report.season[0]
+    outcomes[a]=outcome(g,left,b,winner===0,damageA,damageB,report,0)
     if (!ghost && !g.pve) {
-      outcomes[b] = outcome(g, right, a, winner === 1, damageB)
-      outcomes[b].season = report.season[1]
+      outcomes[b]=outcome(g,right,a,winner===1,damageB,damageA,report,1)
     }
     results.push({a,b,winner,damageA,damageB,ghost})
     if (a === 0) replay = {
@@ -741,17 +1018,25 @@ function settle(g) {
   for (const p of active) {
     const {won, opponent, loss, streak, rewards} = g.battle.outcomes[p.id]
     p.hp -= loss
+    if(g.encounter.id===10 && p.hp<=40)p.melLoot=true
     p.streak = streak
     if (!g.pve) {
+      if(has(p,188))for(const u of field(p))u.participated=(u.participated??0)+1
       if (won) p.wins++
       else p.losses++
       p.opponents = [opponent, ...p.opponents.slice(0,2)]
     }
     p.gold += rewards.gold
     gainXp(p,rewards.xp)
-    p.items.push(...rewards.items)
+    for(const item of rewards.items) {
+      if (has(p,21) && item<8)armory(p,'基础装备自助餐',shuffle(g,[0,1,2,3,4,5,6,7]).slice(0,4))
+      else p.items.push(item)
+    }
     const result = g.battle.outcomes[p.id].season
     for (const id of afterFight(p,result,0,opponent,g.pve,g.stage)) gift(g,p,id)
+    for(const id of settleMutation(p,result,g.pve))gift(g,p,id)
+    augmentEvent(g,p,'end',tools,g.battle.outcomes[p.id])
+    syncGear(p)
   }
 
   // Rank simultaneous knockouts by overkill, previous health and then wins.
@@ -764,7 +1049,14 @@ function settle(g) {
     p.hp = 0
     p.exitStage = g.stage
     unreserve(g,p)
-    for (const u of all(p)) if (u) g.pool[u.id] += 3 ** (u.star - 1)
+    const roster=[...all(p),...(p.season.storage||[]),p.season.away].filter(Boolean)
+    for(const u of roster)g.pool[u.id]+=copies(u)
+    const leftovers=[...new Set([...p.items,...roster.flatMap(u=>u.items)].filter(id=>ITEMS[id].category==='普通成装'))]
+    if(leftovers.length)for(const q of alive(g)) {
+      if (!has(q,300) && !(has(q,205) && (q.salvaged||0)<3)) continue
+      armory(q,'盗墓者 · 成装自选',shuffle(g,leftovers).slice(0,3))
+      q.salvaged=(q.salvaged||0)+1
+    }
   }
   if (rank === 1) active.at(-1).rank = 1
   g.ranking = g.players.slice().sort((a,b) =>
@@ -814,8 +1106,12 @@ export function act(g, type, a, b) {
     advance(g)
     return null
   }
+  if(p.idle && type!=='start' && type!=='season')return '假装摸鱼生效中，暂时不能操作'
   function changed(error) {
-    if (error==null) beforeFight(p,g.round)
+    if (error==null) {
+      beforeFight(p,g.round)
+      syncGear(p)
+    }
     return error
   }
   switch (type) {
@@ -830,15 +1126,21 @@ export function act(g, type, a, b) {
       }
       return null
     }
-    case 'season': return chooseSeason(p,a) ? null : '请选择有效选项并检查金币余额'
+    case 'snack': return useSnack(p,at(p,a))?null:'需要轻食点心和至少 4 点玩家生命值'
+    case 'glitch': {
+      if(!g.pve||!p.glitch||p.locked||p.closed)return '当前无法自动刷新'
+      p.glitch--
+      return refresh(g,p,true)
+    }
+    case 'season': return chooseSeason(p,a)?changed(null):'请选择有效选项并检查金币余额'
     case 'buy': return changed(buy(g,p,a))
     case 'move': return changed(move(p,a,b))
-    case 'sell': return sell(g,p,a)
+    case 'sell': return changed(sell(g,p,a))
     case 'equip': return changed(equip(g,p,a,b))
-    case 'unequip': return unequip(p,a,b)
-    case 'combine': return combine(g,p,a,b)
-    case 'roll': return refresh(g,p)
-    case 'xp': return buyXp(p)
+    case 'unequip': return changed(unequip(p,a,b))
+    case 'combine': return changed(combine(g,p,a,b))
+    case 'roll': return changed(refresh(g,p))
+    case 'xp': return changed(buyXp(g,p))
     case 'lock': p.locked = !p.locked; return null
     case 'start': resolve(g); return null
     default: return '当前无法执行此操作'

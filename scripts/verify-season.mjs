@@ -1,10 +1,10 @@
-// 对照用户提供的 13.8 文本复查条目与显示用数值，不随游戏分发原始文本。
+// 对照第 02 章，独立核对游戏中的逐星技能与组队效果。
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { HEROES, TRAITS, AUGMENTS } from '../game/content.js'
 
-if (!process.argv[2]) throw Error('请传入 13.8 版原始文本的路径')
-const text=readFileSync(process.argv[2],'utf8').replace(/\r/g,'')
+const raw=readFileSync(process.argv[2]||'resource/jincc.txt','utf8').replace(/\r/g,'')
+const text=raw.includes('第02章　')?raw.split('第02章　')[1].split('第03章　')[0]:raw
 const paragraphs=text.split(/\n{2,}/).map(x=>x.trim())
 const part=(head)=>paragraphs.find(x=>x.startsWith(head))?.split('\n')
 const number=i=>String(i+1).padStart(2,'0')
@@ -54,7 +54,7 @@ for(const t of TRAITS) {
     assert.equal(a.desc,t.desc)
   }
 }
-const perks=AUGMENTS.filter(a=>a.effect==='hero')
+const perks=AUGMENTS.filter(a=>a.effect==='hero').sort((a,b)=>a.hero-b.hero)
 for (const [i,a] of perks.entries()) {
   const title=number(i)+'　'+HEROES[a.hero].name+'｜'+a.name
   const [head,...body]=part(title)

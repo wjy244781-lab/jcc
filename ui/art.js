@@ -1,9 +1,11 @@
-import { skinId } from './appearance.js'
-import { ITEMS } from '../game/content.js'
-// The same atlas is used for the shop, library, tactician portraits and collection strip.
+import { ITEMS,HEROES } from '../game/content.js'
+// The gallery is numbered by champion, independently of the 3D rig.
 export function portrait(id, className='') {
-  id=skinId(id)
-  return `<span class="portrait sheet${id >> 4} ${className}" style="background-position:${id%4*100/3}% ${(id>>2)%4*100/3}%"></span>`
+  if(!HEROES[id])return `<span class="portrait summon-portrait">${traitIcon(id===63?7:id===64?24:6)}</span>`
+  return `<span class="portrait face${id} ${className}" role="img" aria-label="${HEROES[id].name}"></span>`
+}
+export function fullArt(id) {
+  return `<span role="img" aria-label="${HEROES[id].name}全身像" class="hero-art figure${id}"></span>`
 }
 export const rarity = ['#becfd4','#65e29a','#63baff','#cc8aff','#ffd16b','#ff796d']
 const paths = {
@@ -80,7 +82,12 @@ export const traitIcon = (id,className='') => svg(marks[id%marks.length], 'sigil
 export function itemIcon(id,className='') {
   const item=ITEMS[id]
   if (item?.emblem!=null) return `<span class="relic badge-item ${className}">${traitIcon(item.emblem)}</span>`
-  if (id>=44) id=[11,41][id-44] ?? (8+id%36)
+  if(id>=44) {
+    className+=' gear-special '+(item.category==='光明装备'?' radiant':'')
+    const mark=item.category==='光明装备'?'光':item.name.slice(0,1)
+    const src=item.base??(8+id%36)
+    return `<span title="${item.name}" class="relic gear${src>>4} ${className}" style="background-position:${src%4*100/3}% ${(src>>2)%4*100/3}%"><b>${mark}</b></span>`
+  }
   return `<span class="relic gear${id >> 4} ${id>=8?'forged':''} ${className}" style="background-position:${id%4*100/3}% ${(id>>2)%4*100/3}%"></span>`
 }
 export const escapeHTML = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
