@@ -1,3 +1,4 @@
+import {trial} from './skill-preview.js'
 import {exhibitStage} from './stage.js'
 import {palette} from './rig.js'
 import {icon,portrait,traitIcon,rarity} from './art.js'
@@ -14,7 +15,10 @@ export function openModel(initial){
   root.className='showcase'
   root.setAttribute('aria-label','弈子 3D 赏鉴')
   root.innerHTML=`<div class="vista"></div><div class="mist"></div>
-    <header><button data-view="close" autofocus>${icon('back')} 返回</button><span>弈子赏鉴</span><small></small></header>
+    <header><button data-view="close" autofocus>${icon('back')} 返回</button><span>弈子赏鉴</span>
+      <select class="filter-cost" aria-label="按费用筛选">
+        <option value="0">全部费用</option>${[1,2,3,4,5,6].map(c=>`<option value="${c}">${c} 费</option>`).join('')}
+      </select><small></small></header>
     <div class="turntable">
       <div class="orbit"></div><div class="plinth"></div>
       <div class="doll"></div>
@@ -31,6 +35,8 @@ export function openModel(initial){
   const select=s=>root.querySelector(s)
   const view=select('.turntable'),stage=exhibitStage()
   stage.attach(select('.doll'))
+  const preview=trial(view)
+  let roster=HEROES.map(h=>h.id)
   let id,frame=0,angle,tilt,zoom,spin=false,hold=null,mode='idle',start=0,last=0,dirty=false
   function paint(now){
     const dt=clamp((now-last)*.001,0,.1)
@@ -38,13 +44,13 @@ export function openModel(initial){
     if(spin)angle+=dt*.68
     const w=stage.width,h=stage.height
     const elapsed=Math.max(0,(now-start)*.001)
-    const attack=mode==='skill'||mode==='attack'
-    const action=attack?Math.min(1,elapsed%1.85/(mode==='skill'?1.15:.82)):0
     const scale=Math.min(w*.385,h*.349)
     const y=h*.856+scale*(zoom-1)*1.55
+    const spell=preview({id,mode,elapsed,w,h,y,angle,size:scale*zoom})
+    const action=spell?.action??(mode==='attack'?Math.min(1,elapsed%1.85/.82):0)
     if(view.style.getPropertyValue('--foot')!==y+'px')view.style.setProperty('--foot',y+'px')
     stage.draw([{id,key:0,x:w*.5,y,size:scale*zoom,heading:angle,tilt,action,
-      phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:mode==='skill'}])
+      phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:!!spell,castTint:spell?.ink}])
   }
   function schedule(){
     if(!frame&&!document.hidden&&(dirty||user.motion||mode!=='idle'||spin))
@@ -79,11 +85,11 @@ export function openModel(initial){
     controls()
   }
   function change(next){
-    id=(next+HEROES.length)%HEROES.length
+    id=next
     const hero=HEROES[id],style=palette(id)
     root.style.setProperty('--gem',style.gem)
     root.style.setProperty('--tone',style.primary)
-    select('header small').textContent=String(id+1).padStart(2,'0')+' / '+HEROES.length
+    select('header small').textContent=String(roster.indexOf(id)+1).padStart(2,'0')+' / '+roster.length
     const skills=(hero.back?[hero,hero.back]:[hero]).map((form,i)=>
       `<h3>${icon('gem')} ${hero.back?(i?'后排 · ':'前排 · '):''}${form.skill}</h3><p>${skillText(hero,1,i*14)}</p>`).join('')
     select('.story').innerHTML=`<div class="model-name"><h2>${hero.name}</h2><b style="color:${rarity[hero.cost-1]}">${hero.cost} 费</b></div>
@@ -106,10 +112,20 @@ export function openModel(initial){
     zoom=clamp(zoom+step,.66,1.85)
     controls()
   }
+  select('.filter-cost').addEventListener('change',e=>{
+    const cost=Number(e.target.value)
+    roster=HEROES.filter(h=>!cost||h.cost===cost).map(h=>h.id)
+    for(const b of root.querySelectorAll('[data-hero]'))b.hidden=!roster.includes(+b.dataset.hero)
+    change(roster.includes(id)?id:roster[0])
+  })
+  function step(delta){
+    change(roster[(roster.indexOf(id)+delta+roster.length)%roster.length])
+  }
   function key(e){
+    if(e.target===select('.filter-cost'))return
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       e.preventDefault()
-      change(id+(e.key==='ArrowLeft'?-1:1))
+      step(e.key==='ArrowLeft'?-1:1)
     }
   }
   root.addEventListener('click',e=>{
@@ -119,7 +135,7 @@ export function openModel(initial){
     const k=b.dataset.view
     if('hero' in b.dataset)return change(+b.dataset.hero)
     if(k==='close')return root.close()
-    if(k==='prev'||k==='next')return change(id+(k==='prev'?-1:1))
+    if(k==='prev'||k==='next')return step(k==='prev'?-1:1)
     if(k==='reset')return reset()
     if(k==='plus'||k==='minus')return magnify(k==='plus'?.17:-.17)
     if(k==='spin')spin=!spin

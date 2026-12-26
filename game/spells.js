@@ -30,9 +30,9 @@ function permanentAD(B,a,key,n) {
   record[a.uid]=(record[a.uid]||0)+n
   a.bonusAd+=n
 }
-function ignite(B,a,t) {
+function ignite(B,a,t,e) {
   t.healingCut=B.tick+25
-  B.burn(a,t,t.maxHp*.01,'scorch',5,'true')
+  B.burn(a,t,t.maxHp*.01,'scorch',5,'true',e)
 }
 
 // A temporary attack-speed buff contributes AP for its own lifetime. Apply
@@ -100,14 +100,15 @@ export function setupSkill(B,a) {
 
 // Effects which replace an attack return true so that the default physical
 // hit is skipped. All retain the same attack clock, item and trait triggers.
-export function skillAttack(B,a,b) {
+export function skillAttack(B,a,b,e) {
   if (!a.champion) return false
   const ad=B.atk(a), ap=1+a.ap/100
-  const hit=(t,n,magic=false)=>B.damage(a,t,n,magic,'attack')
-  const spell=(t,n)=>B.damage(a,t,n,true,'spell')
+  const hit=(t,n,magic=false)=>B.damage(a,t,n,magic,'attack',e)
+  const spell=(t,n)=>B.damage(a,t,n,true,'spell',e)
   switch (a.id+1) {
     case 3:
       if (a.axes>0) {
+        if (e) e.proc='axe'
         a.axes--
         hit(b,ad*rank(a,1.4,1.4,1.5)+ap*rank(a,10,15,25,35))
         later(B,a,.8,()=>a.axes++)
@@ -115,32 +116,57 @@ export function skillAttack(B,a,b) {
       }
       break
     case 5:
-      if (a.charged) { a.charged=false; hit(b,ad); spell(b,ap*rank(a,360,540,900,1260)); return true }
+      if (a.charged) {
+        if (e) e.proc='light'
+        a.charged=false
+        B.damage(a,b,ad,false,'attack')
+        spell(b,ap*rank(a,360,540,900,1260))
+        return true
+      }
       break
     case 18:
+      if (e && a.blades>B.tick) e.proc='bleed'
       if (a.blades>B.tick) for (const t of radius(B,a,b,1)) {
         if (t===b) continue
         const dmg=ad*rank(a,1.2,1.2,1.4)+ap*rank(a,15,25,40,55)
-        for(const sec of [.4,1]) B.after(sec,()=>B.damage(a,t,dmg/2,false,'spell'))
+        for(const sec of [.4,1]) B.after(sec,()=>B.damage(a,t,dmg/2,false,'spell',e))
       }
       break
     case 19:
-      if (a.smash) { B.damage(a,b,a.smash,false,'spell'); a.smash=0; return true }
+      if (a.smash) {
+        if (e) e.proc='smash'
+        B.damage(a,b,a.smash,false,'spell',e)
+        a.smash=0
+        return true
+      }
       break
     case 26: {
       a.mana=a.attacks%3
       if (a.mana) break
+      if (e) e.proc='spark'
       const dmg=2*ad+ap*rank(a,10,15,20,25)
       hit(b,dmg)
-      for (const t of near(B,b,B.enemies(a).filter(x=>x!==b)).slice(0,2)) B.damage(a,t,dmg/2,false,'spell')
+      for (const t of near(B,b,B.enemies(a).filter(x=>x!==b)).slice(0,2)) {
+        mark(e,t)
+        B.damage(a,t,dmg/2,false,'spell',e)
+      }
       return true
     }
-    case 35: hit(b,ad); spell(b,ap*rank(a,48,72,120,210)); return true
+    case 35:
+      if (e) e.proc='barrage'
+      B.damage(a,b,ad,false,'attack')
+      spell(b,ap*rank(a,48,72,120,210))
+      return true
     case 41:
-      if (!a.punch) { hit(b,ad*rank(a,1.5,1.5,4,6)); return true }
+      if (!a.punch) {
+        if (e) e.proc='chain'
+        hit(b,ad*rank(a,1.5,1.5,4,6))
+        return true
+      }
       break
     case 48:
       if (a.bolts>0) {
+        if (e) e.proc='bolt'
         let dmg=ad*rank(a,1.4,1.4,4,5)+ap*rank(a,18,25,120,200)
         for (const t of B.line(a,b)) { hit(t,dmg); dmg*=rank(a,.6,.6,.9) }
         if (!--a.bolts) { a.speed-=75; a.manaLock-- }
@@ -148,19 +174,27 @@ export function skillAttack(B,a,b) {
       }
       break
     case 57:
-      if (a.empowered>0) { a.empowered--; hit(b,ad); spell(b,a.bonusHit); return true }
+      if (a.empowered>0) {
+        if (e) e.proc='curse'
+        a.empowered--
+        B.damage(a,b,ad,false,'attack')
+        spell(b,a.bonusHit)
+        return true
+      }
       break
     case 59:
       if (a.mace>B.tick) {
+        if (e) e.proc='mace'
         for (const t of radius(B,a,b,2)) hit(t,ap*(t===b?rank(a,330,500,3000):rank(a,85,125,1500)),true)
         return true
       }
       break
     case 61:
+      if (e) e.proc='ray'
       a.mana++
       for (const t of B.line(a,b)) if (B.gap(b,t)<=1) {
         hit(t,ap*rank(a,75,300,2400,9001),true)
-        B.damage(a,t,rank(a,25,90,1000,9001),'true')
+        B.damage(a,t,rank(a,25,90,1000,9001),'true','extra',e)
       }
       return true
   }
@@ -171,12 +205,12 @@ export function skillHit(B,a,b,amount,kind) {
   if (alive(a) && a.champion && a.id===44) B.heal(a,a,a.maxHp*rank(a,.015,.015,.05,.08))
   if (alive(b) && b.champion && b.id===28 && kind!=='reflect') {
     const victim=alive(b.target)?b.target:near(B,b,B.enemies(b))[0]
-    B.damage(b,victim,amount*.03,true,'reflect')
+    B.damage(b,victim,amount*.03,true,'reflect','reflect')
   }
   const chain=b.chain
   if (kind!=='transfer' && chain?.end>B.tick) {
     const others=chain.units.filter(u=>u!==b && alive(u))
-    for (const u of others) B.damage(chain.owner,u,amount*chain.share/others.length,'true','transfer')
+    for (const u of others) B.damage(chain.owner,u,amount*chain.share/others.length,'true','transfer','chain')
   }
   if (alive(a) && a.champion && a.id===62 && alive(b) && b.hp<b.maxHp*.12 && kind!=='execute') {
     B.damage(a,b,1e9,'true','execute')
@@ -229,7 +263,7 @@ function sticky(B,a,count) {
 export function skillTick(B,a) {
   if (a.infections && B.tick%5===0) {
     for (const [source,stacks] of a.infections) {
-      B.damage(source,a,stacks*rank(source,16,24,400,1000)*(1+source.ap/100),true,'spell')
+      B.damage(source,a,stacks*rank(source,16,24,400,1000)*(1+source.ap/100),true,'spell','infection')
       if (!alive(a)) return
     }
   }
@@ -242,24 +276,24 @@ export function skillTick(B,a) {
     a.trail.push({pos:a.pos})
     if (a.trail.length>5) a.trail.shift()
     for(const t of B.enemies(a)) if (a.trail.some(p=>B.gap(p,t)<=1)) {
-      B.burn(a,t,rank(a,155,235,350,470)*(1+a.ap/100)/5,'poison',5)
+      B.burn(a,t,rank(a,155,235,350,470)*(1+a.ap/100)/5,'poison',5,true,'poison')
     }
   }
   if (a.id===32 && a.back) sticky(B,a,Math.floor(3*a.mana/a.maxMana))
   if (a.id===0 && !(B.tick%5)) {
-    for (const t of radius(B,a,a,1)) B.damage(a,t,rank(a,10,15,25,35)*(1+a.ap/100),true,'spell')
+    for (const t of radius(B,a,a,1)) B.damage(a,t,rank(a,10,15,25,35)*(1+a.ap/100),true,'spell','spark')
   }
   if (a.ascend>=B.tick && B.tick>=a.nextDrain) {
     a.nextDrain+=5
     const ap=1+a.ap/100
     B.heal(a,a,ap*rank(a,70,95,145,195))
-    for (const t of radius(B,a,a,1)) B.damage(a,t,ap*rank(a,40,60,95,130),true,'spell')
+    for (const t of radius(B,a,a,1)) B.damage(a,t,ap*rank(a,40,60,95,130),true,'spell','drain')
   }
   if (a.frenzy>=B.tick) {
     const t=near(B,a,B.enemies(a))[0]
     if (t && B.tick>=a.nextBite) {
       a.nextBite+=5
-      B.damage(a,t,rank(a,180,300,1088,0)+rank(a,2.4,4,25,50)*B.atk(a)*B.speed(a,t),false,'spell')
+      B.damage(a,t,rank(a,180,300,1088,0)+rank(a,2.4,4,25,50)*B.atk(a)*B.speed(a,t),false,'spell','bite')
     }
     if (B.tick===a.frenzy) {
       a.speed-=40
@@ -270,19 +304,29 @@ export function skillTick(B,a) {
   }
 }
 
-function mutants(B,a,b,count) {
+function mutants(B,a,b,count,e) {
   const dmg=rank(a,38,58,100,120)*(1+a.ap/100)
   repeat(5,i=>B.after(.6*(i+1),()=>{
-    repeat(count,()=>B.damage(a,alive(b)?b:near(B,b,B.enemies(a))[0],dmg,true,'spell'))
+    repeat(count,()=>B.damage(a,alive(b)?b:near(B,b,B.enemies(a))[0],dmg,true,'spell',e??'mutant'))
   }))
 }
 
-export function useSkill(B,a,b) {
+// Capture resolved hexes at the selection site. Never re-run a random
+// selection or infer a cast from positions at the end of a simulation tick.
+function mark(e,t,primary=false) {
+  if (e && t) {
+    if (primary) e.target=t.pos
+    else if (t.pos!==e.target && !e.targets?.includes(t.pos)) (e.targets??=[]).push(t.pos)
+  }
+  return t
+}
+
+export function useSkill(B,a,b,e) {
   const V=(...v)=>rank(a,...v)
   const M=(...v)=>V(...v)*(1+a.ap/100)
   const D=(...v)=>V(...v)*B.atk(a)/100
-  const magic=(t,n)=>B.damage(a,t,n,true,'spell')
-  const physical=(t,n)=>B.damage(a,t,n,false,'spell')
+  const magic=(t,n)=>B.damage(a,t,n,true,'spell',e)
+  const physical=(t,n)=>B.damage(a,t,n,false,'spell',e)
   const around=(p,d=1)=>radius(B,a,p,d)
   const targets=(p=a)=>near(B,p,B.enemies(a))
   const closest=n=>targets().slice(0,n)
@@ -292,12 +336,22 @@ export function useSkill(B,a,b) {
   const laterCast=(sec,fn)=>later(B,a,sec,fn)
   const buff=(stats,sec)=>B.buff(a,stats,sec)
   const enhanced=a.enhanced
+  if (e) {
+    // Self-centred auras and stance changes do not aim at the current foe.
+    switch (a.id+1) {
+      case 2: case 3: case 9: case 17: case 18: case 28: case 35:
+      case 37: case 51: case 52: e.target=a.pos; break
+      case 4: case 19: if (!enhanced) e.target=a.pos; break
+      case 38: if (!a.back) e.target=a.pos; break
+      case 54: e.variant=(a.casts-1)%3; break
+    }
+  }
   switch(a.id+1) {
     // 德莱厄斯 · 大杀四方
     case 2:
       for (const t of around(a)) physical(t,D(240))
       heal(M(150,175,200,225))
-      B.burn(a,b,D(200)/4,'axe',4,false)
+      B.burn(a,b,D(200)/4,'axe',4,false,e)
       break
     // 德莱文 · 旋转飞斧
     case 3: a.axes=(a.axes??0)+1; break
@@ -305,6 +359,8 @@ export function useSkill(B,a,b) {
     case 4: {
       if (enhanced) {
         const first=targets().filter(t=>B.gap(a,t)<=3).at(-1)??b
+        mark(e,first,true)
+        mark(e,b)
         for (const t of [first,b]) if (alive(t)) {
           B.dash(a,t)
           physical(t,D(350)+M(40,60,90,120))
@@ -321,7 +377,7 @@ export function useSkill(B,a,b) {
     }
     // 拉克丝 · 曲光屏障
     case 5: {
-      const t=ally()
+      const t=mark(e,ally(),true)
       a.charged=true
       if (B.shield(a,t,M(160,180,240,300),4,{finish:()=>{if(t===a) a.manaLock--}}) && t===a) a.manaLock++
       break
@@ -329,6 +385,7 @@ export function useSkill(B,a,b) {
     // 麦迪 · 连拨击锤
     case 6: {
       const far=B.traits.target(a)??targets().at(-1)
+      mark(e,far,true)
       channel(B,a,1.2)
       repeat(6,i=>laterCast(.2*(i+1),()=>physical(B.line(a,far)[0],D(125,125,140,140)+M(10,15,25,35))))
       break
@@ -336,16 +393,17 @@ export function useSkill(B,a,b) {
     // 莫甘娜 · 受折磨的灵魂
     case 7: {
       const t=targets().find(t=>!(t.curseUntil>B.tick))??b
+      mark(e,t,true)
       t.curseUntil=B.tick+50
-      B.burn(a,t,M(530,800,1500,1800)/10,'curse',10)
+      B.burn(a,t,M(530,800,1500,1800)/10,'curse',10,true,e)
       break
     }
     // 爆爆 · 不合适的玩具
     case 8: {
-      const p=center(B,a,2)
+      const p=mark(e,center(B,a,2),true)
       const victims=enhanced?B.units.filter(t=>alive(t) && B.gap(t,p)<=5):around(p,2)
       for (const t of victims) {
-        ignite(B,a,t)
+        ignite(B,a,t,e)
         const scale=Math.max(.4,1-B.gap(t,p)*(enhanced ? .2 : .25))
         magic(t,M(420,550,735,950)*scale*(t.side===a.side ? .5 : 1))
       }
@@ -357,6 +415,7 @@ export function useSkill(B,a,b) {
       if (enhanced) { buff({vamp:30,swift:1},4); break }
       buff({reduction:M(45,45,50,50)},4)
       const t=B.allies(a).sort((x,y)=>B.stats[y.key].damage-B.stats[x.key].damage)[0]
+      mark(e,t,true)
       const bonus=V(100,115,130,150)
       t.speed+=bonus
       repeat(20,i=>B.after((i+1)/5,()=>t.speed-=bonus/20))
@@ -396,7 +455,7 @@ export function useSkill(B,a,b) {
     case 14:
       magic(b,M(280,420,630,780))
       stun(b,1)
-      for(const t of targets().filter(t=>t!==b).slice(0,2)) magic(t,M(95,140,215,290))
+      for(const t of targets().filter(t=>t!==b).slice(0,2)) magic(mark(e,t),M(95,140,215,290))
       break
     // 阿卡丽 · 隼舞
     case 15:
@@ -407,7 +466,7 @@ export function useSkill(B,a,b) {
       break
     // 卡蜜尔 · 自适应打击
     case 16:
-      heal(B.damage(a,b,D(245,245,265,265)+M(30,45,70,95),b.resist<b.armor,'spell')*.33)
+      heal(B.damage(a,b,D(245,245,265,265)+M(30,45,70,95),b.resist<b.armor,'spell',e)*.33)
       break
     // 蕾欧娜 · 日蚀
     case 17:
@@ -452,7 +511,8 @@ export function useSkill(B,a,b) {
       const nearby=targets().filter(t=>B.gap(a,t)<=2)
       const victims=[nearby[0]??b]
       const other=nearby.slice(1).sort((x,y)=>B.gap(y,victims[0])-B.gap(x,victims[0]))[0]
-      if (other) victims.push(other)
+      mark(e,victims[0],true)
+      if (other) victims.push(mark(e,other))
       const scale=other?1:1.5
       for(const t of victims) {
         if(!t.immune && B.gap(a,t)>1) B.dash(t,a)
@@ -466,7 +526,7 @@ export function useSkill(B,a,b) {
       physical(b,D(525)+M(50,75,115,155))
       if (!alive(b)) {
         permanentAD(B,a,'tristana',1.25)
-        if (b.overkill) physical(targets(b)[0],b.overkill)
+        if (b.overkill) physical(mark(e,targets(b)[0]),b.overkill)
       }
       break
     // 厄加特 · 腐蚀电荷
@@ -481,13 +541,13 @@ export function useSkill(B,a,b) {
       if (enhanced) {
         a.amp+=10
         magic(b,M(252,378,585,684))
-        magic(targets().find(t=>t!==b),M(90,135,205,275)+(!alive(b)?b.overkill*.5:0))
+        magic(mark(e,targets().find(t=>t!==b)),M(90,135,205,275)+(!alive(b)?b.overkill*.5:0))
       } else { heal(M(200,240,300,330)); magic(b,M(140,210,325,380)) }
       break
     // 吉格斯 · 子母炸弹
     case 27:
       magic(b,M(180,270,480,535))
-      repeat(3,()=>magic(pick(B,B.enemies(a)),M(80,120,180,240)))
+      repeat(3,()=>magic(mark(e,pick(B,B.enemies(a))),M(80,120,180,240)))
       break
     // 洛里斯 · 皮城坚盾
     case 28:
@@ -512,6 +572,7 @@ export function useSkill(B,a,b) {
     // 荏妮 · 泥奔者重击
     case 31: {
       const target=enhanced?(targets().filter(t=>B.gap(a,t)<=2).at(-1)??b):b
+      mark(e,target,true)
       if (enhanced) {
         for(const t of B.line(a,target)) if(t!==target && B.gap(a,t)<B.gap(a,target)) {
           stun(t,.5)
@@ -540,8 +601,9 @@ export function useSkill(B,a,b) {
       if (a.back) {
         sticky(B,a,3)
         const dmg=D(275,275,290,375)+M(30,45,70,95)
+        mark(e,a.bombs[0],true)
         while(a.bombs.length) {
-          const target=a.bombs.shift()
+          const target=mark(e,a.bombs.shift())
           for (const t of around(target)) physical(t,t===target?dmg:dmg*.2)
         }
       } else {
@@ -556,6 +618,7 @@ export function useSkill(B,a,b) {
       while(alive(a)) {
         const t=targets().filter(t=>B.gap(t,a)<=4).sort((x,y)=>x.items.length-y.items.length)[0]
         if (!t) break
+        mark(e,t,scale===1)
         B.dash(a,t)
         const dmg=(D(500)+M(70,105,170,235))*scale/3
         repeat(3,()=>physical(t,dmg))
@@ -570,7 +633,7 @@ export function useSkill(B,a,b) {
     case 36: {
       let t=b
       for(let i=0;t && i<4;i++) {
-        magic(t,M(120,180,290,400))
+        magic(mark(e,t),M(120,180,290,400))
         t=targets(t).find(u=>u!==t && B.gap(u,t)<=3)
       }
       break
@@ -596,14 +659,14 @@ export function useSkill(B,a,b) {
       break
     // 崔斯特 · 万能牌
     case 39:
-      B.heal(a,ally(),M(90,110,140,170))
-      for(const t of around(center(B,a,1))) magic(t,M(120,180,275,370))
+      B.heal(a,mark(e,ally()),M(90,110,140,170))
+      for(const t of around(mark(e,center(B,a,1)))) magic(t,M(120,180,275,370))
       magic(b,M(240,360,560,760))
       stun(b,1)
       break
     // 刀疤 · 水坑狙击惊喜
     case 40:
-      for(const t of closest(3)) { magic(t,M(80,120,180,240)); stun(t,V(1.5,1.5,1.75)) }
+      for(const t of closest(3)) { magic(mark(e,t),M(80,120,180,240)); stun(t,V(1.5,1.5,1.75)) }
       heal(M(245,255,270,330))
       break
     // 安蓓萨 · 不懈女猎手
@@ -642,7 +705,7 @@ export function useSkill(B,a,b) {
     // 艾克 · 争分夺秒
     case 43:
       for(const t of [b,...targets(b).filter(t=>t!==b).slice(0,V(2,2,4))]) {
-        magic(t,t===b?M(285,430,1200,2000):M(145,215,400,600))
+        magic(mark(e,t),t===b?M(285,430,1200,2000):M(145,215,400,600))
         t.resist-=5
       }
       break
@@ -650,10 +713,12 @@ export function useSkill(B,a,b) {
     case 44:
       if (a.back) {
         for (const target of closest(4)) {
+          mark(e,target)
           for(const t of around(target)) magic(t,t===target?M(250,375,1200,1500):M(70,105,400,665))
         }
       } else {
         B.dash(a,b)
+        mark(e,a,true)
         for(const t of around(a,2)) { stun(t,V(1.75,2,8,12)); magic(t,M(120,180,1200,2000)) }
         heal(M(400,450,2000,2500))
       }
@@ -665,12 +730,12 @@ export function useSkill(B,a,b) {
       break
     // 黑默丁格 · 进步！
     case 46:
-      repeat(V(5,5,7)+a.casts-1,()=>magic(pick(B,B.enemies(a)),M(52,78,275,400)))
+      repeat(V(5,5,7)+a.casts-1,i=>magic(mark(e,pick(B,B.enemies(a)),i===0),M(52,78,275,400)))
       break
     // 希尔科 · 罐装畸变体
     case 47:
       magic(b,M(140,200,1000,2000))
-      mutants(B,a,b,V(4,4,8))
+      mutants(B,a,b,V(4,4,8),e)
       break
     // 图奇 · 火力全开
     case 48: a.bolts=8; a.speed+=75; a.manaLock++; break
@@ -689,7 +754,7 @@ export function useSkill(B,a,b) {
       const dmg=M(140,210,450,700)
       const list=targets(b).filter(t=>t!==b && B.gap(t,b)<=4).reverse().slice(0,V(2,2,4))
       magic(b,dmg)
-      for(const t of list) { magic(t,dmg); magic(b,dmg) }
+      for(const t of list) { magic(mark(e,t),dmg); magic(b,dmg) }
       break
     }
     // 蒙多医生 · 极限剂量
@@ -706,6 +771,7 @@ export function useSkill(B,a,b) {
     case 52: {
       buff({reduction:V(50,50,90)},3)
       const list=closest(V(4,4,10))
+      if (e) for (const t of list) mark(e,t)
       repeat(3,i=>laterCast(i+1,()=>{
         for(const t of list) heal(magic(t,M(50,75,225,300)/3))
         if(i===2) for(const t of around(a,2)) magic(t,(a.armor+a.resist)*V(.6,.9,7,10))
@@ -716,7 +782,9 @@ export function useSkill(B,a,b) {
     case 53: {
       if(alive(a.forge)) {
         const friends=B.allies(a).filter(t=>t!==a.forge)
+        if (e) e.forge=a.forge.pos
         for(const t of near(B,a.forge,friends).slice(0,3)) {
+          if (e) (e.allies??=[]).push(t.pos)
           if(a.back) B.buff(t,{speed:M(30,40,300)},3)
           else B.shield(a,t,M(200,275,1800),4)
         }
@@ -724,6 +792,7 @@ export function useSkill(B,a,b) {
       if(a.back) {
         const hit=new Set()
         const list=closest(V(3,3,20))
+        if (e) for (const t of list) mark(e,t,t===list[0])
         physical(list[0],D(625,625,8000))
         for(const target of list) for(const t of around(target)) {
           physical(t,D(400,400,8000)*(hit.has(t) ? .5 : 1))
@@ -745,10 +814,12 @@ export function useSkill(B,a,b) {
         const remaining=targets()
         repeat(3,()=>{
           const p=remaining.filter(t=>!list.has(t)).sort((x,y)=>around(y).length-around(x).length)[0]
+          mark(e,p,list.size===0)
           if(p) for(const t of around(p)) list.add(t)
         })
         for (const t of list) physical(t,dmg)
       } else {
+        if (e) e.target=a.side===0?24:31
         for(const t of B.enemies(a)) {
           const distance=Math.min(B.gap(t,{pos:24}),B.gap(t,{pos:31}))
           physical(t,(D(700,700,9001,9002)+M(100,100,300,600))*(1-distance*.1))
@@ -762,7 +833,7 @@ export function useSkill(B,a,b) {
       channel(B,a,5)
       repeat(count,i=>laterCast(5*(i+1)/count,()=>{
         if (!B.survivors[1-a.side]) return
-        const p=i<2 && alive(b)?b:center(B,a,1)
+        const p=mark(e,i<2 && alive(b)?b:center(B,a,1),i===0)
         for(const t of around(p)) physical(t,D(180,180,750,200)+M(20,30,100,200))
         physical(p,D(260,260,1350))
         p.armor-=20
@@ -775,8 +846,8 @@ export function useSkill(B,a,b) {
       const dmg=M(450,675,4000,9999)
       const line=targets(b).filter(t=>row(t)===row(b)).slice(0,5)
       const victims=B.survivors[1-a.side]===1?Array(5).fill(b):line
-      for(const t of victims) {ignite(B,a,t); magic(t,dmg)}
-      if(a.star>=3) for(const t of targets()) if(!line.includes(t)) {ignite(B,a,t); magic(t,dmg)}
+      for(const t of victims) {mark(e,t); ignite(B,a,t,e); magic(t,dmg)}
+      if(a.star>=3) for(const t of targets()) if(!line.includes(t)) {ignite(B,a,t,e); magic(t,dmg)}
       B.mana(a,(5-victims.length)*20)
       break
     }
@@ -785,7 +856,7 @@ export function useSkill(B,a,b) {
       const list=closest(V(4,4,20))
       const dmg=M(590,888,5000,9002)/list.length
       const chain={units:list,owner:a,end:B.tick+25,share:V(.12,.2,1)}
-      for(const t of list) magic(t,dmg)
+      for(const t of list) magic(mark(e,t),dmg)
       for(const t of list) if(alive(t)) t.chain=chain
       a.empowered=3
       a.bonusHit=M(150,225,900)*(1+list.filter(t=>!alive(t)).length*.5)
@@ -807,6 +878,7 @@ export function useSkill(B,a,b) {
     case 59: {
       buff({reduction:40},1.5)
       const line=targets().map(t=>B.line(a,t)).sort((x,y)=>y.length-x.length)[0]
+      mark(e,line.at(-1),true)
       line.forEach((t,i)=>{
         magic(t,M(160,240,800)*(i<4?1.25:1))
         if(i<4 && !t.immune && B.gap(t,a)>1) B.dash(t,a)
@@ -831,11 +903,13 @@ export function useSkill(B,a,b) {
       // battle PRNG so a recorded game is identical to a bot simulation.
       const jackpot=B.random()<(a.luckyArm ? .15 : .07)
       const move=jackpot?3:Math.floor(B.random()*3)
+      if (e) e.variant=move
+      mark(e,current,true)
       if(move===0) {
         const fire=()=>{
           if(!alive(a)||!alive(current)) return
           for(const t of B.line(a,current,true)) if(t!==current) physical(t,base*.5)
-          B.damage(a,current,base,'true','spell')
+          B.damage(a,current,base,'true','spell',e)
           if(alive(current)) laterCast(1,fire)
         }
         laterCast(1,fire)
@@ -847,9 +921,9 @@ export function useSkill(B,a,b) {
       } else if(move===2) {
         let target=current, dmg=3.2*base
         while(target) {
-          physical(target,dmg)
+          physical(mark(e,target),dmg)
           if(target.hp>=V(.15,.15,1)*target.maxHp) break
-          if(alive(target)) B.damage(a,target,1e9,'true','execute')
+          if(alive(target)) B.damage(a,target,1e9,'true','execute',e)
           if(alive(target)) break
           target=around(target,V(2,2,10)).sort(hp)[0]
           dmg*=.8
@@ -858,7 +932,7 @@ export function useSkill(B,a,b) {
         channel(B,a,5)
         buff({reduction:70},5)
         repeat(10,i=>laterCast(.5*(i+1),()=>{
-          const target=pick(B,B.enemies(a))
+          const target=mark(e,pick(B,B.enemies(a)),i===0)
           if(target && physical(target,scale*(D(250,250,2500,3000)+M(10,20,400,550))) && B.random()<.1)
             B.season[a.side].gold++
         }))
@@ -869,7 +943,8 @@ export function useSkill(B,a,b) {
     case 61: {
       const sec=V(2,3,30)
       const list=targets()
-      for (const t of list) stun(t,sec)
+      if (e) e.target=a.side===0?24:31
+      for (const t of list) {mark(e,t); stun(t,sec)}
       B.after(sec,()=>{
         for (const t of list) magic(t,M(175,700,9999)+t.maxHp*V(.03,.1,1))
       })
@@ -879,8 +954,9 @@ export function useSkill(B,a,b) {
     case 62: {
       B.dash(a,b,true)
       const list=near(B,a,B.allies(a).filter(t=>t!==a)).slice(0,2)
+      if (e) e.allies=[a.pos,...list.map(t=>t.pos)]
       for(const t of [a,...list]) B.shield(a,t,V(300,600,10000),36,{absorb:n=>a.stored+=n*.5})
-      for(const t of closest(3)) magic(t,M(200,500,2700))
+      for(const t of closest(3)) magic(mark(e,t),M(200,500,2700))
       if(!(a.casts%3)) {
         const enemies=closest(5)
         const dmg=a.stored+M(1600,4000,99999)

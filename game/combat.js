@@ -234,7 +234,21 @@ class Battle {
 
   event(type, a, b, amount=0, crit=false, magic=false) {
     if (type==='cast') this.stats[a.key].casts++
-    if (this.record) this.events.push({type,from:a.key,to:b.key,amount,crit,magic})
+    if (!this.record) return
+    const e={type,from:a.key,to:b.key,amount,crit,magic}
+    if (type==='cast' || type==='attack') {
+      e.origin=a.pos
+      e.target=b.pos
+      e.enhanced=!!a.enhanced
+      e.variant=0
+      if (type==='cast') e.castNo=this.stats[a.key].casts
+      else { e.attackNo=a.attacks; e.proc='' }
+    } else if (type==='hit' || type==='shield' || type==='heal') {
+      e.origin=a.pos
+      e.target=b.pos
+    }
+    this.events.push(e)
+    return e
   }
 
   frame() {
@@ -286,11 +300,11 @@ class Battle {
     return n
   }
 
-  burn(a,b,amount,kind,sec=4,magic=true) {
+  burn(a,b,amount,kind,sec=4,magic=true,effect) {
     const key = a.key + kind
     const previous = b.burns.get(key)
     b.burns.set(key, {
-      source:a, amount, magic, kind:kind==='curse' || kind==='poison' || kind==='axe'?'spell':'dot',
+      source:a, amount, magic, effect, kind:kind==='curse' || kind==='poison' || kind==='axe'?'spell':'dot',
       next:previous?.next ?? this.tick+ticksPerSec, end:this.tick+sec*ticksPerSec
     })
   }
@@ -325,7 +339,7 @@ class Battle {
 
   // All damage travels through one pipeline, including shield absorption, fatal
   // triggers, assists from ongoing burns, and combat telemetry.
-  damage(a,b,raw,magic=false,kind='extra') {
+  damage(a,b,raw,magic=false,kind='extra',effect) {
     if (!b || !living(b) || !(raw>0) || b.invulnerable) return 0
     const basic=kind==='attack'
     const canCrit=basic || (kind==='spell' && a.has('spellCrit'))
@@ -372,7 +386,18 @@ class Battle {
     }
     this.stats[a.key].damage += amount
     this.stats[b.key].taken += amount
-    this.event('hit',a,b,amount,crit,magic)
+    const impact=this.event('hit',a,b,amount,crit,magic)
+    if (impact) {
+      // Delayed volleys retain their own cast identity even if the caster
+      // has already used another ability. Never consult the current cast.
+      if (kind==='spell' || kind==='execute' || kind==='reflect' ||
+          (kind==='trait' && a.rose) || effect) impact.skill=true
+      if (typeof effect==='string') impact.proc=effect
+      else if (effect?.type==='cast') {
+        impact.sourceCast=effect.castNo
+        impact.variant=effect.variant
+      } else if (effect?.proc) impact.proc=effect.proc
+    }
     if (!b.hp && b.has('revive') && !b.reborn) {
       b.reborn = true
       b.hp = Math.max(1, Math.round(.25*b.maxHp))
@@ -406,9 +431,9 @@ class Battle {
 
   attack(a,b) {
     a.attacks++
-    this.event('attack',a,b)
+    const e=this.event('attack',a,b)
     gainMana(a,a.manaHit)
-    if (!skillAttack(this,a,b)) this.damage(a,b,atk(a),false,'attack')
+    if (!skillAttack(this,a,b,e)) this.damage(a,b,atk(a),false,'attack')
     this.traits.attack(a,b)
     if (!living(a)) return
     if (a.has('mend')) this.heal(a,a,25)
@@ -425,10 +450,11 @@ class Battle {
     const cost=a.maxMana
     a.casts++
     a.mana=0
-    this.event('cast',a,b,0,false,true)
+    const e=this.event('cast',a,b,0,false,true)
     if (!a.champion) a.summonCast?.(a,b)
-    else useSkill(this,a,b)
+    else useSkill(this,a,b,e)
     this.traits.cast(a,b,cost)
+    if (e && e.origin!==a.pos) e.landing=a.pos
     if (a.has('flame')) {
       for (const enemy of this.enemies(a)) if (gap(a,enemy) === 1) this.burn(a,enemy,enemy.maxHp*.02,'flame')
     }
@@ -437,10 +463,12 @@ class Battle {
   }
 
   move(a,pos) {
+    const origin=a.pos
     this.occupied[a.pos] = null
     a.pos = pos
     this.occupied[pos] = a
-    this.event('move',a,a)
+    const e=this.event('move',a,a)
+    if (e) { e.origin=origin; e.target=pos }
   }
 
   // Find the shortest open path to an attack cell. Merely taking a step toward
@@ -478,7 +506,7 @@ class Battle {
     if (!living(a)) return
     for (const [key,burn] of a.burns) {
       if (burn.next<=this.tick) {
-        this.damage(burn.source,a,burn.amount,burn.magic,burn.kind)
+        this.damage(burn.source,a,burn.amount,burn.magic,burn.kind,burn.effect)
         burn.next+=ticksPerSec
         if (!living(a)) return
       }

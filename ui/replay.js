@@ -2,18 +2,9 @@ import { actorId } from './appearance.js'
 import { battleStage } from './stage.js'
 import { HEROES } from '../game/content.js'
 
-// Each faction has a different spell ink. Teams keep the same life-bar colors
-// through movement, leaps and side switches.
-const inks = ['#77ffdc','#ff8159','#55cbff','#ffda76','#db8dff','#abf2ff','#b5fb68','#b8a3ff','#ffc474','#8fbcff']
-const colorOf = h => inks[h.traits[0]%inks.length]
-function castShape(u) {
-  if (u.id===32) return u.back?'rain':'beam'
-  if (u.id===37 || u.id===43) return u.back?'rain':'nova'
-  if ([5,20,21,53,57].includes(u.id)) return 'beam'
-  if ([0,1,3,11,19,27,28,36,44,50,51,60].includes(u.id)) return 'nova'
-  if ([7,13,23,26,31,39,41,42,46,54,55,56,61].includes(u.id)) return 'rain'
-  return 'single'
-}
+import { castCue, spellStyle } from './incantations.js'
+import { drawSpell, drawProc } from './spell-fx.js'
+
 const tau = Math.PI*2
 const clamp = n => Math.max(0,Math.min(1,n))
 const mix = (a,b,k) => a + (b-a)*k
@@ -37,40 +28,51 @@ function token(u) {
   }
 }
 
-// The replay clock is the only source of motion. Pausing freezes everything,
-// including the lifetime of particles and damage labels.
-function compile(frames) {
-  const cues = []
+// All animation time comes from the replay clock, including pre-cast effects.
+// Delayed damage uses its own hit event, not the next cast by this actor.
+export function compile(frames) {
+  const cues = [], ordinals = new Map()
+  const styles=HEROES.map(h=>spellStyle(h.id))
   for (const f of frames) {
-    const numbers = new Map()
+    const numbers = new Map(), passives = new Map()
     const casts = new Set(f.events.filter(e=>e.type==='cast').map(e=>e.from))
     for (const e of f.events) {
-      const a = f.units[e.from], b = f.units[e.to]
-      const h = HEROES[a.id], cast = e.type === 'cast'
-      const ink = cast || casts.has(e.from) ? colorOf(h) : a.side ? '#ff9e6b' : '#8fffea'
-      const args = {a:a.pos,b:b.pos,from:e.from,to:e.to,ink,hero:h,shape:castShape(a),reach:a.back?h.back?.range:h.range}
-      if (e.type === 'attack' || cast) {
-        // A short windup puts the projectile at its destination when HP changes.
-        const windup = cast ? .19 : .145
-        cues.push({...args, type:'strike', start:f.t-windup, life:windup+.16, windup, cast})
-        if (cast) cues.push({...args, type:'seal', start:f.t-.17, life:.86})
-      } else if (e.type === 'death') {
+      const a=f.units[e.from], b=f.units[e.to]
+      const h=HEROES[a.id],style=styles[a.id]
+      const magic=!!(e.skill || e.proc || casts.has(e.from))
+      const ink=magic?style.ink:a.side?'#ff9e6b':'#8fffea'
+      const args={a:e.origin??a.pos,b:e.target??b.pos,from:e.from,to:e.to,ink,hero:h,accent:style.accent}
+      if(e.type==='cast'){
+        const n=(ordinals.get(e.from)||0)+1
+        ordinals.set(e.from,n)
+        cues.push(castCue(f,e,n))
+      }else if (e.type === 'attack') {
+        const windup=e.proc ? .185 : .145
+        cues.push({...args,type:'strike',proc:e.proc,targets:e.targets,start:f.t-windup,life:windup+(e.proc?.275:.16),windup})
+      }else if(e.type==='death') {
         cues.push({...args,type:'death',start:f.t,life:.58})
-      } else if (['hit','shield','heal'].includes(e.type)) {
-        const id = e.to + e.type
-        let n = numbers.get(id)
-        if (!n) {
-          n = {...args,type:e.type,start:f.t,life:.71,crit:false,amount:0,magic:false,spell:false}
-          numbers.set(id,n)
+      }else if(['hit','shield','heal'].includes(e.type)) {
+        if(h.id===0 && e.type==='hit' && e.proc==='spark'){
+          let spark=passives.get(e.from)
+          if(!spark){
+            spark={...args,type:'passive',proc:'spark',targets:[],life:.42,start:f.t-.12}
+            passives.set(e.from,spark)
+          }else spark.targets.push(args.b)
         }
-        n.amount += e.amount
+        const key=e.to+e.type
+        let n=numbers.get(key)
+        if(!n){
+          n={...args,type:e.type,start:f.t,life:.71,crit:false,amount:0,magic:false,spell:false}
+          numbers.set(key,n)
+        }
+        n.amount+=e.amount
         n.crit ||= e.crit
         n.magic ||= e.magic
-        n.spell ||= casts.has(e.from)
-        if (casts.has(e.from)) n.ink = ink
+        n.spell ||= magic
+        if(magic)n.ink=ink
       }
     }
-    cues.push(...numbers.values())
+    cues.push(...numbers.values(),...passives.values())
   }
   return cues.sort((a,b)=>a.start-b.start)
 }
@@ -162,16 +164,15 @@ function strike(c,e,a,b,d,age) {
   const alpha = 1-clamp((age-e.windup)/.16)
   const dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx,dy)
   const angle = Math.atan2(dy,dx)
-  const beam = e.cast && e.shape==='beam'
-  const melee = !beam && dist < d*2.05 && (!e.cast || e.reach<=2)
+  const melee = dist < d*2.05
   c.save()
   c.globalAlpha = alpha
   if (melee) {
-    if(p>.3) slash(c,b.x,b.y,angle,e.cast?d*1.65:d,e.ink,(p-.3)/.7)
+    if(p>.3) slash(c,b.x,b.y,angle,d,e.ink,(p-.3)/.7)
   } else if (dist>0) {
-    const travel = beam ? Math.min(1.3,p*2) : p
-    const tail = beam ? 0 : Math.max(0,p-.56)
-    const arc = beam ? 0 : Math.min(d*.5,dist*.11)
+    const travel = p
+    const tail = Math.max(0,p-.56)
+    const arc = Math.min(d*.5,dist*.11)
     const x=mix(a.x,b.x,travel), y=mix(a.y,b.y,travel)-arc*Math.sin(travel*Math.PI)
     const trail = c.createLinearGradient(a.x+dx*tail,a.y+dy*tail,x,y)
     trail.addColorStop(0,e.ink+'00')
@@ -184,85 +185,13 @@ function strike(c,e,a,b,d,age) {
     }
     c.lineCap='round'
     c.strokeStyle=e.ink+'70'
-    c.lineWidth=d*(beam?.21:e.cast?.134:.08)
+    c.lineWidth=d*.08
     c.stroke()
     c.strokeStyle=trail
-    c.lineWidth=d*(beam?.084:e.cast?.055:.033)
+    c.lineWidth=d*.033
     c.stroke()
-    glow(c,x,y,d*(e.cast?.36:.22),e.ink)
-    star(c,x,y,d*(e.cast?.19:.095),'white')
-  }
-  c.restore()
-}
-
-// Each faction writes a separate spell pattern inside its summoning circle.
-function motif(c,hero,r,p,color) {
-  c.save()
-  c.scale(r,r)
-  c.rotate(p*1.15)
-  c.strokeStyle=color
-  c.fillStyle=color+'8a'
-  c.lineWidth=.028
-  const family=hero.traits[0]%inks.length
-  const n=[4,8,3,6,4,6,8,5,8,5][family]||12
-  for(let i=0;i<n;i++) {
-    c.rotate(tau/n)
-    c.beginPath()
-    if(family===0) { // Wind blades
-      c.moveTo(-.45,-.74)
-      c.quadraticCurveTo(.88,-.6,.4,.3)
-      c.quadraticCurveTo(.55,-.45,-.45,-.74)
-    } else if (family===1) { // Flame licks
-      c.moveTo(-.17,-.32)
-      c.quadraticCurveTo(.03,-.54,-.12,-.84)
-      c.quadraticCurveTo(.3,-.45,.12,-.29)
-    } else if(family===2) { // Rippling tides
-      c.arc(.19,0,.58,0,Math.PI)
-      c.arc(.11,0,.48,Math.PI,0,true)
-    } else if(family===3 || family===20) { // Golden spears
-      c.moveTo(.4,0); c.lineTo(.67,-.08); c.lineTo(.93,0); c.lineTo(.67,.08)
-      c.closePath()
-    } else if(family===4) { // Twin crescents
-      c.arc(0,0,.8,-.74,.74)
-      c.quadraticCurveTo(.75,0,.8*Math.cos(.74),-.8*Math.sin(.74))
-    } else if(family===5) { // Ice crystals
-      c.moveTo(.12,0); c.lineTo(.82,0)
-      c.moveTo(.68,-.17); c.lineTo(.5,0); c.lineTo(.68,.17)
-    } else if(family===6) { // Lotus petals
-      c.ellipse(.49,0,.32,.125,0,0,tau)
-    } else if(family===7) { // Branching lightning
-      c.moveTo(.14,0); c.lineTo(.52,-.16); c.lineTo(.48,.04); c.lineTo(.91,-.09)
-      c.lineTo(.4,.17); c.lineTo(.47,-.02); c.closePath()
-    } else if(family===8) { // Brass cog
-      c.moveTo(.6,-.25); c.lineTo(.6,-.14); c.lineTo(.82,-.12)
-      c.lineTo(.82,.12); c.lineTo(.6,.14); c.lineTo(.6,.25)
-    } else { // Interlocking star
-      c.moveTo(.79,0); c.lineTo(.79*Math.cos(2*tau/n),.79*Math.sin(2*tau/n))
-    }
-    if(family!==5 && family!==9)c.fill()
-    c.stroke()
-  }
-  c.restore()
-}
-
-// Rotating rings underneath the board pieces and a tracery of radial runes.
-function seal(c,e,a,b,d,p) {
-  const kind = e.shape
-  const center = ['self','nova','all'].includes(kind) ? a : b
-  const wide = ['self','nova','wave','ring','rain','all'].includes(kind)
-  const radius = d*(wide ? 2.12 : 1.38)*(.35+Math.pow(p,.5)*.7)
-  c.save()
-  c.globalAlpha=Math.sin(Math.PI*Math.pow(p,.68))*.92
-  c.translate(center.x,center.y+d*.22)
-  c.scale(1,.68)
-  c.rotate(p*(e.from%2===0?1:-1))
-  glow(c,0,0,radius*1.22,e.ink)
-  motif(c,e.hero,radius,p,e.ink)
-  oval(c,0,0,radius,1,e.ink,d*.028)
-  oval(c,0,0,radius*.87,1,'#fff5cd',d*.011)
-  for(let i=0;i<8;i++){
-    star(c,radius*.94,0,d*(i%2?.058:.108),'#fff4b7')
-    c.rotate(tau/8)
+    glow(c,x,y,d*.22,e.ink)
+    star(c,x,y,d*.095,'white')
   }
   c.restore()
 }
@@ -297,20 +226,20 @@ function impact(c,e,b,d,p) {
 function placeLabels(cues,points,d,width,height) {
   const reserved=[]
   for (const e of cues) {
-    const skill=e.type==='seal'
+    const skill=e.type==='cast'
     if (!skill && (!e.amount || (e.type==='heal' && e.amount<12))) continue
     const damage=e.type==='hit', shield=e.type==='shield'
-    const color = skill ? e.ink : e.crit ? '#ffe25e' : !damage ? shield ? '#fffbd5' : '#85ffae' :
+    const color = skill ? (e.cost>=5?'#ffe8a7':e.accent) : e.crit ? '#ffe25e' : !damage ? shield ? '#fffbd5' : '#85ffae' :
       e.magic ? '#94eaff' : '#ffcd91'
-    const str = skill ? e.hero.skill : (damage?'':'+') + e.amount + (e.crit?'!':'')
-    const size = skill ? Math.max(12,d*.265) : Math.max(11,d*(e.crit?.37:e.spell?.318:.275))
+    const str = skill ? e.name : (damage?'':'+') + e.amount + (e.crit?'!':'')
+    const size = skill ? Math.max(12,d*(.242+e.cost*.011)) : Math.max(11,d*(e.crit?.37:e.spell?.318:.275))
     const b = points[skill ? e.a : e.b]
     const side = skill ? 0 : damage ? 1 : -1
-    const lift = b.y < d*1.5 ? 1 : -1
+    const lift = b.y < d*(skill?2:1.5) ? 1 : -1
     const w = size*(skill ? .5*str.length+.9 : .32*str.length+.18)
     const h = size*(skill ? .76 : .6)
     const x = Math.min(width-w, Math.max(w,b.x+side*d*.47))
-    const desired = b.y+lift*d*(skill ? .98 : shield ? 1.09 : .76)
+    const desired = b.y+lift*d*(skill ? 1.63 : shield ? 1.09 : .76)
     let y=desired
     for(let i=reserved.length-1;i>=0;i--) if(reserved[i].until<=e.start) reserved.splice(i,1)
     for(const offset of [0,-1,1,-2,2,-3,3]) {
@@ -363,9 +292,10 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   const root=document.createElement('div')
   root.className='yh-replay'
   root.setAttribute('aria-hidden','true')
-  root.innerHTML='<canvas></canvas><div class="yh-roster"></div><canvas></canvas>'
+  root.innerHTML='<canvas class="ground-fx"></canvas><div class="yh-roster"></div><canvas class="cast-fx"></canvas><canvas class="numbers"></canvas>'
   const under=root.firstElementChild.getContext('2d')
-  const over=root.lastElementChild.getContext('2d')
+  const over=root.children[2].getContext('2d')
+  const labels=root.lastElementChild.getContext('2d')
   const roster=root.children[1]
   // 召唤单位可能在战斗中途出现，预建所有槽位，首次出场前保持隐藏。
   const views=frames.at(-1).units.map(u=>{
@@ -384,9 +314,11 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   miniatures.attach(layer)
 
   let width,height,d,points,marginX,marginY
+  let padX=0,padY=0
   let clock=0, multiplier=rate(speed), last=null, index=0, applied=-1
   let paused=false, closed=false, ended=false, raf=0, lastTick=-1, audioAt=-1
   const cues=compile(frames)
+  const tail=cues.reduce((endDelay,e)=>e.type==='cast'?Math.max(endDelay,e.start+e.life-end):endDelay,.55)
   const active=[]
   let cueIndex=0
 
@@ -399,10 +331,10 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
         v.lastHit=e.start
         chime ||= 'hit'
       }
-      if(e.type==='strike') {
+      if(e.type==='strike'||e.type==='cast') {
         views[e.from].lastAct=e.start
         views[e.from].motion=e
-        if (e.cast) chime='cast'
+        if (e.type==='cast') chime='cast'
       }
       active.push(e)
     }
@@ -419,10 +351,11 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     // In reduced-motion mode only the combat labels change between ticks.
     // Redraw status icons on their overlay but keep the rendered models.
     const updateModels=force||motion||applied!==index
-    if(updateModels)under.clearRect(0,0,width,height)
-    over.clearRect(0,0,width,height)
+    if(updateModels)under.clearRect(-padX,-padY,width+2*padX,height+2*padY)
+    over.clearRect(-padX,-padY,width+2*padX,height+2*padY)
+    labels.clearRect(0,0,width,height)
     const frame=frames[index], next=frames[index+1]
-    const models=[]
+    const models=[],poses=[]
     const step=motion && next ? smooth(clamp((clock-frame.t)/(next.t-frame.t))) : 0
     for(const u of frame.units) {
       if(!updateModels){
@@ -431,7 +364,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
         continue
       }
       const v=views[u.key], style=v.el.style
-      const dead=u.hp<=0
+      const dead=u.hp<=0, casting=v.motion?.type==='cast'
       const fall=dead ? (motion ? clamp((clock-v.death)/.45) : 1) : 0
       if (fall===1 || (dead && v.death===Infinity)) { v.el.hidden=true; continue }
       v.el.hidden=false
@@ -457,7 +390,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
           const lunge=u.back||HEROES[u.id].range>1?.052:.173
           x+=Math.cos(angle)*wave*d*lunge
           y+=Math.sin(angle)*wave*d*lunge
-          scale+=wave*(v.motion.cast?.11:.05)
+          scale+=wave*(casting?.11:.05)
         }
         const hit=1-clamp((clock-v.lastHit)/.195)
         if(hit>0) x+=Math.sin(hit*8)*d*.037
@@ -479,25 +412,38 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
         v.heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(motion?1-Math.exp(-dt*24):1)
       }
       v.turnedAt=clock
-      const span=v.motion?.cast?.55:.41
+      const span=casting?v.motion.life*.78:.41
       const action=motion&&v.motion&&age<span?clamp(age/span):0
       models.push({id:actorId(u),key:u.key,x:x-marginX,y:y+d*.56-marginY,
         heading:v.heading,size:d*.816*(1+.044*(u.star-1)),tilt:.485,
-        time:motion?clock:0,phase:u.key*1.48,action,cast:!!(action&&v.motion?.cast),fall,stun:u.stun,
+        time:motion?clock:0,phase:u.key*1.48,action,cast:!!(action&&casting),castTint:casting?v.motion.ink:null,fall,stun:u.stun,
         hit:motion?1-clamp((clock-v.lastHit)/.24):0,move:motion&&a!==b?1:0})
+      if(!dead)poses[u.key]={x,y}
       const transform=`translate3d(${(x-d/2).toFixed(2)}px,${(y-d/2).toFixed(2)}px,0) scale(${scale}) rotate(${turn}rad)`
       if(v.lastTransform!==transform) { style.transform=transform; v.lastTransform=transform }
       if(!dead) conditions(over,u,x,y,d,motion?clock:0)
     }
     if(updateModels)miniatures.draw(models)
     applied=index
-    for (const e of active) {
-      const p=clamp((clock-e.start)/e.life), a=points[e.a], b=points[e.b]
-      if (e.type==='seal') {
-        if(motion) seal(under,e,a,b,d,p)
-      } else if (e.type==='strike') {
-        if(motion) strike(over,e,a,b,d,clock-e.start)
-      } else if(motion) impact(over,e,b,d,p)
+    if(motion){
+      let casts=0
+      for(const e of active)if(e.type==='cast')casts++
+      const detail=Math.max(.4,Math.min(miniatures.renderer?1:.78,3/Math.max(1,casts)))
+      for(const e of active){
+        const p=clamp((clock-e.start)/e.life), a=points[e.a], b=points[e.b]
+        if(e.type==='cast'){
+          // Moving auras follow the actor. A missile remains attached to its
+          // recorded launch point even when the caster dashes or dies.
+          const caster=poses[e.from]||points[e.landing]||a
+          const follow=e.id===61||e.id===62||e.a===e.b
+          drawSpell(under,over,{...e,a:follow?caster:a,b:follow&&e.a===e.b?caster:b,d,p,detail,caster,
+            landing:points[e.landing],forge:points[e.forge],
+            targets:e.targets.map(i=>points[i]),allies:e.allies?.map(i=>points[i])})
+        }else if(e.type==='strike'||e.type==='passive'){
+          if(e.proc)drawProc(over,e,a,b,d,p,points)
+          else strike(over,e,a,b,d,clock-e.start)
+        }else impact(over,e,b,d,p)
+      }
     }
     for(const e of active) {
       if (!e.label) continue
@@ -505,9 +451,9 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       const {x,y,str,color,size,skill,lift}=e.label
       const drift=motion ? lift*d*(Math.sqrt(p)-.65)*(skill?.2:.55) : 0
       const scale=motion && !skill ? 1+Math.max(0,.22-p) : 1
-      over.globalAlpha=clamp((1-p)*3)
-      text(over,str,x,y+drift,size*scale,color,skill)
-      over.globalAlpha=1
+      labels.globalAlpha=clamp((1-p)*3)
+      text(labels,str,x,y+drift,size*scale,color,skill)
+      labels.globalAlpha=1
     }
   }
 
@@ -525,11 +471,16 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       return {x:(i%7+.5+.5*(row%2))*width/7.5, y:(row+.5)*height/8}
     })
     placeLabels(cues,points,d,width,height)
-    const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt(1800000/(width*height)))
-    for(const c of [under,over]) {
-      c.canvas.width=Math.ceil(width*ratio)
-      c.canvas.height=Math.ceil(height*ratio)
-      c.setTransform(ratio,0,0,ratio,0,0)
+    padX=Math.ceil(width*.087)
+    padY=Math.ceil(height*.132)
+    const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt(1600000/(width*height)))
+    for(const c of [under,over,labels]) {
+      const x=c===labels?0:padX,y=c===labels?0:padY
+      const w=width+2*x,h=height+2*y
+      Object.assign(c.canvas.style,{left:-x+'px',top:-y+'px',width:w+'px',height:h+'px'})
+      c.canvas.width=Math.ceil(w*ratio)
+      c.canvas.height=Math.ceil(h*ratio)
+      c.setTransform(ratio,0,0,ratio,x*ratio,y*ratio)
     }
     draw(true)
   }
@@ -560,7 +511,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       onTick?.(t,frames[index].units)
       lastTick=t
     }
-    if(clock>=end+(motion?.55:.18)) finish()
+    if(clock>=end+(motion?tail:.18)) finish()
     else if(!closed && !paused && !ended) raf=requestAnimationFrame(advance)
   }
 

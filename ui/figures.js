@@ -196,6 +196,11 @@ export class Figurine {
     u.flash.value=hit||0
     u.highlight.value=selected?1:0
     u.muted.value=stun?.7:0
+    const tint=cast&&state.castTint||p.gem
+    if(tint!==this.tint){
+      u.accent.value.set(tint).convertLinearToSRGB()
+      this.tint=tint
+    }
     u.charge.value=cast&&action?Math.sin(Math.PI*action):0
     mesh.position.set(x-width/2,height/2-y,(y-height/2)/Math.tan(Math.max(.27,tilt)))
     mesh.rotation.set(tilt,heading,0)

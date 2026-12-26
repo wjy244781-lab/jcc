@@ -20,9 +20,15 @@
 
 大厅下方点击「3D 赏鉴」，或从弈子图鉴、备战期的棋子详情进入。左右拖动旋转，上下拖动调整俯视角，滚轮或加减按钮调整远近。点击头像或按左右方向键切换弈子，可查看待机、行走、普攻和施法动作。返回后原对局进度不变。
 
-![薇古丝的实时 3D 模型](docs/screens/showcase.webp)
+### 看施法特效
 
-[施法动作](docs/screens/casting.webp) · [手机赏鉴](docs/screens/showcase-mobile.webp) · [横屏选秀](docs/screens/draft.webp)
+在「全部费用」里选择「6 费」，点击「施法」，再用底部左右箭头切换维克托、梅尔和沃里克。保留施法模式就能连续看三人的招式。切回「全部费用」也可以看金克丝的三段武器轮换、塞薇卡的四种结果，以及双形战士的前后排技能。
+
+![梅尔的魔法导管](docs/screens/casting.webp)
+
+从一费到六费，法阵半径、光轨层数、粒子数量和持续时间逐级增加。实战中地面法阵铺在棋子下方，弹道跟随记录的目标，贴身光翼随棋子移动。多人同时施法时会减少部分粒子，血条和数字保持在特效上层。若要关闭对局中的动态特效，在设置中取消勾选「环境动效与战斗特效」。
+
+[维克托的混乱风暴](docs/screens/viktor.webp) · [沃里克的鲜血追猎](docs/screens/warwick.webp) · [实战施法](docs/screens/cast-mobile.webp) · [手机赏鉴](docs/screens/showcase-mobile.webp) · [横屏选秀](docs/screens/draft.webp)
 
 ## 第一局
 
@@ -94,8 +100,10 @@ node scripts/simulate.mjs 120
 npm run build
 npm run build:web
 npm run test:browser
+npm run test:effects
 # 在 Linux 或 macOS 强制关闭 WebGL，再跑一局
 WEBGL=0 npm run test:browser
+WEBGL=0 npm run test:effects
 ```
 
 运行 `npm run build:web` 可生成静态网站。将 `dist/web/index.html` 和命令最后输出的同名版本目录一起放在网站根目录。先上传资源目录再切换首页，版本目录可长期缓存，首页需重新验证。

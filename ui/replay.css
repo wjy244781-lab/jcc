@@ -10,8 +10,9 @@
 }
 .yh-replay { overflow: visible; --piece: 52px }
 .yh-replay canvas { display: block }
-.yh-roster { z-index: 2 }
-.yh-replay > canvas:last-child { z-index: 3 }
+.yh-replay > .cast-fx { z-index: 2 }
+.yh-roster { z-index: 3 }
+.yh-replay > .numbers { z-index: 4 }
 .yh-token {
   --aura: #58efcb;
   --hp-top: #8bf6b5;

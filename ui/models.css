@@ -47,7 +47,10 @@
 .showcase header{position:absolute;top:0;left:4%;width:92%;height:9%;gap:1.7em;border-bottom:1px solid var(--line);z-index:2;color:var(--gold)}
 .showcase header button{gap:.6em;color:#fff5df;font-size:1.04em}
 .showcase header span{font:600 1.28em var(--serif);letter-spacing:.19em;border-left:1px solid #d9bf8366;padding-left:1.6em}
-.showcase header small{margin-left:auto;letter-spacing:.16em;font:1em Georgia,serif;color:#e6d5ad}
+.showcase .filter-cost{margin-left:auto;border-radius:.4em;font:inherit;padding:.38em .8em;border:1px solid #d5b37777;background:#132337;color:#ffe6ae;cursor:pointer}
+.showcase header small{letter-spacing:.16em;font:1em Georgia,serif;color:#e6d5ad}
+.reel button[hidden]{display:none}
+@media(max-width:530px){.showcase header{gap:.8em}.showcase header span{display:none}}
 .showcase .turntable{isolation:isolate;position:absolute;left:1%;width:62%;top:8%;height:78%;touch-action:none;cursor:grab}
 .turntable:active{cursor:grabbing}
 .doll{position:absolute;inset:0;filter:drop-shadow(0 .22em .3em #02112477)}
@@ -157,3 +160,15 @@
   .panel .draft button>span { width:2em; height:2em }
   .panel .draft button>div { height:9vh }
 }
+
+/* 赏鉴与棋盘共用施法时间轴，画布不接管拖动和双指浏览。 */
+.turntable .trial-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+.turntable.casting .trial-fx{display:block}
+.turntable .doll{z-index:1}
+.turntable .trial-light{z-index:2}
+.turntable.casting .orbit-hint{display:none}
+.turntable .trial-caption{position:absolute;z-index:3;left:50%;bottom:1.3%;transform:translateX(-50%);display:none;pointer-events:none;font:600 1.23em var(--serif);letter-spacing:.14em;color:#fff4d4;white-space:nowrap;padding:.3em 2.8em;background:linear-gradient(90deg,transparent,#021623db 20% 80%,transparent);text-shadow:0 0 .7em var(--magic)}
+.turntable.casting .trial-caption{display:block}
+.trial-caption:before,.trial-caption:after{content:'';position:absolute;width:.45em;height:.45em;top:43%;background:var(--magic);box-shadow:0 0 .65em var(--magic);transform:rotate(45deg)}
+.trial-caption:before{left:1.54em}.trial-caption:after{right:1.54em}
+@media(max-height:500px){.turntable .trial-caption{font-size:1.02em;bottom:0}}
