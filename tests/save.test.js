@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createMatch,act,prepareBotForSimulation} from '../game/match.js'
+import {suggestedTeam} from '../game/ai.js'
+import {validSave} from '../game/save.js'
+import {skillText,HEROES} from '../game/content.js'
+
+test('incompatible snapshots cannot be resumed',()=>{
+  for(const save of [null,{}, {players:[],phase:'prep'}, {...createMatch(123),enemy:null}, {...createMatch(123),phase:'battle'}]){
+    assert.equal(validSave(save),false)
+  }
+})
+test('all interactive phases survive serialization, including choices and replays',()=>{
+  const g=createMatch(21339,'easy')
+  const phases=new Set()
+  const p=g.players[0]
+  p.plan=0
+  while(g.phase!=='end'){
+    phases.add(g.choice?.type||g.phase)
+    assert.equal(validSave(JSON.parse(JSON.stringify(g))),true,g.stage+' '+g.phase)
+    if(g.phase==='choice'){
+      const target=[...p.board,...p.bench].findIndex(Boolean)
+      assert.equal(act(g,'choose',0,target),null)
+    }else if(g.phase==='prep'){
+      prepareBotForSimulation(g,p)
+      assert.equal(act(g,'start'),null)
+    }else assert.equal(act(g,'next'),null)
+    assert.ok(g.round<100)
+  }
+  for(const phase of ['prep','battle','augment','mutation','draft'])assert.ok(phases.has(phase),phase)
+})
+test('formation preview preserves the entire roster, ownership and economy',()=>{
+  const g=createMatch(72)
+  for(let i=0;i<4;i++)act(g,'buy',i)
+  const p=g.players[0], before=structuredClone(p)
+  const units=q=>[...q.board,...q.bench].filter(Boolean).map(u=>u.uid).sort()
+  const next=suggestedTeam(p,[6,12])
+  assert.deepEqual(p,before)
+  assert.deepEqual(units(next),units(p))
+  assert.equal(next.board.filter(Boolean).length,3)
+})
+test('star scaling is reflected in the spell description',()=>{
+  for(const h of HEROES)assert.equal(skillText(h),h.desc)
+  assert.match(skillText(HEROES[0],3),/540/)
+})

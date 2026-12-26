@@ -1,0 +1,123 @@
+/* Combat tokens and FX share the grid's local coordinate space. */
+.yh-replay, .yh-replay canvas, .yh-roster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  isolation: isolate;
+}
+.yh-replay { overflow: visible; --piece: 52px }
+.yh-replay canvas { display: block }
+.yh-roster { z-index: 1 }
+.yh-replay canvas:last-child { z-index: 2 }
+.yh-token {
+  --aura: #58efcb;
+  --hp-top: #8bf6b5;
+  --hp-low: #11ba75;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1em;
+  height: 1em;
+  font-size: var(--piece);
+  line-height: 1;
+  will-change: transform;
+  transform-origin: 50% 80%;
+  pointer-events: none;
+}
+.yh-token.is-foe { --aura: #ff6c61; --hp-top: #ff9983; --hp-low: #e6373e }
+.yh-foot {
+  position: absolute;
+  inset: 69% -6% -10%;
+  background:
+    radial-gradient(ellipse, #101721 42%, var(--aura) 56%, #12232d 64%, #6b4328 69%, #e9c887 73%);
+  border-radius: 50%;
+  box-shadow: 0 .043em 0 #37281e, 0 .08em .1em .01em #000b, 0 .01em .12em var(--aura);
+}
+.yh-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(155deg,#fffad7,#ddba75 21%,#956743 37%,#3c271e 53%,#d39851 74%,#fff5bb 91%);
+  box-shadow: 0 0 0 1px #211c16,0 .025em .07em .015em #000a;
+}
+.yh-face:before, .yh-face:after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 4%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #09171e, inset 0 -.09em .13em .03em #020913ae, inset .015em .025em .05em #fff4;
+}
+.yh-face:after {
+  background: #fff;
+  opacity: var(--impact,0);
+  box-shadow: 0 0 .2em var(--aura);
+}
+.yh-face .portrait {
+  position: absolute;
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+  border-radius: 50%;
+}
+.yh-grade {
+  position: absolute;
+  left: 50%;
+  bottom: -.27em;
+  font-size: max(8px,.23em);
+  transform: translateX(-50%);
+  color: #ffdc79;
+  letter-spacing: -.08em;
+  white-space: nowrap;
+  font-family: Arial, sans-serif;
+  line-height: 1;
+  -webkit-text-stroke: .4px #7e4616;
+  text-shadow: 0 .08em .09em #000,0 0 .24em #ff8c00;
+}
+.yh-grade:before {
+  content: '';
+  position: absolute;
+  inset: -9% -20%;
+  background: linear-gradient(transparent, #2b2216d9, #201c19);
+  z-index: -1;
+  clip-path: polygon(0 0,100% 0,83% 95%,50% 100%,17% 95%);
+}
+.yh-gauge {
+  position: absolute;
+  inset: -17% -3% auto;
+  height: max(5px, .16em);
+  display: grid;
+  grid-template-rows: 1.8fr 1fr;
+  gap: 1px;
+  background: #051017;
+  box-shadow: 0 0 0 1px #091416, 0 .022em .035em #000e;
+  border-radius: 1px;
+  overflow: hidden;
+}
+.yh-gauge[hidden] { display:none }
+.yh-gauge span { display: block; position: relative; background: #17232b }
+.yh-gauge i { position: absolute; inset: 0; transform-origin: left }
+.yh-gauge .yh-life { background: linear-gradient(var(--hp-top),var(--hp-low)) }
+.yh-gauge .yh-protect { left: auto; width: 100%; transform-origin: right; background: #fcf8d7 }
+.yh-gauge .yh-power { background: #44befe }
+.yh-gauge span:first-child:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#0b15194a calc(20% - 1px) 20%);
+}
+.yh-awake {
+  position: absolute;
+  top: 6%;
+  right: 2%;
+  width: .2em;
+  height: .2em;
+  background: linear-gradient(125deg,#fff1ad,#f77743 70%,#e45260);
+  border: 1px solid #ffe9a9;
+  transform: rotate(45deg);
+  box-shadow: 0 0 .12em #ffc245, inset 0 0 0 1px #744410;
+}
+.yh-token.is-stunned .portrait { filter: grayscale(.5) brightness(.8) }

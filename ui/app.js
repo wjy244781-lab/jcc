@@ -1,0 +1,352 @@
+import {validSave} from '../game/save.js'
+import { HEROES } from '../game/content.js'
+import { createMatch, act, sellValue } from '../game/match.js'
+import { autoSlot, suggestedTeam } from '../game/ai.js'
+import { icon, portrait, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
+import { openLibrary, getPlan } from './library.js'
+import { lobby, user, modes, readSave, writeSave, saveUser, record, themes, packs, btn, profile, history, quests, claim, store, payments } from './profile.js'
+import { arena, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
+import { createReplay } from './replay.js'
+import { sound,volume } from './sound.js'
+
+const $=s=>document.querySelector(s)
+const app=$('#app'),overlay=$('#overlay')
+const key='yunhai.match.v1'
+let saved=readSave(key),g=null,selected=-1,item=-1,hover=-1,focusPos=-1,drag=null,ignoreClick=0
+let replay=null,paused=false,timer,confirmAction,backAction,metric='damage',side=0
+const me=()=>g?.players[0]
+const active=()=>g?.phase==='prep'&&!overlay.firstChild&&!$('.codex-library')
+const myUnits=()=>me().board.concat(me().bench)
+function toast(msg) {
+  const box=$('#toast')
+  clearTimeout(timer)
+  box.textContent=msg
+  box.classList.add('on')
+  timer=setTimeout(()=>box.classList.remove('on'),2300)
+}
+function clear(){selected=item=hover=-1}
+function cache(){
+  saved=g?.phase==='end'?null:g
+  if(!writeSave(key,saved))toast('本地存储空间不足，请保留此页面')
+}
+function render(){
+  document.body.classList.toggle('reduced',!user.motion)
+  app.innerHTML=g?arena(g,selected,item):lobby(saved)
+}
+function hide(){
+  overlay.replaceChildren()
+  confirmAction=backAction=null
+  replay?.pause(paused)
+}
+function close(){
+  const back=backAction
+  hide()
+  if(back)back()
+}
+function panel(title,body,{wide=false,back=null,locked=false}={}){
+  $('#toast').classList.remove('on')
+  replay?.pause(true)
+  backAction=back
+  overlay.innerHTML=`<div class="veil" data-locked="${locked}"><section role="dialog" aria-modal="true" aria-label="${esc(title)}" class="panel ${wide?'wide':''}">
+  <div class="panel-head"><h2>${esc(title)}</h2>${locked?btn('leave','存档并返回大厅','home'):btn('close','关闭','close')}</div>${body}</section></div>`
+}
+function confirm(title,body,action,label='确定',back=null){
+  confirmAction=action
+  panel(title,body+'<div class="buttons"><button class="soft" data-a="close">取消</button><button data-a="yes" class="primary">'+label+'</button></div>',{back})
+}
+function home(){
+  replay?.destroy();replay=null;paused=false;hide();clear();g=null;render()
+}
+function enter(game){
+  g=game
+  clear();hide();cache();render()
+  if(g.phase==='battle') play()
+  if(g.phase==='choice') decisions()
+  if(g.round===1&&g.phase==='prep') toast('开局奇遇 · '+g.encounter.name+'　'+g.encounter.desc)
+}
+function start(){
+  const m=createMatch(Date.now(),user.difficulty,user.name)
+  m.saveId=String(m.seed)
+  enter(m)
+}
+function decisions(){
+  if(g.choice.type==='mutation'&&!unitAt(me(),focusPos))
+    focusPos=myUnits().findIndex(Boolean)
+  panel(...choice(g,focusPos),{locked:true,wide:true})
+}
+function play(){
+  replay?.destroy()
+  paused=false
+  hide()
+  $('#toast').classList.remove('on')
+  const b=g.battle
+  replay=createReplay($('#replay'),b,{motion:user.motion,speed:user.speed,sound,onFinish(){
+    sound('finish');metric='damage';side=0;showReport(true)
+  },onTick(t){
+    $('#clock').textContent=t.toFixed(1)+' s'
+    $('.timer i').style.width=Math.min(100,100*t/(b.duration||1))+'%'
+  }})
+}
+function showReport(current){
+  const b=current?g.battle:g.lastBattle
+  panel((current?'':'上一轮 · ')+(['胜利','战败'][b.winner]||'平局'),report(b,current,metric,side),{locked:current})
+  $('.panel').dataset.battle=current?'current':'previous'
+}
+function end(){
+  panel((g.placement===1?'云海之巅 · ':'对局结束 · ')+'第 '+g.placement+' 名',podium(g),{wide:true,locked:true})
+}
+function doAction(type,...args){
+  const p=me(),before=p.level
+  const rank=id=>Math.max(0,...myUnits().filter(u=>u?.id===id).map(u=>u.star))
+  const bought=type==='buy'?p.shop[args[0]]:null
+  const old=bought!=null?rank(bought):0
+  const error=act(g,type,...args)
+  if(error){toast(error);sound('error');return}
+  if(type==='next'){replay?.destroy();replay=null}
+  hide()
+  if(p.level>before) {sound('level');toast('升至 '+p.level+' 级 · 可上阵 '+p.capacity+' 名棋子')}
+  else if(bought!=null&&old&&rank(bought)>old){sound('level');toast(HEROES[bought].name+' 升至 '+rank(bought)+' 星')}
+  else sound(type)
+  clear()
+  if(type==='unequip')selected=args[0]
+  if(g.phase==='end')record(g)
+  cache();render()
+  if(g.phase==='battle')play()
+  if(g.phase==='choice')decisions()
+  if(g.phase==='end')end()
+}
+function changeMode(step){
+  const list=Object.keys(modes)
+  user.difficulty=list[(list.indexOf(user.difficulty)+step+3)%3]
+  saveUser();render()
+}
+function chooseMode(){
+  panel('选择对局难度', Object.entries(modes).map(([k,v],i)=>`<div class="feat"><div><strong>${v}</strong><small>${['适合熟悉商店、装备和站位。','对手会存钱、升级和追求羁绊。','对手会评估换人、强化和装备收益。'][i]}</small></div>
+  <button data-a="mode" data-i="${i}" class="${k===user.difficulty?'primary':'soft'}">${k===user.difficulty?'已选':'选择'}</button></div>`).join(''))
+}
+function settings(){
+  const sliders=[['music','背景音乐'],['sound','操作与战斗音效']].map(([k,t])=>`<label class="feat">${t}<input data-opt="${k}" type="range" value="${user[k]}" min="0" max="100"><output>${user[k]}%</output></label>`).join('')
+  panel('设置',sliders+`<label class="feat">静音<input type="checkbox" data-opt="muted" ${user.muted?'checked':''}></label>
+    <label class="feat">环境动效与战斗特效<input type="checkbox" data-opt="motion" ${user.motion?'checked':''}></label>
+    <label class="feat">战斗速度<select data-opt="speed">${[1,2,4].map(n=>`<option ${user.speed===n?'selected':''} value="${n}">${n}×</option>`).join('')}</select></label>
+    <div class="buttons"><button class="soft" data-a="full">${icon('full')} 全屏切换</button><button class="soft" data-a="help">玩法说明</button>
+    ${g?'<button class="soft" data-a="leave">存档并退出</button>':''}</div>
+    <p style="font-size:.85em;margin-top:1em">进度自动保存在当前浏览器。离线文件和网页各自存档。</p>`)
+}
+function market(){panel('云海商阁',store(),{wide:true})}
+function pay(){panel('模拟充值',payments(),{wide:true,back:market})}
+function changeSkin(i){
+  const [name,,curr,cost]=themes[i]
+  const apply=()=>{user.skin=i;saveUser();market();toast('已使用棋盘 · '+name)}
+  if(user.owned.includes(i))return apply()
+  if(user[curr]<cost){
+    if(curr==='gems')return pay()
+    return toast('云纹钱不足，可完成对局或领取成就')
+  }
+  confirm('兑换棋盘','消耗 '+(curr==='gems'?crystal:coin)+cost+' 兑换「'+name+'」？',()=>{
+    user[curr]-=cost;user.owned.push(i);apply()
+  },'兑换并使用',market)
+}
+function combine(type,a,b){
+  const p=me(),one=p.items[a],two=type==='equip'?unitAt(p,b)?.items.find(id=>id<8):p.items[b]
+  const desc=one<8&&two<8?forgeConfirm(one,two):null
+  if(desc)return confirm('合成装备',desc,()=>doAction(type,a,b),'确认合成')
+  doAction(type,a,b)
+}
+function cell(k){
+  if(!active())return
+  if(item>=0)return combine('equip',item,k)
+  if(selected===k)clear()
+  else if(selected>=0)return doAction('move',selected,k)
+  else if(unitAt(me(),k))selected=k
+  render()
+}
+function inspect(a,i){
+  if(!g)return
+  if(a==='gear')return openLibrary('items',me().items[i])
+  const u=a==='foe'?g.enemy?.board[i]:a==='cell'?unitAt(me(),i):null
+  const id=a==='buy'?me().shop[i]:u?.id
+  if(id!=null)openLibrary('heroes',id,u?.star)
+}
+function action(a,i,el){
+  if(['heroes','traits','items','augments','mutations','plans','help'].includes(a)){
+    openLibrary(a,Number.isFinite(i)?i:null,Number(el?.dataset.star)||1);return
+  }
+  switch(a){
+    case 'prev':case 'nextMode':return changeMode(a==='prev'?-1:1)
+    case 'mode':user.difficulty=Object.keys(modes)[i];saveUser();hide();return render()
+    case 'difficulty':return chooseMode()
+    case 'new':return start()
+    case 'replace':return confirm('另开新局','当前对局进度将被覆盖，本局不计入战绩。',start,'开始新局')
+    case 'resume':return enter(saved)
+    case 'home':case 'leave':return home()
+    case 'clear':clear();return render()
+    case 'yes':{const run=confirmAction;hide();return run?.()}
+    case 'close':return close()
+    case 'profile':return panel('弈师档案',profile())
+    case 'history':return panel('对局战绩',history(),{wide:true})
+    case 'quests':return panel('弈境成就',quests())
+    case 'claim':{const n=claim(i);if(n){toast('获得 '+n+' 云纹钱');render();action('quests')}return}
+    case 'settings':return settings()
+    case 'full':{
+      const req=document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.()
+      if(!req)return toast('当前浏览器不支持全屏')
+      return req.catch(()=>toast('浏览器未允许全屏'))
+    }
+    case 'mute':user.muted=!user.muted;saveUser();volume();return render()
+    case 'store':return market()
+    case 'skin':return changeSkin(i)
+    case 'pay':return pay()
+    case 'pack':{
+      const [cost,n]=packs[i]
+      return confirm('确认模拟充值',`模拟 ¥${cost}，增加 ${n} 灵玉。不会发起支付。`,()=>{
+        user.gems+=n;user.payments.unshift({n,at:new Date().toLocaleString('zh-CN')})
+        user.payments.length=Math.min(user.payments.length,10);saveUser();render();pay();toast('已获得 '+n+' 灵玉')
+      },'模拟充值',pay)
+    }
+    case 'cell':return cell(i)
+    case 'foe':return inspect(a,i)
+    case 'timeline':return panel('回合一览',timeline(g),{back:g.phase==='end'?end:null})
+    case 'arrange':{
+      if(!active())return
+      const p=me(),suggested=suggestedTeam(p,getPlan())
+      if(!suggested.board.some(Boolean))return toast('请先从商店招募棋子')
+      return confirm('布阵建议','<p>根据已有棋子的星级、装备、羁绊和目标阵容调整站位，近战优先站在前排。不会购买或出售棋子。</p>'+scout({...p,...suggested}),()=>{
+        Object.assign(p,suggested)
+        clear();cache();render();sound('move')
+      },'采用布阵')
+    }
+    case 'place':{
+      const to=selected<28?me().bench.indexOf(null):autoSlot(me(),unitAt(me(),selected))
+      if(to<0)return toast('已没有空位')
+      return doAction('move',selected,selected<28?to+28:to)
+    }
+    case 'gear':
+      if(!active())return
+      if(item===i)clear()
+      else if(item>=0)return combine('combine',item,i)
+      else if(selected>=0)return combine('equip',i,selected)
+      else item=i
+      return render()
+    case 'unequip':return doAction('unequip',selected,i)
+    case 'encounter':return panel('开局奇遇 · '+g.encounter.name,'<p>'+g.encounter.desc+'</p>')
+    case 'income':return panel('预计收入',incomeInfo(me()))
+    case 'monsters':case 'scout':{
+      const p=a==='monsters'?g.enemy:g.players[i]
+      return panel(p.name,scout(p),{back:g.phase==='end'?end:null})
+    }
+    case 'target':focusPos=i;return decisions()
+    case 'choose':return doAction('choose',i,focusPos)
+    case 'rerollChoice':return doAction(a,i)
+    case 'pause':paused=!paused;replay.pause(paused);$('[data-a=pause]').innerHTML=paused?icon('play')+' 继续':icon('pause')+' 暂停';return
+    case 'speed':user.speed=user.speed>=4?1:user.speed*2;saveUser();replay.speed(user.speed);el.textContent=user.speed+'×';return
+    case 'skip':return replay.skip()
+    case 'again':hide();render();return play()
+    case 'report':metric='damage';side=0;return showReport(false)
+    case 'side':case 'metric':
+      if(a==='side')side=1-side
+      else metric=el.dataset.key
+      return showReport($('.panel').dataset.battle==='current')
+    case 'buy':case 'sell':case 'lock':case 'start':case 'roll':case 'xp':case 'next':
+      if(a!=='next'&&!active())return
+      return doAction(a,i)
+  }
+}
+document.addEventListener('click',e=>{
+  if(performance.now()<ignoreClick&&e.detail>0)return
+  if(e.target.matches('.veil[data-locked=false]'))return close()
+  const el=e.target.closest('[data-a]')
+  if(!el||el.disabled||overlay.firstChild&&!overlay.contains(el))return
+  const a=el.dataset.a
+  if(!['buy','sell','start','roll','xp','next'].includes(a))sound()
+  action(a,Number(el.dataset.i),el)
+})
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='profile')return
+  e.preventDefault()
+  const name=$('#nickname').value.trim()
+  if(!name)return toast('请输入弈师名')
+  user.name=name;user.avatar=+new FormData(e.target).get('face');saveUser();hide();render()
+})
+document.addEventListener('input',e=>{
+  const el=e.target,k=el.dataset.opt
+  if(!k)return
+  user[k]=el.type==='checkbox'?el.checked:+el.value
+  if(el.type==='range')el.nextElementSibling.value=el.value+'%'
+  document.body.classList.toggle('reduced',!user.motion)
+  if(k==='motion')replay?.motion(user.motion)
+  if(k==='speed'){replay?.speed(user.speed);if($('[data-a=speed]'))$('[data-a=speed]').textContent=user.speed+'×'}
+  saveUser();volume();if(!g)render()
+})
+app.addEventListener('contextmenu',e=>{
+  const el=e.target.closest('[data-a]')
+  if(!el)return
+  e.preventDefault()
+  inspect(el.dataset.a,+el.dataset.i)
+})
+window.addEventListener('libraryopen',()=>replay?.pause(true))
+window.addEventListener('libraryclose',()=>{if(!overlay.firstChild) replay?.pause(paused)})
+window.addEventListener('planchange',()=>{if(g?.phase==='prep')render()})
+app.addEventListener('pointerover',e=>{
+  const slot=e.target.closest('[data-a=cell]')
+  hover=slot?+slot.dataset.i:-1
+})
+app.addEventListener('pointerleave',()=>{hover=-1})
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||$('.codex-library'))return
+  if(e.key==='Escape'){
+    if(overlay.firstChild){if($('.veil').dataset.locked!=='true')close();return}
+    if(selected>=0||item>=0){clear();return render()}
+    return settings()
+  }
+  if(!g||overlay.firstChild||drag)return
+  if(e.code==='Space'){e.preventDefault();return action(g.phase==='battle'?'pause':'start')}
+  if(!active())return
+  if(e.code==='KeyD')action('roll')
+  if(e.code==='KeyF')action('xp')
+  if(e.code==='KeyE'&&unitAt(me(),hover))action('sell',hover)
+})
+app.addEventListener('pointerdown',e=>{
+  if(!active()||e.button!==0||drag)return
+  const el=e.target.closest('[data-a=cell],[data-a=gear]')
+  if(!el)return
+  const gear=el.dataset.a==='gear',k=+el.dataset.i,u=unitAt(me(),k)
+  if(gear&&e.pointerType==='touch')return
+  if(!gear&&!u)return
+  drag={gear,k,x:e.clientX,y:e.clientY,pointer:e.pointerId,art:gear?itemIcon(me().items[k]):portrait(u.id)}
+})
+document.addEventListener('pointermove',e=>{
+  if(!drag||drag.pointer!==e.pointerId)return
+  if(!drag.el){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
+    drag.el=document.createElement('div');drag.el.className='ghost';drag.el.innerHTML=drag.art;document.body.append(drag.el)
+    if(!drag.gear){
+      $('.arena').classList.add('dragging')
+      $('.drop-sell').textContent='出售 '+HEROES[unitAt(me(),drag.k).id].name+' · '+sellValue(unitAt(me(),drag.k))+' 金币'
+    }
+  }
+  drag.el.style.left=e.clientX+'px';drag.el.style.top=e.clientY+'px'
+  $('.slot.over')?.classList.remove('over')
+  document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-a=cell]')?.classList.add('over')
+})
+function drop(e){
+  if(!drag||drag.pointer!==e.pointerId)return
+  const d=drag;drag=null
+  if(!d.el)return
+  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-a]')
+  d.el.remove();$('.arena')?.classList.remove('dragging');$('.slot.over')?.classList.remove('over')
+  ignoreClick=performance.now()+80
+  if(!active()||!target||e.type==='pointercancel')return
+  const a=target.dataset.a,i=+target.dataset.i
+  if(d.gear&&a==='cell')return combine('equip',d.k,i)
+  if(d.gear&&a==='gear'&&d.k!==i)return combine('combine',d.k,i)
+  if(!d.gear&&a==='drop-sell')return doAction('sell',d.k)
+  if(!d.gear&&a==='cell')return doAction('move',d.k,i)
+}
+document.addEventListener('pointerup',drop)
+document.addEventListener('pointercancel',drop)
+if(saved&&!validSave(saved)){
+  saved=null
+  toast('本地对局存档不兼容，已保留原数据。开启新局后会替换存档。')
+}
+render()
