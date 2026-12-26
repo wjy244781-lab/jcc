@@ -419,3 +419,34 @@
   .yb-shell { animation: none }
   .codex-library *, .codex-library .yb-face { transition: none }
 }
+
+/* S13 的长棋名、双形技能和分档效果 */
+.yb-hero, .yb-banner { container-type:inline-size }
+.yb-hero .yb-name { white-space:nowrap; font-size:min(1.04em,15cqi) }
+.yb-banner h3 { font-size:min(1.68em,6.1cqi); letter-spacing:0 }
+.yb-banner .yb-face { width:46% }
+.yb-banner > div { min-width:0 }
+.yb-side p,.yb-effects p { white-space:pre-line; overflow-wrap:anywhere }
+.yb-main .yb-mini { min-width:0; white-space:normal; align-content:start; line-height:1.32 }
+.yb-mini > span:last-child { text-wrap:balance; overflow-wrap:anywhere }
+.yb-levels { flex-wrap:wrap }
+.yb-levels span { padding:.22em .7em }
+.yb-side p.yb-lit { border-left:2px solid var(--mint); padding-left:.7em; color:var(--mint) }
+.yb-special { padding:1.25em 0 .7em }
+.yb-appendix { margin-top:1em; padding:.7em .86em; background:#102f39; font-size:.95em }
+.yb-appendix summary { cursor:pointer; color:var(--gold) }
+.yb-effects .yb-row { margin-top:.6em }
+.yb-traits button { min-width:0; gap:.65em; padding:.68em }
+.yb-traits button small { font-size:.85em; line-height:1.35 }
+.yb-tools select { min-width:0; max-width:32% }
+@media (max-height:550px), (max-width:600px) {
+  .yb-banner { container-type:normal }
+  .yb-banner .yb-face { width:50px }
+  .yb-banner h3 { font-size:1.23em }
+  .yb-traits button { gap:.35em; padding:.45em }
+  .yb-traits .yb-icon { width:1.65em }
+}
+@media (max-width:600px) and (min-height:500px) {
+  .yb-side .yb-action.model-open { width:calc(100% - 174px); min-width:80px }
+  .yb-traits { grid-template-columns:repeat(auto-fit,minmax(125px,1fr)) }
+}

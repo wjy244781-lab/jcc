@@ -40,6 +40,13 @@ test('formation preview preserves the entire roster, ownership and economy',()=>
   assert.equal(next.board.filter(Boolean).length,3)
 })
 test('star scaling is reflected in the spell description',()=>{
-  for(const h of HEROES)assert.equal(skillText(h),h.desc)
-  assert.match(skillText(HEROES[0],3),/540/)
+  for(const h of HEROES)for(const n of [1,2,3]) {
+    assert.ok(skillText(h,n))
+    assert.doesNotMatch(skillText(h,n),/undefined|NaN|\d+\/\d+\/\d+/)
+  }
+  assert.match(skillText(HEROES[0],3),/减免 30 点/)
+  assert.match(skillText(HEROES[0],4),/减免 40 点/)
+  assert.match(skillText(HEROES[32],3,13),/375% AD/)
+  assert.match(skillText(HEROES[32],3,14),/290% AD/)
+  assert.match(skillText(HEROES[32],3,28),/375% AD/)
 })

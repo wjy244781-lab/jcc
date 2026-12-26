@@ -1,6 +1,6 @@
 // Bots see the same shop and pay the same prices as the human player.
 // Each plan has an economy target, a preferred carry cost and a formation.
-import { HEROES, TRAITS } from './content.js'
+import { HEROES, TRAITS, AUGMENTS, ITEMS, synergies } from './content.js'
 
 export const STRATEGIES = [
   { name: '听雨客', carry: 1, pace: -1, bank:  0, side: 1, style: '低费追星' },
@@ -39,6 +39,8 @@ function base(p, u) {
   const plan = STRATEGIES[p.plan], h = HEROES[u.id]
   return h.cost * 3 + [0,0,10,29][u.star] + u.items.length * 2 + (u.mutation != null ? 7 : 0)
     + (h.traits.includes(p.favored) ? 3 : 0) + (plan.carry === h.cost ? 2 : 0) + (p.targets?.includes(u.id) ? 4 : 0)
+    + (p.augments?.some(i=>AUGMENTS[i].hero===u.id) ? 11 : 0)
+    + (p.augments?.some(i=>TRAITS[AUGMENTS[i].trait]?.members.includes(u.id)) ? 7 : 0)
     + Number((p.plan === 4 && h.range >= 3) || (p.plan === 5 && h.range === 1))
 }
 
@@ -46,9 +48,17 @@ function base(p, u) {
 function team(units) {
   const names = new Set(), counts = Array(TRAITS.length).fill(0)
   for (const u of units) {
-    if (!u || names.has(u.id)) continue
+    if (!u) continue
+    if (!names.has(u.id)) for (const t of HEROES[u.id].traits) counts[t]++
     names.add(u.id)
-    for (const t of HEROES[u.id].traits) counts[t]++
+  }
+  const extra = new Set()
+  for (const u of units) if (u) for (const item of u.items) {
+    const t=ITEMS[item].emblem
+    if (t==null || HEROES[u.id].traits.includes(t)) continue
+    const key=u.id*TRAITS.length+t
+    if (!extra.has(key)) counts[t]++
+    extra.add(key)
   }
   return { names, counts }
 }
@@ -59,7 +69,9 @@ function linkBonus(t, id) {
   for (const trait of HEROES[id].traits) {
     const n = t.counts[trait]
     const rank = TRAITS[trait].levels.indexOf(n + 1)
-    if (rank >= 0) bonus += 4 + rank * 3
+    if (trait===11 && n===1) bonus-=4
+    else if (trait===11 && n===3) bonus+=18
+    else if (rank >= 0) bonus += 4 + rank * 3
     else if (n > 0 && n < TRAITS[trait].levels.at(-1)) bonus += 1.5
   }
   return bonus
@@ -97,10 +109,16 @@ export function spare(p) {
 }
 
 export function autoSlot(p, u) {
-  const range = HEROES[u.id].range
+  const hero=HEROES[u.id]
+  const back = hero.back && (p.plan===4 || p.board.filter(x=>x&&HEROES[x.id].range<=2).length>=2)
+  const snipe = u.id===24 && p.augments?.includes(50)
+  const range = snipe ? 4 : back ? hero.back.range : hero.range
   const rows = range === 1 ? [0,1,2,3] : range === 2 ? [1,0,2,3] : [3,2,1,0]
   const cols = range <= 2 ? [3,1,5,2,4,0,6] : [1,5,0,6,3,2,4]
   const flip = STRATEGIES[p.plan]?.side
+  if (hero.traits.includes(10) || u.items.some(id=>ITEMS[id].emblem===10)) {
+    for (const pos of range<=2 ? [3] : [22,26]) if (!p.board[pos]) return pos
+  }
   for (const r of rows) for (const c of cols) {
     const pos = r * 7 + (flip ? 6 - c : c)
     if (p.board[pos] === null) return pos
@@ -129,7 +147,8 @@ export function carryPosition(p, preferFront = false) {
   let best = -1, high = -Infinity
   p.board.forEach((u, i) => {
     if (!u || u.items.length >= 3) return
-    const score = base(p, u) + ((HEROES[u.id].range <= 1) === preferFront ? 6 : 0)
+    const front = HEROES[u.id].back ? i<14 : HEROES[u.id].range<=1
+    const score = base(p, u) + (front === preferFront ? 6 : 0)
     if (score > high) { best = i; high = score }
   })
   return best
@@ -144,10 +163,8 @@ function composition(p, units) {
     + Math.max(0, Math.ceil(units.length * .3) - (units.length - front))
   let score = 5 * (t.names.size - units.length) - 8 * missing
   for (const u of units) score += base(p,u) + (u.star - 1) * HEROES[u.id].cost
-  t.counts.forEach((n, i) => {
-    if (!n) return
-    const rank = TRAITS[i].levels.filter(min => min <= n).length
-    const affectsEveryone = [9,10,16,18].includes(i)
+  synergies({board:units,augments:p.augments}).forEach(({id:i,count:n,level:rank}) => {
+    const affectsEveryone = [1,3,11,12,14,21,22].includes(i) || i>=29
     score += rank * (affectsEveryone ? 8 : 2 + n)
   })
   return score
@@ -180,7 +197,7 @@ export function tuneMutation(p, options) {
   for (const u of p.board) {
     if (!u) continue
     const h = HEROES[u.id]
-    const preference = h.spell.physical || h.traits.includes(13) || h.traits.includes(19)
+    const preference = h.desc.includes('% AD') || h.traits.includes(19)
       ? [1,4,6,8,9,10,14,17]
       : h.range > 2 ? [3,4,5,13,15] : [0,2,7,11,12,16]
     for (const mutation of options) {

@@ -479,8 +479,22 @@ function outfit(hand,p,kind,s){
   }
 }
 
+// 按实际攻击方式配置武器，两种阵型共用同一套模型。
+const loadout={
+  1:['axe','cape'],2:['axe','short','axe'],3:['jian','swords','jian'],5:['gun','short'],
+  8:['flask','short','round'],10:['cleaver','branches'],12:['fist','short'],14:['knife','silk','knife'],
+  15:['claw','cape','claw'],16:['jian','cape','kite'],18:['fist','short'],19:['glaive','short','round'],
+  20:['flask','gear','orb'],22:['cannon','short'],25:['gun','halo'],26:['orb','short','orb'],
+  30:['fist','short'],31:['gun','short'],32:['dao','cape','gun'],35:['water','fins'],
+  38:['fan','short'],40:['glaive','cape','claw'],41:['cannon','wings'],42:['rod','short'],
+  43:['orb','wings','orb'],44:['heavy','cape'],45:['orb','gear'],46:['flask','short','lamp'],
+  47:['bow','quiver'],48:['fist','gear'],50:['cleaver','short'],51:['lotus','short'],
+  52:['hammer','gear'],53:['cannon','silk'],54:['gun','short'],55:['cannon','gear'],
+  56:['sceptre','cape','orb'],57:['orb','halo','orb'],58:['hammer','cape'],59:['fist','short'],
+  60:['sceptre','gear','orb'],62:['claws','short'],63:['axe','cape']
+}
 export function equipModel(r,p){
-  const [weapon,accessory,offHand]=equipment[p.id]
+  const [weapon,accessory,offHand]=loadout[p.hero] || equipment[p.id]
   const type=outfit(r.hands[0],p,weapon,-1)
   if(offHand) outfit(r.hands[1],p,offHand,1)
   else if(type==='fist')gauntlet(r.hands[1],p,1)

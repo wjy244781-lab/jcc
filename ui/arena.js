@@ -3,6 +3,8 @@ import { odds, xpNeed, sellValue, income, recipe } from '../game/match.js'
 import { portrait, rarity, icon, coin, itemIcon, traitIcon, escapeHTML as esc } from './art.js'
 import { btn, user, modes } from './profile.js'
 import { getPlan } from './library.js'
+import { labCells } from '../game/season.js'
+import { actorId } from './appearance.js'
 
 const stars=n=>'★'.repeat(n)
 const face=p=>p.id===0?user.avatar:[0,11,16,29,37,45,53,61][p.id]
@@ -10,16 +12,21 @@ export const unitAt=(p,k)=>k<28?p.board[k]:p.bench[k-28]
 const traitsText=h=>h.traits.map(i=>TRAITS[i].name).join(' · ')
 const all=p=>p.board.concat(p.bench)
 const gearIcon=i=>`<span title="${ITEMS[i].name}　${ITEMS[i].desc}">${itemIcon(i)}</span>`
-function slot(k,u,selected,enemy=false){
-  return `<button class="slot ${u?'occupied':''} ${!enemy&&selected===k?'chosen':''}" data-a="${enemy?'foe':'cell'}" data-i="${k}" aria-label="${u?HEROES[u.id].name+' '+u.star+' 星':k>=28?'备战席 '+(k-27):'空位 '+(k+1)}" ${u?`title="${HEROES[u.id].name} · ${traitsText(HEROES[u.id])} · ${HEROES[u.id].skill}"`:''}>${u&&k<28?'<span class="piece-grip"></span>':''}</button>`
+const formAt=(h,k)=>h.back&&k>=14&&k<28?h.back:h
+function slot(k,u,selected,enemy=false,lab=false){
+  const h=u&&HEROES[u.id]
+  const label=h?h.name+' '+u.star+' 星':k>=28?'备战席 '+(k-27):'空位 '+(k+1)
+  const title=h?`${h.name} · ${traitsText(h)} · ${formAt(h,k).skill}`:''
+  return `<button class="slot ${u?'occupied':''} ${!enemy&&selected===k?'chosen':''} ${lab?'lab':''}" data-a="${enemy?'foe':'cell'}" data-i="${k}" aria-label="${lab?'试验格 ':''}${label}" title="${lab?'试验格 · 试验品在此共享加成 ':''}${title}">${lab&&!u?'<span class="lab-mark">试验</span>':''}${u&&k<28?'<span class="piece-grip"></span>':''}</button>`
 }
 function field(g,selected,playing){
   let s=''
+  const labs=playing?[]:labCells(g.players[0])
   for(let row=0;row<8;row++){
     let slots=''
     for(let col=0;col<7;col++){
       const cell=row*7+col,k=cell<28?27-cell:cell-28
-      slots+=playing?'<div class="slot"></div>':slot(k,cell<28?g.enemy?.board[k]:g.players[0].board[k],selected,cell<28)
+      slots+=playing?'<div class="slot"></div>':slot(k,cell<28?g.enemy?.board[k]:g.players[0].board[k],selected,cell<28,cell>=28&&labs.includes(k))
     }
     s+=`<div class="hexrow ${row<4?'enemy':''}">${slots}</div>`
   }
@@ -28,17 +35,31 @@ function field(g,selected,playing){
 function bench(p,selected){
   return `<div class="bench">${p.bench.map((u,i)=>slot(i+28,u,selected)).join('')}</div>`
 }
+function seasonProgress(s,id,level){
+  if(!s)return ''
+  if(id===5)return '赞助 · '+s.sponsors.map(i=>ITEMS[i].name).join(' / ')
+  if(!level)return ''
+  if(id===0&&level>=3)return '去上城搞钱 '+s.family+'/10'
+  if(id===6)return '微光 '+s.shimmer+' · 生命 +'+s.baronHp
+  if(id===8)return '征服 '+s.conquest+' 层 · 宝箱 '+s.chests
+  if(id===10)return '试验格 '+(level===1?2:3)+' 个'
+  if(id===24)return '武器库倒计时 '+(3-s.rumbleRounds%3)+' 轮'
+  if(id===27)return s.melSaved?'已触发保护':'施法 '+s.melCasts+'/12'
+  if(id===35)return '生命 +'+s.vanderHp+' · 法强 +'+s.silcoAp
+  return ''
+}
 function traitList(p){
   return synergies(p).map(({id,count,level})=>{
     const t=TRAITS[id]
+    const progress=seasonProgress(p.season,id,level)
     return `<button class="trait l${level}" data-a="traits" data-i="${id}" title="${t.desc}"><span>${traitIcon(id)}</span><b>${count}</b>${t.name}
-    <small>${t.levels.map(n=>`<em class="${n<=count?'lit':''}">${n}</em>`).join(' ')}</small></button>`
+    <small>${t.levels.map((n,i)=>`<em class="${i+1===level?'lit':''}">${n}</em>`).join(' ')}</small>${progress?`<i>${progress}</i>`:''}</button>`
   }).join('')||'<small>上阵棋子以激活羁绊</small>'
 }
 function sidebar(g,selected,item){
   const p=g.players[0],u=unitAt(p,selected),c=p.items[item]
   return `<aside class="leftbar glass${u||c!=null?' inspecting':''}">
-      ${u?details(u,selected):c!=null?`<div class="itemsel">${btn('clear','取消选择','close')}<h3>${ITEMS[c].name}</h3><p>${ITEMS[c].desc}</p><small>点棋子穿戴${c<8?'，或选第二件散件合成':''}</small></div>`:
+      ${u?details(u,selected,p):c!=null?`<div class="itemsel">${btn('clear','取消选择','close')}<h3>${ITEMS[c].name}</h3><p>${ITEMS[c].desc}</p><small>点棋子穿戴${c<8?'，或选第二件散件合成':''}</small></div>`:
         `<button class="encounter" data-a="encounter" title="${g.encounter.desc}">${icon('gem')} ${g.encounter.name} ${icon('right')}</button>
         <div class="active-list">${traitList(p)}</div>
         ${p.augments.length?`<div class="boons">${p.augments.map(i=>`<button data-a="augments" data-i="${i}" title="${AUGMENTS[i].name}　${AUGMENTS[i].desc}">${traitIcon(i)}</button>`).join('')}</div>`:''}`}
@@ -47,13 +68,17 @@ function sidebar(g,selected,item){
       </div>
     </aside>`
 }
-function details(u,k){
-  const h=HEROES[u.id]
+function details(u,k,p){
+  const h=HEROES[u.id],form=formAt(h,k)
+  const perk=p.augments.map(id=>AUGMENTS[id]).find(a=>a.hero===u.id)
+  const names=[...h.traits,...u.items.map(i=>ITEMS[i].emblem).filter(id=>id!=null)]
   return `<div class="unit-info">${btn('clear','取消选择','close')}<h3>${h.name} <small>${stars(u.star)}</small></h3>
-  <small>${traitsText(h)}</small>
-  <button class="soft view-model" data-a="model" data-i="${u.id}">${icon("eye")} 3D 赏鉴</button><div class="statsline"><span>生命 ${Math.round(h.hp*starHp(u.star))}</span><span>攻击 ${Math.round(h.ad*starPower(u.star))}</span><span>射程 ${h.range}</span><span>攻速 ${h.as}</span></div>
-  <button data-a="heroes" data-i="${u.id}" data-star="${u.star}" class="mint">${h.skill} ${icon('right')}</button>
-  <p>${skillText(h,u.star)}</p>
+  <small>${[...new Set(names)].map(id=>TRAITS[id].name).join(' · ')}</small>
+  <button class="soft view-model" data-a="model" data-i="${u.id}">${icon("eye")} 3D 赏鉴</button><div class="statsline"><span>生命 ${Math.round(h.hp*starHp(u.star))}</span><span>攻击 ${Math.round(h.ad*starPower(u.star))}</span><span>射程 ${form.range}</span><span>攻速 ${h.as}</span></div>
+  <button data-a="heroes" data-i="${u.id}" data-star="${u.star}" class="mint">${h.back?(form===h?'前排 · ':'后排 · '):''}${form.skill} ${icon('right')}</button>
+  <small>${form.manaText}</small><p>${skillText(h,u.star,k)}</p>
+  ${u.id===52&&k<28?`<button data-a="positionForge" class="gold forge-place">布置锻炉 · ${u.forgeCell==null?'自动':(u.forgeCell+1)+' 号格'} ${icon('right')}</button>`:''}
+  ${perk?`<button data-a="augments" data-i="${perk.id}" class="gold">专属强化 · ${perk.name} ${icon('right')}</button><p>${perk.desc}</p>`: ''}
   ${u.mutation!=null?`<button class="gold" data-a="mutations" data-i="${u.mutation}">✦ ${MUTATIONS[u.mutation].name}</button>`:''}
   ${u.items.map((id,i)=>`<button class="unwear" title="${ITEMS[id].desc}" data-a="unequip" data-i="${i}">${gearIcon(id)}${ITEMS[id].name}<small>卸下 2</small></button>`).join('')}
   <div class="operate"><button class="soft" data-a="place">${k>=28?'上阵':'下场'}</button><button class="danger" data-a="sell" data-i="${k}">出售 ${coin}${sellValue(u)}</button></div></div>`
@@ -123,14 +148,34 @@ export function scout(p){
   <div class="formation">${p.board.map(u=>`<div>${u?`<button data-a="heroes" data-preview="${u.id}" data-i="${u.id}" data-star="${u.star}" title="${HEROES[u.id].name} · ${u.items.map(x=>ITEMS[x].name).join(' ')}"><small>${stars(u.star)}</small></button>`:''}</div>`).join('')}</div>
   <div class="traits-overview">${traitList(p)}</div><p>${p.augments.map(i=>AUGMENTS[i].name).join('　')}</p>`
 }
+export function forgePanel(p,jayce) {
+  return `<p>选择己方空格。位置被占用时，锻炉会移到附近空格。锻炉不占上阵名额。</p>
+  <div class="formation forge-placement">${p.board.map((u,i)=>`<div>${u?
+    `<button disabled data-preview="${u.id}" title="${HEROES[u.id].name}"></button>`:
+    `<button data-a="forgeCell" data-i="${i}" class="${i===jayce.forgeCell?'gold':''}">${i===jayce.forgeCell?'炉':i+1}</button>`}</div>`).join('')}</div>
+  <div class="buttons"><button class="soft" data-a="forgeCell" data-i="-1">自动布置</button></div>`
+}
+export function seasonChoice(g){
+  const p=g.players[0],s=p.season,offer=s.offers[0],market=offer.kind==='market'
+  const emblem=offer.kind==='emblem'
+  const summary=market?'微光 '+s.shimmer+'　·　额外生命 +'+s.baronHp:
+    emblem?'选择一枚纹章，装备后可为棋子增加对应羁绊。':coin+p.gold+'　·　为最强的兰博选择一项永久升级'
+  return [offer.title,`<div class="summary">${summary}</div>
+    <div class="trio seasonal">${offer.options.map((opt,i)=>`<div><button class="selection" data-a="season" data-i="${i}" ${opt.cost>p.gold?'disabled':''}>
+      <span>${emblem||market&&opt.id!=null?itemIcon(opt.id):traitIcon(market?6:24)}</span>
+      <strong>${esc(opt.name)}</strong><p>${esc(opt.desc)}</p>
+      ${market||emblem?'':`<b class="gold">${opt.cost?esc(opt.cost)+' 金币':'免费'}${opt.cost>p.gold?' · 金币不足':''}</b>`}
+    </button></div>`).join('')}</div>`]
+}
 export function choice(g,pos){
   const ch=g.choice,p=g.players[0],mut=ch.type==='mutation',aug=ch.type==='augment'
   if(!mut&&!aug) return ['云市选秀',`<p>按生命值从低到高选取，招募一名棋子并获得对应装备。满席时不能升星的棋子会折成金币。</p>
     <div class="draft">${ch.options.map(({id,item},i)=>`<button class="selection" data-a="choose" data-i="${i}"><div data-preview="${id}"></div><strong style="color:${rarity[HEROES[id].cost-1]}">${HEROES[id].name}</strong>${gearIcon(item)}<small>${ITEMS[item].name}</small></button>`).join('')}</div>`]
   return [mut?'天命觉醒':'选择强化',`${mut?`<p>先指定棋子，再选择本局永久生效的觉醒。</p><div class="targets">${all(p).map((u,k)=>u?`<button class="${k===pos?'chosen':''}" data-a="target" data-preview="${u.id}" title="${HEROES[u.id].name}" data-i="${k}"><small>${stars(u.star)}</small></button>`:'').join('')}</div>`:'<p>从三项中选择一项，每项可免费重掷一次。</p>'}
-  <div class="trio">${ch.options.map((id,i)=>{
+  <div class="trio ${aug?'perk-choice':''}">${ch.options.map((id,i)=>{
     const opt=(mut?MUTATIONS:AUGMENTS)[id]
-    return `<div><button class="selection" data-a="choose" data-i="${i}"><span>${traitIcon(id)}</span><strong>${opt.name}</strong><p>${opt.desc}</p></button>${aug?`<button class="soft" data-a="rerollChoice" data-i="${i}" ${ch.rerolled[i]?'disabled':''}>${icon('roll')} ${ch.rerolled[i]?'已重掷':'重掷'}</button>`:''}</div>`
+    const team=opt.trait!=null?`<b class="mint">${TRAITS[opt.trait].members.map(n=>HEROES[n].name).join(' ＋ ')}</b>`:''
+    return `<div><button class="selection" data-a="choose" data-i="${i}"><span>${traitIcon(opt.trait??id)}</span><strong>${opt.name}</strong>${team}<p>${opt.desc}</p></button>${aug?`<button class="soft" data-a="rerollChoice" data-i="${i}" ${ch.rerolled[i]?'disabled':''}>${icon('roll')} ${ch.rerolled[i]?'已重掷':'重掷'}</button>`:''}</div>`
   }).join('')}</div>${mut?`<div class="buttons"><button class="soft" data-a="rerollChoice">${icon('roll')} 重掷全部　${coin}1</button>持有 ${p.gold} 金币</div>`:''}`]
 }
 export function forgeConfirm(a,b){
@@ -142,7 +187,7 @@ export function report(b,current,metric='damage',side=0){
   const r=b.rewards
   return `<div class="summary"><span>${b.stage}　${esc(b.name)}</span><span>${b.damage?'我方 −'+b.damage+' 生命':b.pve?'野怪已击败':b.ghost?'镜像已击败':'对手 −'+b.dealt+' 生命'}</span><span>${b.duration.toFixed(1)} 秒</span></div>
    <div class="report-tabs"><button data-a="side" class="soft">${side?'敌方':'我方'} ⇄</button>${Object.entries({damage:'输出',taken:'承伤',healing:'治疗'}).map(([key,name])=>`<button class="${key===metric?'primary':'soft'}" data-a="metric" data-key="${key}">${name}</button>`).join('')}</div>
-   <div class="results">${rows.map(u=>`<div class="score"><div>${portrait(u.id)}</div>${HEROES[u.id].name}<small>${stars(u.star)}</small><i><b style="width:${u[metric]*100/max}%"></b></i><strong>${Math.round(u[metric])}</strong></div>`).join('')||'<p>未上阵棋子</p>'}</div>
+   <div class="results">${rows.map(u=>`<div class="score"><div>${portrait(actorId(u))}</div>${esc(u.name||HEROES[u.id].name)}<small>${stars(u.star)}</small><i><b style="width:${u[metric]*100/max}%"></b></i><strong>${Math.round(u[metric])}</strong></div>`).join('')||'<p>未上阵棋子</p>'}</div>
    <div class="reward">${coin}+${r.gold}　经验 +${r.xp}　${r.items.map(gearIcon).join('')}</div>
    ${current?`<div class="buttons"><button data-a="again" class="soft">${icon('play')} 重看</button><button data-a="next" class="primary">继续 ${icon('right')}</button></div>`:''}`
 }

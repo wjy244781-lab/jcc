@@ -1,5 +1,8 @@
+import { skinId } from './appearance.js'
+import { ITEMS } from '../game/content.js'
 // The same atlas is used for the shop, library, tactician portraits and collection strip.
 export function portrait(id, className='') {
+  id=skinId(id)
   return `<span class="portrait sheet${id >> 4} ${className}" style="background-position:${id%4*100/3}% ${(id>>2)%4*100/3}%"></span>`
 }
 export const rarity = ['#becfd4','#65e29a','#63baff','#cc8aff','#ffd16b','#ff796d']
@@ -75,6 +78,9 @@ const marks = [
 ]
 export const traitIcon = (id,className='') => svg(marks[id%marks.length], 'sigil '+className)
 export function itemIcon(id,className='') {
+  const item=ITEMS[id]
+  if (item?.emblem!=null) return `<span class="relic badge-item ${className}">${traitIcon(item.emblem)}</span>`
+  if (id>=44) id=[11,41][id-44] ?? (8+id%36)
   return `<span class="relic gear${id >> 4} ${id>=8?'forged':''} ${className}" style="background-position:${id%4*100/3}% ${(id>>2)%4*100/3}%"></span>`
 }
 export const escapeHTML = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))

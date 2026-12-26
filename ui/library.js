@@ -12,58 +12,68 @@ const parts = ITEMS.slice(0, 8)
 // Ids are ordered roughly by acquisition, not by board position.
 const plans = [
   {
-    name: '绯羽逐日', ids: [6, 7, 31, 18, 8, 22, 10, 35], carry: 6, items: [9, 14, 21],
-    slots: [21, 1, 27, 5, 16, 3, 25, 23], tank: 22, armor: [38, 35, 37],
-    tip: '赤雀和白狩守两角，烁阳、戍宁挡在前排。赤雀来得多就留在五级追三星，否则升八级把输出装转给南昭。'
+    name: '家人搏击', ids: [7, 12, 18, 2, 21, 32, 44, 53], carry: 12, items: [15, 19, 14],
+    slots: [21, 8, 2, 27, 4, 25, 3, 23], tank: 18, armor: [38, 35, 37],
+    tip: '优先留爆爆、蔚奥莱、范德尔，五级追蔚奥莱三星。范德尔和瑟提紧贴盖伦，普朗克放后两排，和爆爆一起激活极客。'
   },
   {
-    name: '机关连弩', ids: [48, 31, 49, 33, 50, 51, 52, 53], carry: 51, items: [9, 16, 14],
-    slots: [21, 26, 1, 3, 5, 27, 23, 10], tank: 33, armor: [34, 38, 30],
-    tip: '先用阿巧、白狩开双炮师。七级追飞轮和北罡，飞轮靠后叠攻击，北罡居中打控制。优先给飞轮凑齐三件装备。'
+    name: '执法狙击', ids: [5, 9, 15, 27, 38, 48, 51, 54], carry: 54, items: [11, 14, 8],
+    slots: [21, 5, 8, 2, 24, 1, 4, 27], tank: 27, armor: [35, 34, 37],
+    tip: '先用麦迪和斯特卜。后期将输出装交给凯特琳，双狙神分站底角拉开距离，洛里斯和俄洛伊开双哨兵。凑齐六执法官后可将卡蜜尔换成其他前排。'
   },
   {
-    name: '灵潮回响', ids: [12, 13, 14, 37, 38, 33, 16, 34], carry: 13, items: [23, 27, 24],
-    slots: [27, 21, 1, 5, 18, 3, 25, 23], tank: 14, armor: [35, 38, 37],
-    tip: '六级多找漪澜和岩螯。让岩螯顶住人群，漪澜在同一侧穿透敌阵。凛渊补群体控制，泠歌负责稳住前排血量。'
+    name: '野火伏击', ids: [7, 15, 25, 33, 39, 42, 44, 53], carry: 53, items: [11, 14, 20],
+    slots: [21, 8, 27, 12, 2, 4, 3, 25], tank: 39, armor: [38, 35, 40],
+    tip: '泽丽和刀疤开启野火帮，加入艾克凑齐三人。前排让盖伦照顾刀疤和艾克，金克丝连续施法，以五伏击专家的技能暴击收尾。'
   },
   {
-    name: '青岚踏影', ids: [0, 1, 24, 25, 27, 3, 4, 28], carry: 3, items: [15, 8, 19],
-    slots: [5, 26, 11, 7, 2, 0, 4, 22], tank: 4, armor: [38, 30, 35],
-    tip: '把叶翎和折刃放在敌方主力的对角，让两人跃向同一目标。燕长关和墨痕站中路吸引火力，乌阑留在后排收割。'
+    name: '极客弹幕', ids: [7, 10, 26, 31, 32, 41, 42, 51], carry: 41, items: [11, 14, 20],
+    slots: [27, 1, 24, 22, 5, 21, 11, 3], tank: 51, armor: [34, 35, 38],
+    tip: '散件先分给极客，开战时临时合成。库奇与伊泽瑞尔开双炮手，普朗克在前排吸收火力。找到兰博后可以替换吉格斯，补双哨兵。'
   },
   {
-    name: '星河长夜', ids: [54, 1, 55, 56, 57, 58, 4, 59], carry: 59, items: [23, 24, 26],
-    slots: [16, 23, 21, 26, 18, 1, 5, 27], tank: 58, armor: [19, 35, 37],
-    tip: '观海先带法术装，八级再找瑶光。天枢与燕长关各守一侧，优先给他们防装。让瑶光与敌方后排对角，争取多次施法。'
+    name: '七蓝发小队', ids: [3, 11, 14, 21, 31, 35, 49, 51], carry: 49, items: [23, 24, 27],
+    slots: [1, 21, 12, 5, 23, 25, 27, 3], tank: 51, armor: [34, 35, 37],
+    tip: '前期用薇古丝携带法术装。八级开七蓝发小队，两名哨兵分担火力。娜美提供回蓝并与佐伊开双法师，给佐伊留出多次施法的时间。'
   },
   {
-    name: '雪境长明', ids: [30, 31, 32, 13, 14, 33, 34, 35], carry: 34, items: [24, 29, 27],
-    slots: [23, 27, 5, 21, 1, 3, 22, 25], tank: 33, armor: [34, 35, 38],
-    tip: '白狩先配岩螯和北罡过渡。凛渊站在敌人较密的一侧，以减速和眩晕压制人群。还没找到素娥时可先用竹音回血。'
+    name: '学院先知', ids: [4, 16, 19, 31, 37, 41, 45, 52], carry: 45, items: [24, 27, 29],
+    slots: [21, 2, 4, 26, 1, 22, 27, 24], tank: 16, armor: [35, 38, 37],
+    tip: '优先把赞助装备交给皮城学院成员。芮尔兼顾先知和哨兵，斯维因放前排、杰斯放后排。库奇和伊泽瑞尔开双炮手，辅助黑默丁格输出。'
   },
   {
-    name: '雷霆贯星', ids: [42, 31, 43, 44, 45, 33, 46, 47], carry: 45, items: [9, 16, 21],
-    slots: [1, 21, 23, 5, 27, 3, 25, 10], tank: 33, armor: [31, 35, 40],
-    tip: '七级找弧光、北罡和普照。弧光对角瞄准敌方远程棋子，以攻速触发落雷。震岳射程两格，放第二排等全场眩晕。'
+    name: '炼金统领', ids: [8, 20, 30, 33, 36, 46, 50, 59], carry: 46, items: [24, 23, 27],
+    slots: [1, 21, 4, 8, 2, 27, 3, 12], tank: 50, armor: [35, 38, 40],
+    tip: '先凑三炼金男爵积累微光，生命偏低时及时在黑市兑换装备。荏妮搭配努努和威朗普组成双格斗家。希尔科与蒙多医生开双统领，靠畸变体持续输出。'
   },
   {
-    name: '百草凝霜', ids: [36, 30, 38, 39, 33, 40, 34, 35], carry: 39, items: [24, 27, 23],
-    slots: [16, 21, 18, 27, 2, 4, 23, 25], tank: 40, armor: [38, 34, 37],
-    tip: '七级追芍药，瞄准对角的脆皮，利用低血量双倍伤害收尾。槐序和北罡在中线分摊伤害，四妙手持续治疗。'
+    name: '黑色玫瑰', ids: [6, 24, 29, 35, 37, 43, 45, 56], carry: 56, items: [23, 24, 27],
+    slots: [21, 2, 26, 22, 4, 3, 25, 27], tank: 43, armor: [35, 38, 37],
+    tip: '提高黑色玫瑰成员的星级来强化赛恩。伊莉丝和斯维因都放前两排，娜美帮助队友回蓝。乐芙兰到场前，卡西奥佩娅可暂时携带输出装。'
   },
   {
-    name: '金阙铁壁', ids: [18, 19, 20, 21, 50, 22, 51, 23], carry: 23, items: [11, 14, 8],
-    slots: [1, 21, 11, 23, 4, 3, 26, 27], tank: 22, armor: [38, 35, 40],
-    tip: '重岳带生命装，把前排聚在他身旁。飞轮先拿物理装，存钱升八找承天。九级补南昭，凑四统领与双游侠。'
+    name: '铁血征服', ids: [1, 2, 19, 28, 32, 37, 40, 58], carry: 58, items: [26, 28, 35],
+    slots: [1, 21, 3, 5, 27, 25, 8, 11], tank: 28, armor: [34, 38, 37],
+    tip: '让德莱文和德莱厄斯尽早参与击杀，积攒征服层数。普朗克、斯维因在后两排享受增伤。莫德凯撒搭配布里茨，开双统领提高续航。'
   },
   {
-    name: '天命将星', ids: [33, 50, 51, 10, 22, 60, 4, 45], carry: 10, items: [9, 14, 20],
-    slots: [1, 12, 21, 26, 3, 4, 6, 22], tank: 60, armor: [34, 35, 38],
-    tip: '先上北罡、鲁铮、飞轮。升八后以南昭为输出，金狮侯与重岳在前排交错控制。九级遇见月杪可替换弧光，再补乌阑。'
+    name: '海克斯狙神', ids: [0, 17, 25, 28, 34, 39, 40, 42], carry: 34, items: [9, 17, 16],
+    slots: [1, 12, 21, 3, 27, 5, 8, 10], tank: 39, armor: [38, 35, 37],
+    tip: '七级追克格莫和刀疤。克格莫站底角，与泽丽组成双狙神，依靠快速普攻叠加水晶。安蓓萨与魔腾激活迅击战士，从侧翼突进。'
+  },
+  {
+    name: '试验品狙神', ids: [13, 23, 25, 28, 34, 36, 47, 50], carry: 47, items: [9, 14, 21],
+    slots: [22, 5, 21, 1, 24, 8, 26, 3], tank: 50, armor: [38, 35, 37],
+    tip: '五试验品时，将蒙多医生、图奇和婕拉放在发光的试验格上，共享加成。克格莫和布里茨激活海克斯机械，补充震击伤害。'
+  },
+  {
+    name: '外交官炮手', ids: [22, 23, 31, 35, 37, 40, 41, 44], carry: 41, items: [11, 14, 20],
+    slots: [21, 2, 22, 25, 4, 8, 27, 3], tank: 44, armor: [38, 35, 37],
+    tip: '前期只留崔丝塔娜一名外交官在场，四人凑齐再一起上阵。盖伦居中保护厄加特和斯维因，四炮手分散站位，库奇负责主输出。'
   }
 ]
 
-const storageKey = 'yunhai.plan.v1'
+const storageKey = 'yunhai.plan.s13.v1'
 const maxTargets = 10
 let targets = []
 try {
@@ -81,6 +91,9 @@ let closeLibrary
 const samePlan = ids => targets.length === ids.length && ids.every(id => targets.includes(id))
 const costColor = unit => `--yb-rarity:${rarity[unit.cost - 1]}`
 const unitNames = unit => unit.traits.map(id => TRAITS[id].name).join(' · ')
+const teamTraits = id => TRAITS.filter(t => t.type === '组队' && t.members.includes(id))
+const findText = (query, ...texts) => texts.some(text => text?.toLowerCase().includes(query.toLowerCase()))
+const memberNames = t => t.members.map(id => HEROES[id].name).join('、')
 const icon = (fn, id) => `<span class="yb-icon">${fn(id)}</span>`
 const tag = id => `<button data-trait="${id}" class="yb-tag">${icon(traitIcon, id)}${TRAITS[id].name}</button>`
 const smallUnit = id => `<button data-unit="${id}" class="yb-mini" style="${costColor(HEROES[id])}" title="${HEROES[id].name} · ${unitNames(HEROES[id])}">
@@ -89,10 +102,10 @@ const smallUnit = id => `<button data-unit="${id}" class="yb-mini" style="${cost
 const smallItem = id => `<button data-item="${id}" class="yb-small-item" title="${ITEMS[id].name} · ${ITEMS[id].desc}">
     ${icon(itemIcon, id)}${ITEMS[id].name}
   </button>`
-const countOf = (id, ids) => ids.filter(u => HEROES[u].traits.includes(id)).length
+const planTraits = ids => synergies({board: ids.map(id => ({id, items: [], star: 1})), augments: []})
 
 function traitTags(ids) {
-  const active = synergies({board: ids.map(id => HEROES[id])}).filter(t => t.level)
+  const active = planTraits(ids).filter(t => t.level)
   return active.map(t => `<button data-trait="${t.id}" class="yb-tag">${icon(traitIcon, t.id)}${t.count} ${TRAITS[t.id].name}</button>`).join('')
 }
 
@@ -108,15 +121,35 @@ function unitCard(unit, selected) {
   </div>`
 }
 
+// 附录一。与对应的棋子或羁绊放在一起，避免另占商店棋子编号。
+const supplements = [
+  ["海克斯科技锻炉", "杰斯带来的可部署单位。杰斯前排时侧重护盾，后排时侧重攻速。两种形态的基础数据分别为 800 和 600 生命值、60 和 40 点双抗。施法、复活和分星数值见第 53 号杰斯。"],
+  ["畸变体", "由希尔科的罐子生成，每只攻击 5 次。若能打满，单只总伤害为 190/290/500% AP。按 4/4/8 只全部打满计算，连同储罐本身，理论合计为 900/1360/5000% AP。危险人物还会在爆爆的猴子爆炸时生成 3 只畸变体。"],
+  ["其他技能造物", "爆爆的机械猴、伊莉丝后排的小蜘蛛、普朗克后排的粘性炸弹、艾克的残影等按所属技能结算。它们与上述召唤单位均不占用独立的商店棋子名额。"],
+]
+
+function appendix(index) {
+  if(index==null)return ''
+  const [name,desc]=supplements[index]
+  return `<details class="yb-appendix"><summary>附录一 · ${name}</summary><p>${desc}</p></details>`
+}
+
 function unitDetails(unit, rank) {
   const marked = targets.includes(unit.id)
+  const teams = teamTraits(unit.id)
+  const perk = AUGMENTS.find(a => a.hero === unit.id)
   const stats = [
     ['生命', Math.round(unit.hp * starHp(rank))], ['攻击', Math.round(unit.ad * starPower(rank))], ['双防', unit.armor],
-    ['攻速', unit.as], ['射程', unit.range + ' 格'], ['法力', unit.mana]
+    ['攻速', unit.as], ['射程', (unit.back ? unit.range + ' / ' + unit.back.range : unit.range) + ' 格'],
+    ['法力', unit.back ? '随站位' : unit.manaText]
   ]
+  const skills = (unit.back ? [unit,unit.back] : [unit]).map((form,i) =>
+    `<h4>${unit.back ? (i ? '后两排 · ' : '前两排 · ') : ''}${form.skill}${unit.back ? ` <small>${form.manaText}</small>` : ''}</h4>
+      <p>${skillText(unit,rank,i*14)}</p>`).join('')
   return `<div class="yb-banner" style="${costColor(unit)}">
       <span class="yb-face">${portrait(unit.id)}</span>
-      <div><small>${unit.cost} 费 · ${['一','二','三'][rank - 1]}星</small><h3>${unit.name}</h3>
+      <div><small>${unit.cost} 费 · ${['一','二','三','四'][rank - 1]}星</small><h3>${unit.name}</h3>
+        ${unit.aliases.length ? `<small>${unit.aliases.join(' / ')}</small>` : ''}
         <div class="yb-stars" role="group" aria-label="切换星级">
           ${[1, 2, 3].map(n => `<button title="查看 ${n} 星属性" data-rank="${n}" class="${n <= rank ? 'on' : ''}" aria-pressed="${rank === n}">★</button>`).join('')}
         </div>
@@ -125,23 +158,41 @@ function unitDetails(unit, rank) {
     <button data-model="${unit.id}" class="yb-action model-open">3D 赏鉴　·　旋转与试招</button>
     <div class="yb-row">${unit.traits.map(tag).join('')}</div>
     <dl class="yb-stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-    <h4>${unit.skill}</h4>
-    <p>${skillText(unit,rank)}</p>
+    ${skills}
+    <details class="yb-appendix"><summary>完整倍率与特殊升星</summary>
+      <p>${unit.desc}</p>${unit.back ? `<p>${unit.back.skill}　${unit.back.desc}</p>` : ''}
+      ${unit.conversion ? `<p>${unit.conversion}</p>` : ''}
+      ${unit.fourStar ? `<p>四星　${unit.fourStar}</p>` : ''}
+      <small>斜线分隔各星级。普通合成最高三星，特殊升星数值仅供参考。</small></details>
+    ${appendix(({7:2,32:2,42:2,43:2,46:1,52:0})[unit.id])}
+    ${unit.id===55 ? '<div class="yb-row"><button data-trait="24" class="yb-tag">机甲升级 · 机械公敌 ›</button></div>' : ''}
+    ${perk ? `<h4>专属强化 · ${perk.name}</h4><p>${perk.desc}</p>` : ''}
+    ${teams.length ? `<h4>组队羁绊 · 需强化符文</h4><div class="yb-row">${teams.map(t=>tag(t.id)).join('')}</div>` : ''}
     <button class="yb-action${marked ? ' picked' : ''}" data-toggle="${unit.id}">${marked ? '移出目标阵容' : '加入目标阵容'}</button>`
 }
 
 function traitDetails(trait) {
-  const roster = byCost.filter(unit => unit.traits.includes(trait.id))
-  const count = countOf(trait.id, targets)
+  const roster = byCost.filter(unit => trait.members.includes(unit.id))
+  const count = roster.filter(unit => targets.includes(unit.id)).length
+  const level = planTraits(targets).find(t => t.id === trait.id)?.level || 0
+  const required = trait.type === '组队'
+  const emblem = ITEMS.find(it => it.emblem === trait.id)
   return `<div class="yb-emblem">${icon(traitIcon, trait.id)}<div><h3>${trait.name}</h3>
       <small>${trait.type} · 目标阵容已有 ${count} 名</small></div></div>
-    <div class="yb-levels">${trait.levels.map(n => `<span class="${n <= count ? 'on' : ''}">${n}</span>`).join('')}</div>
-    <p>${trait.desc}</p>
-    <h4>羁绊成员</h4>
-    <div class="yb-roster">${roster.map(u => smallUnit(u.id)).join('')}</div>`
+    <div class="yb-levels">${trait.levels.map((n,i) => `<span class="${i+1 === level ? 'on' : ''}">${n}</span>`).join('')}</div>
+    ${required ? `<div class="yb-row"><button data-augment="${trait.augment}" class="yb-tag">需选择强化 · ${trait.name} ›</button></div>` : ''}
+    <div class="yb-roster">${roster.map(u => smallUnit(u.id)).join('')}</div>
+    ${trait.desc.split('\n').map(line => `<p class="${line.startsWith(trait.levels[level-1] + ' 人') ? 'yb-lit' : ''}">${line}</p>`).join('')}
+    ${emblem ? `<div class="yb-row">${smallItem(emblem.id)}</div>` : ''}`
 }
 
+const itemType = item => item.id < 8 ? '散件' : item.parts.length ? '成装' : item.emblem != null ? '纹章' : item.blackMarket ? '黑市' : '组队赠品'
 function itemDetails(item) {
+  if (item.id >= 8 && !item.parts.length) {
+    const origin = item.emblem != null ? tag(item.emblem) : item.blackMarket ? tag(6) : tag(item.id===44 ? 35 : 30)
+    return `<div class="yb-emblem">${icon(itemIcon,item.id)}<div><small>${itemType(item)}</small><h3>${item.name}</h3></div></div>
+      <p>${item.desc}</p><h4>关联羁绊</h4><div class="yb-row">${origin}</div><p class="yb-muted">特殊装备无法用散件合成。</p>`
+  }
   const base = item.id < parts.length
   const formulas = base
     ? parts.map(other => `<div class="yb-combo">${smallItem(other.id)}<span>→</span>${smallItem(recipe(item.id, other.id))}</div>`).join('')
@@ -155,10 +206,10 @@ function itemDetails(item) {
 
 function matrix(selected, query) {
   if (query) {
-    const found = ITEMS.filter(it => [it.name, it.desc, ...it.parts.map(id => ITEMS[id].name)].some(text => text.includes(query)))
+    const found = ITEMS.filter(it => [it.name, itemType(it), it.desc, ...it.parts.map(id => ITEMS[id].name)].some(text => text.includes(query)))
     if (!found.length) return '<div class="yb-empty">没有符合条件的装备<button data-tab="items" class="yb-action">返回合成表</button></div>'
     return `<div class="yb-traits">${found.map(it => `<button data-item="${it.id}" aria-pressed="${it.id === selected}">${icon(itemIcon, it.id)}
-      <span>${it.name}<small>${it.id < 8 ? '散件' : '成装'}</small></span></button>`).join('')}</div>`
+      <span>${it.name}<small>${itemType(it)}</small></span></button>`).join('')}</div>`
   }
   const cell = (it, head) => `<button data-item="${it.id}" aria-pressed="${selected === it.id}" title="${it.name} · ${it.desc}" aria-label="${it.name}"
       class="${head ? 'yb-axis' : ''} ${(selected < 8 ? it.parts.includes(selected) : ITEMS[selected].parts.includes(it.id)) ? 'yb-part' : ''}">${icon(itemIcon, it.id)}</button>`
@@ -166,7 +217,10 @@ function matrix(selected, query) {
   return `<div class="yb-matrix">
     <span aria-hidden="true">＋</span>${axis}
     ${parts.map(p => cell(p, true) + parts.map(q => cell(ITEMS[recipe(p.id, q.id)], false)).join('')).join('')}
-  </div>`
+  </div>
+  <h4 class="yb-special">特殊装备</h4>
+  <div class="yb-traits">${ITEMS.filter(it=>it.id>=8&&!it.parts.length).map(it=>
+    `<button data-item="${it.id}" aria-pressed="${selected === it.id}">${icon(itemIcon,it.id)}<span>${it.name}<small>${itemType(it)}</small></span></button>`).join('')}</div>`
 }
 
 function formation({ ids, slots, tank, armor, carry }) {
@@ -203,9 +257,9 @@ function planCards(expanded) {
 
 const guide = [
   ['01', '组建队伍', '和七名对手争夺第一。点击商店中的棋子购买，拖动或依次点击棋子与目标格上阵、换位。等级决定上阵人数。近战挡在前排，远程放在后排。', '商店共享卡池。凑齐三名同星同名棋子就会自动升星，最高三星。能立即合成时，备战席已满也能购买。'],
-  ['02', '羁绊与装备', '上阵不同的同羁绊棋子，达到门槛就会生效。同名棋子只计一次。图鉴的阵容页能查看搭配，点任意棋子卡右上角的「＋」即可自定义目标。', '先点装备，再点棋子穿戴。两件散件自动合成一件成装，每人最多装备三件。点击棋子查看详情，花 2 金卸装，出售时免费返还装备。'],
+  ['02', '羁绊与装备', '同名棋子只计一次。外交官只在恰好一人或四人时激活，组队羁绊需要选中同名强化并同时上阵两人。双形战士的技能随前两排、后两排站位切换。试验品要站在高亮试验格上才能共享加成。', '点图鉴棋子卡右上角的「＋」可标记招募目标。先点装备，再点棋子穿戴。两件散件自动合成一件成装，每人最多装备三件。点击棋子查看详情，花 2 金卸装，出售时免费返还装备。'],
   ['03', '经营金币', '每轮基础收入 5 金。每存 10 金多得 1 金利息，最多 5 金。对战获胜再得 1 金，连续胜利或失败达到 2、4、6 场分别额外获得 1、2、3 金。', '刷新一次商店花 2 金。每轮增加 2 点经验，也可以花 4 金买 4 经验，最高 10 级。出售一费棋子和一星棋子全额返还，其他二星、三星棋子分别少返 1 金、3 金。'],
-  ['04', '赛程与选择', '开局奇遇影响所有弈师。第一阶段共三轮野怪，之后每阶段第 4 轮选秀后仍需战斗，第 7 轮挑战野怪。选秀时低血量玩家优先，装备进背包，满席且不能升星的棋子折成金币。', '2-1、3-2、4-2 选择强化，每栏可免费重掷一次。4-6 可为一名棋子觉醒，每次花 1 金刷新候选。之后商店有机会出现六费棋子。'],
+  ['04', '赛程与选择', '开局奇遇影响所有弈师。第一阶段共三轮野怪，之后每阶段第 4 轮选秀后仍需战斗，第 7 轮挑战野怪。选秀时低血量玩家优先，装备进背包，满席且不能升星的棋子折成金币。', '2-1、3-2、4-2 选择强化，每栏可免费重掷一次。第 2 至 7 阶段挑战野怪后可自选纹章。4-6 可为一名棋子觉醒，每次花 1 金刷新候选。之后商店有机会出现六费棋子。'],
   ['05', '自动战斗', '点击顶部的布阵建议可预览并采用站位方案。若上阵人数未满，开战时会从备战席补位。棋子优先攻击附近的敌人，默认每次普攻恢复 10 点法力，法力充满时施放技能。基础暴击率为 25%，暴击伤害为 150%。', '双防可以抵御物理和法术伤害。例如 100 点双防会将伤害减半。来自装备、觉醒和强化的属性可以叠加，同一被动效果只触发一次。'],
   ['06', '胜负与排名', '战斗进入第 24 秒后，伤害逐渐提高，治疗和护盾减弱。36 秒仍未决出胜负算平局。对战落败时，除基础伤害外，敌方每存活一名棋子额外造成 1 点伤害。第 2 至 7 阶段基础伤害依次为 1、3、5、8、11、15 点。平局时双方各受基础伤害加 1 点。', '战胜野怪可获得散件，挑战失败则受到当前阶段数加 1 点伤害。野怪战不会中断连胜或连败。生命耗尽就会淘汰，坚持到最后即可夺冠。']
 ]
@@ -298,26 +352,31 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
     let html
     if (page === 'heroes') {
       const units = byCost.filter(unit =>
-        (!cost || unit.cost === cost) && (trait < 0 || unit.traits.includes(trait)) &&
-        [unit.name, unit.skill, unitNames(unit)].some(str => str.includes(query)))
+        (!cost || unit.cost === cost) && (trait < 0 || TRAITS[trait].members.includes(unit.id)) &&
+        findText(query, unit.name, ...unit.aliases, unit.skill, unit.back?.skill, unitNames(unit), ...teamTraits(unit.id).map(t=>t.name)))
       if (!units.some(u => u.id === selected)) selected = units[0]?.id
       html = units.length ? `<div class="yb-cards">${units.map(u => unitCard(u, selected === u.id)).join('')}</div>`
         : '<div class="yb-empty">没有符合条件的棋子<button data-tab="heroes" class="yb-action">重置筛选</button></div>'
       side.innerHTML = units.length ? unitDetails(HEROES[selected], rank) : ''
     } else if (page === 'traits') {
-      html = `<div class="yb-traits">${TRAITS.map(t =>
+      const found = TRAITS.filter(t => findText(query,t.name,t.type,t.desc,memberNames(t),t.id===35?'义兄弟':''))
+      if (!found.some(t=>t.id===selected)) selected = found[0]?.id
+      html = found.length ? `<div class="yb-traits">${found.map(t =>
         `<button data-trait="${t.id}" aria-pressed="${t.id === selected}">${icon(traitIcon, t.id)}
-          <span>${t.name}<small>${t.levels.join(' / ')}</small></span></button>`
-      ).join('')}</div>`
-      side.innerHTML = traitDetails(TRAITS[selected])
+          <span>${t.name}<small>${t.type==='组队'?'2 人 + 强化':t.levels.join(' / ')}</small></span></button>`
+      ).join('')}</div>` : '<div class="yb-empty">没有符合条件的羁绊</div>'
+      side.innerHTML = found.length ? traitDetails(TRAITS[selected]) : ''
     } else if (page === 'items') {
       html = matrix(selected, query)
       side.innerHTML = itemDetails(ITEMS[selected])
     } else if (page === 'augments' || page === 'mutations') {
       const entries = page === 'augments' ? AUGMENTS : MUTATIONS
-      const filtered = entries.filter(entry => entry.name.includes(query) || entry.desc.includes(query))
+      const filtered = entries.filter(entry => findText(query,entry.name,entry.desc,entry.trait!=null ? memberNames(TRAITS[entry.trait]) : ''))
       html = filtered.length ? `<div class="yb-effects">${filtered.map(entry =>
-        `<article class="${entry.id === selected ? 'is-active' : ''}"><h4>${entry.name}</h4><p>${entry.desc}</p></article>`
+        `<article class="${entry.id === selected ? 'is-active' : ''}"><h4>${entry.name}</h4>
+        ${entry.trait!=null ? `<div class="yb-row">${tag(entry.trait)} ${memberNames(TRAITS[entry.trait])}</div>` : ''}
+        ${entry.hero!=null ? `<div class="yb-row"><button data-unit="${entry.hero}" class="yb-tag">${HEROES[entry.hero].name} · 专属强化 ›</button></div>` : ''}
+        <p>${entry.desc}</p></article>`
       ).join('')}</div>` : '<div class="yb-empty">没有符合条件的效果</div>'
     } else if (page === 'plans') {
       html = planCards(expanded)
@@ -346,9 +405,9 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
     foot.hidden = !['heroes', 'traits', 'plans'].includes(page)
     root.querySelectorAll('nav button').forEach(btn => btn.setAttribute('aria-current', btn.dataset.tab === page ? 'page' : 'false'))
     const back = stack.length ? `<button data-back class="yb-back">‹ ${tabs[stack.at(-1).page]}</button>` : ''
-    const searchable = ['heroes', 'items', 'augments', 'mutations'].includes(page)
+    const searchable = ['heroes', 'traits', 'items', 'augments', 'mutations'].includes(page)
     let filters = searchable
-      ? `<input type="search" aria-label="搜索${tabs[page]}" placeholder="${page === 'heroes' ? '棋子 / 羁绊 / 技能' : '搜索名称或效果'}" maxlength="36" autocomplete="off">` : ''
+      ? `<input type="search" aria-label="搜索${tabs[page]}" placeholder="${page === 'heroes' ? '棋子 / 别名 / 羁绊 / 技能' : page==='traits'?'羁绊 / 成员 / 效果':'搜索名称或效果'}" maxlength="36" autocomplete="off">` : ''
     if (page === 'heroes') {
       filters += `<select aria-label="费用" name="cost"><option value="0">全部费用</option>
           ${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}">${n} 费</option>`).join('')}</select>
@@ -356,8 +415,8 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
           ${TRAITS.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}</select>`
     }
     const notes = {
-      traits: '上阵的同名棋子只计一次',
-      items: '横纵交点为合成结果',
+      traits: `${TRAITS.length} 种羁绊 · 同名只计一次`,
+      items: '下滑查看特殊装备',
       augments: '2-1、3-2、4-2 各选一次',
       mutations: '4-6 选择一名棋子觉醒'
     }
@@ -419,6 +478,7 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
       open(prev.page, prev.selected, prev)
     } else if ('unit' in d) select('heroes', +d.unit)
     else if ('trait' in d) select('traits', +d.trait)
+    else if ('augment' in d) select('augments', +d.augment)
     else if ('item' in d) select('items', +d.item)
     else if ('rank' in d) {
       rank = +d.rank

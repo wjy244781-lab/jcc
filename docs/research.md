@@ -1,5 +1,7 @@
 # 同类玩法调研与设计取舍
 
+v1.3.0 的棋子及羁绊资料见 [S13 规则说明](season-13.md)。以下为早期版本的玩法调研。
+
 本文记录《云海弈境》的设计依据。对照资料来自《金铲铲之战》双城传说 II 赛季的中文攻略、版本公告和《云顶之弈》同期官方文章。两款产品和不同补丁的平衡数值不能混用，以下仅用于分析玩家会遇到哪些选择。游戏运行时不拉取原作数据或美术。
 
 ## 阵容与装备
@@ -16,7 +18,7 @@
 ## 对局变化
 
 - [Riot 赛季机制介绍](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/mechanics-into-the-arcane/)介绍了开局事件、强化选择和单棋永久变化。这里设计了八种开局条件、三次三选一强化和一次天命觉醒。
-- [Riot 赛季阵容介绍](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/into-the-arcane-overview/)展示了持有资源、击杀积累、混搭职业等不同组队逻辑。本作采用原创阵营与职业，同名棋子只贡献一次羁绊。
+- [Riot 赛季阵容介绍](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/into-the-arcane-overview/)展示了持有资源、击杀积累、混搭职业等不同组队逻辑。早期版本采用原创阵营与职业，同名棋子只贡献一次羁绊。
 - [金铲铲 4.24b 公告转载](https://www.wangyoushe.com/info/Ej7rY)记载六费概率等调整。[Riot 13.8 更新](https://teamfighttactics.leagueoflegends.com/en-au/news/game-updates/teamfight-tactics-patch-13-8-notes-2025/)又加入第二次单棋变化。这里固定为一次觉醒，随后商店逐步开放六费。概率、战斗数值、卡池和难度均以本项目代码为准。
 
 ## 版本范围

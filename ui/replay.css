@@ -94,3 +94,5 @@
 }
 
 .yh-replay .combat-3d{inset:-14% -9%;z-index:1}
+
+.relic.badge-item{display:inline-grid;place-items:center;background:radial-gradient(#28485d,#162231);color:#ffde93;border:1px solid #ebbf76}.badge-item .sigil{width:82%;height:82%}

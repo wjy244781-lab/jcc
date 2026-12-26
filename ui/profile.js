@@ -17,6 +17,7 @@ export const user = {
   owned:[0],skin:0,claimed:[],stats:{},history:[],payments:[],difficulty:'normal',
   music:30,sound:60,muted:false,motion:true,speed:1,...readSave(key)
 }
+if(!Number.isInteger(user.avatar)||!HEROES[user.avatar])user.avatar=18
 export const saveUser=()=>writeSave(key,user)
 export const modes = {easy:'初入云海',normal:'标准对局',hard:'巅峰试炼'}
 export const themes = [
@@ -42,7 +43,7 @@ export function record(g) {
   const gold=40+(8-pos)*15+bonus, xp=35+(8-pos)*10
   const delta=[0,60,40,25,10,-5,-10,-20,-30][pos]
   const lineup=g.players[0].board.filter(Boolean)
-  user.history.unshift({key:g.saveId,pos,stage:g.stage,date:new Date().toLocaleDateString('zh-CN'),mode:g.difficulty,gold,xp,delta,lineup})
+  user.history.unshift({key:g.saveId,season:13,pos,stage:g.stage,date:new Date().toLocaleDateString('zh-CN'),mode:g.difficulty,gold,xp,delta,lineup})
   user.history.length=Math.min(30,user.history.length)
   user.plays++; user.top+=+(pos<=4); user.wins+=+(pos===1)
   user.points=Math.max(0,user.points+delta)
@@ -70,7 +71,7 @@ export function lobby(active) {
       <div class="tools">${wallet()}<span class="sep"></span>${btn('mute','切换声音',user.muted?'mute':'sound')}${btn('help','玩法说明','help')}${btn('settings','设置','gear')}</div>
     </header>
     <div class="hero">
-      <div class="season"><i></i>第 一 赛 季 <b>◆</b> 灵 霄 初 启<i></i></div>
+      <div class="season"><i></i>S13 <b>◆</b> 双 城 传 说 Ⅱ<i></i></div>
       <h1 aria-label="云海弈境"><span>云</span><span>海</span><span>弈</span><span>境</span><b>天<br>元</b></h1>
       <div class="flourish" aria-hidden="true"><i></i><svg viewBox="0 0 86 24" fill="none" stroke="currentColor"><path d="M0 12h18l10-6 15 16 15-16 10 6h18M6 12l16 3 8-3-9-3M80 12l-16 3-8-3 9-3M43 2l7 10-7 7-7-7z"/><path d="M43 6l3 6-3 4-3-4Z" fill="currentColor"/></svg><i></i></div>
       <button class="begin" data-a="${active?'resume':'new'}"><span><i></i>${active?'继续对弈':'开始对弈'}<i></i></span></button>
@@ -78,13 +79,13 @@ export function lobby(active) {
         `<div class="mode">${btn('prev','前一个难度','left')}<button data-a="difficulty">${modes[user.difficulty]}<em>·</em>7 名人机</button>${btn('nextMode','下一个难度','right')}</div>`}
     </div>
     <nav class="nav">${entries.map(([k,t])=>`<button data-a="${k}" ${k==='quests'&&alert?'class="notice"':''}>${emblem(k)}<span>${t}</span></button>`).join('')}</nav>
-    <small class="version">单机版　v1.2.0</small>
+    <small class="version">单机版　v1.3.0</small>
   </section>`
 }
 export function history(){
   return `<div class="summary">${[['总对局',user.plays],['登顶次数',user.wins],['前四率',(user.plays?Math.round(user.top/user.plays*100):0)+'%'],['弈分',user.points]].map(([label,n])=>`<div>${label}<b>${n}</b></div>`).join('')}</div>
     ${user.history.map(h=>`<div class="past"><strong class="${h.pos<=4?'gold':''}">#${h.pos}</strong><div>${modes[h.mode]} · ${h.stage}<small>${h.date}</small></div>
-    <div class="squad">${h.lineup.map(u=>`<div title="${HEROES[u.id].name}">${portrait(u.id)}<small>${'★'.repeat(u.star)}</small></div>`).join('')}</div>
+    <div class="squad">${h.season===13?h.lineup.filter(u=>HEROES[u.id]).map(u=>`<div title="${HEROES[u.id].name}">${portrait(u.id)}<small>${'★'.repeat(u.star)}</small></div>`).join(''):'往季战绩 · 灵霄初启'}</div>
     <b>${h.delta>0?'+':''}${h.delta}</b></div>`).join('')||'<p class="empty">尚无战绩，完成对局后可在这里回顾阵容。</p>'}`
 }
 export function quests(){

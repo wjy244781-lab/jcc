@@ -1,10 +1,19 @@
+import { actorId } from './appearance.js'
 import { battleStage } from './stage.js'
 import { HEROES } from '../game/content.js'
 
 // Each faction has a different spell ink. Teams keep the same life-bar colors
 // through movement, leaps and side switches.
 const inks = ['#77ffdc','#ff8159','#55cbff','#ffda76','#db8dff','#abf2ff','#b5fb68','#b8a3ff','#ffc474','#8fbcff']
-const colorOf = h => inks[h.traits[0]] || '#ffe19c'
+const colorOf = h => inks[h.traits[0]%inks.length]
+function castShape(u) {
+  if (u.id===32) return u.back?'rain':'beam'
+  if (u.id===37 || u.id===43) return u.back?'rain':'nova'
+  if ([5,20,21,53,57].includes(u.id)) return 'beam'
+  if ([0,1,3,11,19,27,28,36,44,50,51,60].includes(u.id)) return 'nova'
+  if ([7,13,23,26,31,39,41,42,46,54,55,56,61].includes(u.id)) return 'rain'
+  return 'single'
+}
 const tau = Math.PI*2
 const clamp = n => Math.max(0,Math.min(1,n))
 const mix = (a,b,k) => a + (b-a)*k
@@ -39,7 +48,7 @@ function compile(frames) {
       const a = f.units[e.from], b = f.units[e.to]
       const h = HEROES[a.id], cast = e.type === 'cast'
       const ink = cast || casts.has(e.from) ? colorOf(h) : a.side ? '#ff9e6b' : '#8fffea'
-      const args = {a:a.pos,b:b.pos,from:e.from,to:e.to,ink,hero:h}
+      const args = {a:a.pos,b:b.pos,from:e.from,to:e.to,ink,hero:h,shape:castShape(a),reach:a.back?h.back?.range:h.range}
       if (e.type === 'attack' || cast) {
         // A short windup puts the projectile at its destination when HP changes.
         const windup = cast ? .19 : .145
@@ -153,8 +162,8 @@ function strike(c,e,a,b,d,age) {
   const alpha = 1-clamp((age-e.windup)/.16)
   const dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx,dy)
   const angle = Math.atan2(dy,dx)
-  const beam = e.cast && e.hero.spell.target==='beam'
-  const melee = !beam && dist < d*2.05 && (!e.cast || e.hero.range<=2)
+  const beam = e.cast && e.shape==='beam'
+  const melee = !beam && dist < d*2.05 && (!e.cast || e.reach<=2)
   c.save()
   c.globalAlpha = alpha
   if (melee) {
@@ -194,7 +203,7 @@ function motif(c,hero,r,p,color) {
   c.strokeStyle=color
   c.fillStyle=color+'8a'
   c.lineWidth=.028
-  const family=hero.traits[0]
+  const family=hero.traits[0]%inks.length
   const n=[4,8,3,6,4,6,8,5,8,5][family]||12
   for(let i=0;i<n;i++) {
     c.rotate(tau/n)
@@ -238,7 +247,7 @@ function motif(c,hero,r,p,color) {
 
 // Rotating rings underneath the board pieces and a tracery of radial runes.
 function seal(c,e,a,b,d,p) {
-  const kind = e.hero.spell.target
+  const kind = e.shape
   const center = ['self','nova','all'].includes(kind) ? a : b
   const wide = ['self','nova','wave','ring','rain','all'].includes(kind)
   const radius = d*(wide ? 2.12 : 1.38)*(.35+Math.pow(p,.5)*.7)
@@ -358,7 +367,14 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   const under=root.firstElementChild.getContext('2d')
   const over=root.lastElementChild.getContext('2d')
   const roster=root.children[1]
-  const views=frames[0].units.map(token)
+  // 召唤单位可能在战斗中途出现，预建所有槽位，首次出场前保持隐藏。
+  const views=frames.at(-1).units.map(u=>{
+    const view=token(u)
+    view.el.hidden=true
+    if (!u.maxMana) view.mana.parentElement.hidden=true
+    if (u.summon) view.el.querySelector('.yh-grade').textContent=u.name
+    return view
+  })
   for(const view of views) roster.append(view.el)
   const miniatures=battleStage()
   const layer=document.createElement('div')
@@ -417,12 +433,14 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       const v=views[u.key], style=v.el.style
       const dead=u.hp<=0
       const fall=dead ? (motion ? clamp((clock-v.death)/.45) : 1) : 0
-      if (fall===1) { v.el.hidden=true; continue }
+      if (fall===1 || (dead && v.death===Infinity)) { v.el.hidden=true; continue }
+      v.el.hidden=false
       if(index!==applied) {
+        style.opacity=String(1-fall)
         const capacity=Math.max(u.maxHp,u.hp+u.shield)
         v.life.style.transform='scaleX('+u.hp/capacity+')'
         v.shield.style.transform='scaleX('+u.shield/capacity+')'
-        v.mana.style.transform='scaleX('+u.mana/u.maxMana+')'
+        v.mana.style.transform='scaleX('+u.mana/Math.max(1,u.maxMana)+')'
         v.gauge.hidden=dead
         v.el.classList.toggle('is-stunned',u.stun)
         style.zIndex=String(10+Math.floor(u.pos/7))
@@ -436,7 +454,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
         if(k<1 && v.motion) {
           const target=points[v.motion.b], wave=Math.sin(k*Math.PI)
           const angle=Math.atan2(target.y-y,target.x-x)
-          const lunge=HEROES[u.id].range>1?.052:.173
+          const lunge=u.back||HEROES[u.id].range>1?.052:.173
           x+=Math.cos(angle)*wave*d*lunge
           y+=Math.sin(angle)*wave*d*lunge
           scale+=wave*(v.motion.cast?.11:.05)
@@ -463,7 +481,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       v.turnedAt=clock
       const span=v.motion?.cast?.55:.41
       const action=motion&&v.motion&&age<span?clamp(age/span):0
-      models.push({id:u.id,key:u.key,x:x-marginX,y:y+d*.56-marginY,
+      models.push({id:actorId(u),key:u.key,x:x-marginX,y:y+d*.56-marginY,
         heading:v.heading,size:d*.816*(1+.044*(u.star-1)),tilt:.485,
         time:motion?clock:0,phase:u.key*1.48,action,cast:!!(action&&v.motion?.cast),fall,stun:u.stun,
         hit:motion?1-clamp((clock-v.lastHit)/.24):0,move:motion&&a!==b?1:0})

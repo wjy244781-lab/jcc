@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HEROES, ITEMS, AUGMENTS } from '../game/content.js'
+import { HEROES, ITEMS, AUGMENTS, TRAITS } from '../game/content.js'
 import { createMatch, act, POOL_SIZES, ENCOUNTERS, sellValue, recipe, odds, xpNeed, income } from '../game/match.js'
 
 const save = g => JSON.parse(JSON.stringify(g))
@@ -165,10 +165,10 @@ test('swap, field cap, automatic deployment, locked shop, free reroll and capped
   p.board[0] = reserve(g,0)
   p.board[1] = reserve(g,1)
   p.board[2] = reserve(g,2)
-  p.bench[0] = reserve(g,3)
+  p.bench[0] = reserve(g,31)
   reject(g,'move',28,4)
   run(g,'move',28,1)
-  assert.equal(p.board[1].id,3)
+  assert.equal(p.board[1].id,31)
   assert.equal(p.bench[0].id,1)
   run(g,'move',1,29)
   p.freeRolls = 1
@@ -182,7 +182,7 @@ test('swap, field cap, automatic deployment, locked shop, free reroll and capped
   run(g,'start')
   assert.equal(p.board.filter(Boolean).length,3)
   assert.equal(p.bench.filter(Boolean).length,1)
-  assert.equal(p.board.filter(Boolean).some(u => u.id === 3),true)
+  assert.equal(p.board.filter(Boolean).some(u => u.id === 31),true)
   reject(g,'start')
   reject(g,'roll')
   run(g,'next')
@@ -231,6 +231,19 @@ test('shop odds, interest, streaks and all economy augments', () => {
       case 'randomUnit': {
         const copies = q => units(q).reduce((n,u) => n+3**(u.star-1),0)
         assert.equal(copies(p)-copies(before),a.value)
+        break
+      }
+      case 'hero':
+      case 'team': {
+        const roster = a.hero!=null ? [a.hero] : TRAITS[a.trait].members
+        const copies = (q,id) => units(q).reduce((n,u)=>n+(u.id===id ? 3**(u.star-1) : 0),0)
+        for(const id of roster) {
+          const qty = a.hero===30 ? 2 : [31,35].includes(a.trait) && id===roster[0] ? 3 : 1
+          assert.equal(copies(p,id)-copies(before,id),qty,a.name)
+        }
+        if(a.hero!=null)assert.ok(p.season.heroAugments.includes(a.hero))
+        if(a.trait===30)assert.equal(p.items.at(-1),45)
+        if(a.trait===35)assert.equal(p.items.at(-1),44)
         break
       }
       case 'component':
@@ -322,4 +335,52 @@ test('all difficulties produce an eight-place final table after player eliminati
     assert.deepEqual(g.ranking.map(i => g.players[i].rank), [1,2,3,4,5,6,7,8])
     reject(g,'next')
   }
+})
+
+test('永久攻击成长合成时继承，出售时清除',()=>{
+  for(const [id,key] of [[22,'tristana'],[10,'trundle']]) {
+    const g=createMatch(32),p=g.players[0]
+    emptyPlayer(g,p)
+    p.board[0]=reserve(g,id)
+    p.bench[0]=reserve(g,id)
+    p.season[key]={[p.board[0].uid]:1.25,[p.bench[0].uid]:2.5}
+    p.shop[0]=id
+    g.pool[id]--
+    run(g,'buy',0)
+    assert.deepEqual(p.season[key],{[p.board[0].uid]:3.75})
+    run(g,'sell',0)
+    assert.deepEqual(p.season[key],{})
+    validate(g)
+  }
+})
+
+test('自选纹章等赛季选项支持存档后选择，重复点击不重复发放',()=>{
+  const g=createMatch(123),p=g.players[0]
+  const id=ITEMS.find(i=>i.emblem===0).id
+  p.season.offers=[{kind:'emblem',title:'纹章自选',options:[{id,cost:0}]}]
+  const resumed=save(g)
+  reject(resumed,'season',-1)
+  run(resumed,'season',0)
+  assert.deepEqual(resumed.players[0].items,[...p.items,id])
+  reject(resumed,'season',0)
+})
+
+test('杰斯锻炉可独立布置，不占人口，存读档后仍生效',()=>{
+  const g=createMatch(3), p=g.players[0]
+  emptyPlayer(g,p)
+  p.board[24]=reserve(g,52)
+  reject(g,'forgeCell',3,16)
+  reject(g,'forgeCell',24,24)
+  reject(g,'forgeCell',24,28)
+  run(g,'forgeCell',24,16)
+  run(g,'forgeCell',24,-1)
+  assert.equal(p.board[24].forgeCell,undefined)
+  run(g,'forgeCell',24,21)
+  const resumed=save(g)
+  run(resumed,'start')
+  const forge=resumed.battle.frames[0].units.find(u=>u.name==='海克斯科技锻炉')
+  assert.equal(forge.pos,49)
+  assert.equal(forge.maxHp,600)
+  assert.equal(p.board.filter(Boolean).length,1)
+  validate(resumed)
 })

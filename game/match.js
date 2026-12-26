@@ -1,4 +1,5 @@
-import { HEROES, ITEMS, AUGMENTS, MUTATIONS } from './content.js'
+import { initSeason, beforeFight, afterFight, chooseSeason, autoSeason } from './season.js'
+import { HEROES, ITEMS, AUGMENTS, MUTATIONS, TRAITS } from './content.js'
 import { fight } from './combat.js'
 import { STRATEGIES, arrange, autoSlot, budget, carryPosition, refine, tuneMutation, purchaseScore, spare } from './ai.js'
 
@@ -71,7 +72,7 @@ function shuffle(g, a) {
   return out
 }
 const component = g => number(g, 8)
-const fullItem = g => 8 + number(g, ITEMS.length - 8)
+const fullItem = g => 8 + number(g, 36)
 const valid = (a, i) => Number.isInteger(i) && i >= 0 && i < a.length
 const alive = g => g.players.filter(p => p.hp > 0)
 const field = p => p.board.filter(Boolean)
@@ -189,12 +190,16 @@ function canMerge(p, id) {
   return all(p).filter(u => u?.id === id && u.star === 1).length >= 2
 }
 
+function permanentGrowth(p,id) {
+  return id===22 ? p.season.tristana : id===10 ? p.season.trundle : null
+}
+
 // An incoming card need not occupy a bench cell when it completes a triple.
 // Keep the first deployed position and the awakened copy through cascading merges.
-function recruit(g, p, id) {
-  let token = unit(g, id)
+function recruit(g, p, id, initialStar = 1) {
+  let token = unit(g, id, initialStar)
   let pos = -1
-  for (let star = 1; star <= 2; star++) {
+  for (let star = initialStar; star <= 2; star++) {
     const matches = []
     all(p).forEach((u, i) => {
       if (u?.id === id && u.star === star) matches.push(i)
@@ -205,6 +210,13 @@ function recruit(g, p, id) {
     pos = pos < 0 ? matches[0] : Math.min(pos, matches[0])
     const gear = units.flatMap(u => u.items)
     token = units.find(u => u.mutation != null) || units[0]
+    // 同名弈子合成时合并各自永久攻击力，出售时清除，不能转给新买的同名棋子。
+    const growth=permanentGrowth(p,id)
+    if (growth) {
+      const total=units.reduce((n,u)=>n+(growth[u.uid]||0),0)
+      for (const u of units) delete growth[u.uid]
+      if (total) growth[token.uid]=total
+    }
     token.star++
     if (p.id === 0 && token.star === 3) g.achievements.stars++
     token.items = []
@@ -214,8 +226,8 @@ function recruit(g, p, id) {
     const free = p.bench.indexOf(null)
     if (free < 0) {
       // Overflow from free gifts is paid out at face value.
-      g.pool[id]++
-      p.gold += HEROES[id].cost
+      g.pool[id] += 3 ** (initialStar-1)
+      p.gold += HEROES[id].cost * 3 ** (initialStar-1)
       return
     }
     pos = 28 + free
@@ -251,6 +263,8 @@ function sell(g, p, pos) {
   if (!u) return '该位置没有棋子'
   g.pool[u.id] += 3 ** (u.star - 1)
   p.gold += sellValue(u)
+  const growth=permanentGrowth(p,u.id)
+  if (growth) delete growth[u.uid]
   p.items.push(...u.items)
   put(p, pos, null)
   return null
@@ -268,10 +282,37 @@ function deploy(p) {
   }
 }
 
+// 赠送弈子同样消耗共享库存，无法发放时折为等价金币。
+function gift(g,p,id,star=1) {
+  const copies = 3 ** (star-1)
+  if (g.pool[id] < copies) {
+    p.gold += HEROES[id].cost * copies
+    return
+  }
+  g.pool[id] -= copies
+  recruit(g,p,id,star)
+}
+
 function applyAugment(g, p, id) {
   const {effect, value} = AUGMENTS[id]
   p.augments.push(id)
   switch (effect) {
+    case 'hero': {
+      const hero = AUGMENTS[id].hero
+      ;(p.season.heroAugments ??= []).push(hero)
+      gift(g,p,hero)
+      if (hero === 30) gift(g,p,hero)
+      break
+    }
+    case 'team': {
+      const {trait} = AUGMENTS[id]
+      const [first,second] = TRAITS[trait].members
+      gift(g,p,first,[31,35].includes(trait) ? 2 : 1)
+      gift(g,p,second)
+      if (trait === 30) p.items.push(45)
+      if (trait === 35) p.items.push(44)
+      break
+    }
     case 'gold': p.gold += value; break
     case 'xp': {
       const level = p.level
@@ -298,12 +339,23 @@ function applyAugment(g, p, id) {
   }
 }
 
+function eligible(g,p) {
+  return AUGMENTS.filter(a => !p.augments.includes(a.id) &&
+    (a.trait == null || g.tier >= (TRAITS[a.trait].members.some(i=>HEROES[i].cost===5) ? 4 : 3)))
+}
+
 function augments(g, p) {
-  return shuffle(g, AUGMENTS.filter(a => !p.augments.includes(a.id))).slice(0,3).map(a => a.id)
+  // 每轮留一个赛季选项，优先推荐已有成员能激活的符文。
+  const offers = shuffle(g, eligible(g,p))
+  const featured = offers.filter(a => g.tier < 3 ? a.effect==='hero' : a.effect==='team')
+  const owned = new Set(all(p).map(u=>u?.id))
+  const choice = featured.find(a=>a.hero!=null ? owned.has(a.hero) :
+    TRAITS[a.trait].members.some(id=>owned.has(id))) ?? featured[0]
+  return shuffle(g,[choice,...offers.filter(a=>a!==choice)].filter(Boolean).slice(0,3)).map(a=>a.id)
 }
 
 function replaceAugment(g, p, options, skipped, i) {
-  const next = AUGMENTS.map(a => a.id).filter(id =>
+  const next = eligible(g,p).map(a => a.id).filter(id =>
     !options.includes(id) && !p.augments.includes(id) && !skipped.includes(id))
   if (!next.length) return false
   skipped.push(options[i])
@@ -322,6 +374,8 @@ function pickBotAugment(g, p) {
       xp: STRATEGIES[p.plan].pace > 0 ? 4 : 2,
       roll: STRATEGIES[p.plan].carry <= 3 ? 4 : 2,
       capacity: 5,
+      team: 5 + (effect==='team' && TRAITS[AUGMENTS[id].trait].members.some(i=>all(p).some(u=>u?.id===i)) ? 2 : 0),
+      hero: all(p).some(u=>u?.id===AUGMENTS[id].hero) ? 6 : 3,
       randomUnit: g.tier < 3 ? 2 : 1
     }
     return (weight[effect] ?? 3) + random(g)
@@ -424,6 +478,7 @@ function rerollChoice(g,i) {
 }
 
 function prepareBot(g, p) {
+  autoSeason(p)
   const plan = budget(g,p)
   const needed = () => Math.max(0, xpNeed(p.level) - p.xp)
   const shouldLevel = () => {
@@ -475,12 +530,19 @@ function prepareBot(g, p) {
     sell(g,p,28+excess)
   }
   if (g.difficulty === 'hard') refine(p)
+  beforeFight(p,g.round)
   while (p.items.length && (g.difficulty !== 'easy' || g.round % 3 === 0)) {
     const id = p.items[0]
     const parts = id < 8 ? [id] : ITEMS[id].parts
     const front = parts.some(part => [4,5].includes(part))
     const partial = id < 8 ? p.board.findIndex(u => u?.items.some(x => x < 8)) : -1
-    const pos = partial >= 0 ? partial : carryPosition(p,front)
+    let pos = partial >= 0 ? partial : carryPosition(p,front)
+    const mark=ITEMS[id].emblem
+    if (mark!=null) {
+      const better=p.board.findIndex(u=>u && u.items.length<3 && !HEROES[u.id].traits.includes(mark)
+        && !u.items.includes(id))
+      if (better>=0) pos=better
+    }
     if (pos < 0 || equip(g,p,0,pos)) break
   }
   // The human slot has already chosen its single mutation via the command API,
@@ -503,6 +565,7 @@ function monsters(g) {
   const wave = g.tier === 1 ? g.turn : g.tier + 2
   const name = ['','山门试剑','竹林双影','雾谷三灵','玄石卫队','灵兽巡游','月宫幻阵','雷霆将军','九重天关']
   const mob = player(-1, name[wave] || '云海之巅')
+  initSeason(mob,()=>0)
   mob.level = mob.capacity = Math.min(10,wave)
   mob.gold = 0
   mob.power = [0,.58,.72,.78,.87,.82,.93,1,1.1][wave] ?? 1.2
@@ -582,7 +645,7 @@ function startRound(g) {
 
 export function createMatch(seed = Date.now(), difficulty = 'normal', name = '弈师') {
   const g = {
-    seed, rng:seedValue(seed), uid:1, difficulty:['easy','normal','hard'].includes(difficulty) ? difficulty : 'normal',
+    seasonId:'s13-13.8', seed, rng:seedValue(seed), uid:1, difficulty:['easy','normal','hard'].includes(difficulty) ? difficulty : 'normal',
     players:[], round:0, choice:null, battle:null, lastBattle:null, history:[], placement:null,
     achievements:{stars:0, destiny:0, forge:0},
     ranking:[0,1,2,3,4,5,6,7], pool:HEROES.map(h => POOL_SIZES[h.cost])
@@ -595,6 +658,8 @@ export function createMatch(seed = Date.now(), difficulty = 'normal', name = '�
   for (let i = 0; i < 8; i++) {
     const plan = plans[i-1]
     const p = player(i, i ? STRATEGIES[plan].name : name)
+    initSeason(p,()=>random(g))
+    if (i) p.season.sponsors = g.players[0].season.sponsors.slice()
     const id = draw(g, odds(1))
     if (i) {
       p.plan = plan
@@ -642,6 +707,10 @@ function resolve(g) {
     deploy(g.players[0])
     if (field(g.players[0]).some(u => HEROES[u.id].cost === 6)) g.achievements.destiny = 1
   }
+  for (const p of alive(g)) {
+    autoSeason(p)
+    beforeFight(p,g.round)
+  }
   const outcomes = Array(8).fill(null), results = []
   let replay = null
   for (const {a,b,ghost} of g.pairs) {
@@ -651,7 +720,11 @@ function resolve(g) {
     const damageA = damage(g, winner === 0, winner === -1, survivors[1])
     const damageB = ghost || g.pve ? 0 : damage(g, winner === 1, winner === -1, survivors[0])
     outcomes[a] = outcome(g, left, b, winner === 0, damageA)
-    if (!ghost && !g.pve) outcomes[b] = outcome(g, right, a, winner === 1, damageB)
+    outcomes[a].season = report.season[0]
+    if (!ghost && !g.pve) {
+      outcomes[b] = outcome(g, right, a, winner === 1, damageB)
+      outcomes[b].season = report.season[1]
+    }
     results.push({a,b,winner,damageA,damageB,ghost})
     if (a === 0) replay = {
       ...report, damage:damageA, dealt:damageB, ghost,
@@ -677,6 +750,8 @@ function settle(g) {
     p.gold += rewards.gold
     gainXp(p,rewards.xp)
     p.items.push(...rewards.items)
+    const result = g.battle.outcomes[p.id].season
+    for (const id of afterFight(p,result,0,opponent,g.pve,g.stage)) gift(g,p,id)
   }
 
   // Rank simultaneous knockouts by overkill, previous health and then wins.
@@ -739,11 +814,27 @@ export function act(g, type, a, b) {
     advance(g)
     return null
   }
+  function changed(error) {
+    if (error==null) beforeFight(p,g.round)
+    return error
+  }
   switch (type) {
-    case 'buy': return buy(g,p,a)
-    case 'move': return move(p,a,b)
+    case 'forgeCell': {
+      const jayce=p.board[a]
+      if (!valid(p.board,a) || jayce?.id!==52) return '请先上阵杰斯'
+      if (b===-1) delete jayce.forgeCell
+      else {
+        if (!valid(p.board,b) || p.board[b]) return '请选择己方空格'
+        if (p.board.some(u=>u!==jayce && u?.forgeCell===b)) return '该格已预留给另一座锻炉'
+        jayce.forgeCell=b
+      }
+      return null
+    }
+    case 'season': return chooseSeason(p,a) ? null : '请选择有效选项并检查金币余额'
+    case 'buy': return changed(buy(g,p,a))
+    case 'move': return changed(move(p,a,b))
     case 'sell': return sell(g,p,a)
-    case 'equip': return equip(g,p,a,b)
+    case 'equip': return changed(equip(g,p,a,b))
     case 'unequip': return unequip(p,a,b)
     case 'combine': return combine(g,p,a,b)
     case 'roll': return refresh(g,p)

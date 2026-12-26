@@ -1,3 +1,4 @@
+import {forge} from './relics.js'
 import * as T from 'three'
 import {createRig,palette,pose} from './rig.js'
 import {sculptBody} from './sculpt.js'
@@ -28,9 +29,13 @@ export function modelData(id) {
     return data
   }
   const p=palette(id), r=createRig()
-  sculptBody(r,p)
-  sculptHead(r,p)
-  const type= equipModel(r,p) || 'sword'
+  let type='magic'
+  if (id===64) forge(r,p)
+  else {
+    sculptBody(r,p)
+    sculptHead(r,p)
+    type=equipModel(r,p) || 'sword'
+  }
   r.root.updateMatrixWorld(true)
   const parts=[]
   let n=0, count=0
@@ -76,7 +81,7 @@ export function modelData(id) {
   geo.setAttribute('normal',new T.BufferAttribute(orient,3,true))
   geo.setAttribute('paint',new T.BufferAttribute(rgb,4,true))
   geo.setAttribute('joint',new T.BufferAttribute(joints,1))
-  const data={geo,p,type}
+  const data={geo,p:{...p,id,skinId:p.id},type}
   cache.set(id,data)
   trimCache(geo)
   return data

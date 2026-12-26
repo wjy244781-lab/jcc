@@ -6,8 +6,8 @@ import { Figurine, modelData } from '../ui/figures.js'
 
 const idle = { x: 240, y: 350, size: 46, time: 1.3, phase: .12 }
 
-test('64 名棋子各有独立的立体网格，三角面、法向及顶点色有效', () => {
-  assert.equal(HEROES.length, 64)
+test('63 名棋子各有独立的立体网格，三角面、法向及顶点色有效', () => {
+  assert.equal(HEROES.length, 63)
   const shapes = []
   const a = new Vector3(), b = new Vector3(), c = new Vector3()
   for (const { id, name } of HEROES) {
@@ -65,8 +65,8 @@ test('骨骼与着色器关节顺序一致，鱼尾和幽灵等特殊身形均�
     }
     for (const index of used) assert.ok(index < matrices.length, name)
     const expected = [rig.body, rig.head, rig.back]
-    if (id !== 12) expected.push(...rig.arms, ...rig.elbows, ...rig.hands)
-    if (![12, 16, 27].includes(id)) expected.push(...rig.legs, ...rig.knees)
+    if (f.p.skinId !== 12) expected.push(...rig.arms, ...rig.elbows, ...rig.hands)
+    if (![12, 16, 27].includes(f.p.skinId)) expected.push(...rig.legs, ...rig.knees)
     for (const bone of expected) assert.ok(used.has(rig.bones.indexOf(bone)), `${name} 缺少 ${bone.name}`)
 
     // 几何体的位置在各自关节的局部坐标系下，须先应用与顶点着色器相同的变换。
@@ -113,7 +113,7 @@ test('各棋子待机、行进、蓄力、出手、施法、受击和眩晕有�
 })
 
 test('同名棋子共享网格但状态独立，退场、复用及销毁不会影响其他副本', () => {
-  const first = new Figurine(63), second = new Figurine(63)
+  const first = new Figurine(62), second = new Figurine(62)
   assert.equal(first.mesh.geometry, second.mesh.geometry)
   assert.notEqual(first.mesh.material, second.mesh.material)
   assert.notEqual(first.rig.root, second.rig.root)

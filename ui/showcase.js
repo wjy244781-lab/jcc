@@ -84,9 +84,13 @@ export function openModel(initial){
     root.style.setProperty('--gem',style.gem)
     root.style.setProperty('--tone',style.primary)
     select('header small').textContent=String(id+1).padStart(2,'0')+' / '+HEROES.length
+    const skills=(hero.back?[hero,hero.back]:[hero]).map((form,i)=>
+      `<h3>${icon('gem')} ${hero.back?(i?'后排 · ':'前排 · '):''}${form.skill}</h3><p>${skillText(hero,1,i*14)}</p>`).join('')
     select('.story').innerHTML=`<div class="model-name"><h2>${hero.name}</h2><b style="color:${rarity[hero.cost-1]}">${hero.cost} 费</b></div>
       <div class="faction">${hero.traits.map(i=>`<span>${traitIcon(i)} ${TRAITS[i].name}</span>`).join('')}</div>
-      <h3>${icon('gem')} ${hero.skill}</h3><p>${skillText(hero,1)}</p>`
+      ${skills}`
+    select('.bio').scrollTop=0
+    select('.story').scrollTop=0
     select('[aria-current]')?.removeAttribute('aria-current')
     const active=select('[data-hero="'+id+'"]')
     active.setAttribute('aria-current','true')

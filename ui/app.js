@@ -1,3 +1,4 @@
+import {beforeFight} from '../game/season.js'
 import {deployModels,dragModel,previewModels} from './deployment.js'
 import {openModel} from './showcase.js'
 import {validSave} from '../game/save.js'
@@ -7,7 +8,7 @@ import { autoSlot, suggestedTeam } from '../game/ai.js'
 import { icon, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
 import { openLibrary, getPlan } from './library.js'
 import { lobby, user, modes, readSave, writeSave, saveUser, record, themes, packs, btn, profile, history, quests, claim, store, payments } from './profile.js'
-import { arena, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
+import { arena, forgePanel, seasonChoice, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
 import { createReplay } from './replay.js'
 import { sound,volume } from './sound.js'
 
@@ -15,7 +16,7 @@ const $=s=>document.querySelector(s)
 const app=$('#app'),overlay=$('#overlay')
 const android=/\bYunhaiAndroid\//.test(navigator.userAgent)
 if(android)document.documentElement.classList.add('android-game')
-const key='yunhai.match.v1'
+const key='yunhai.match.s13.v1'
 let saved=readSave(key),g=null,selected=-1,item=-1,hover=-1,focusPos=-1,drag=null,ignoreClick=0
 let replay=null,paused=false,timer,confirmAction,backAction,metric='damage',side=0
 const me=()=>g?.players[0]
@@ -68,7 +69,8 @@ function enter(game){
   g=game
   clear();hide();cache();render()
   if(g.phase==='battle') play()
-  if(g.phase==='choice') decisions()
+  if(g.phase==='choice')decisions()
+  else if(g.phase==='prep'&&me().season.offers.length)panel(...seasonChoice(g),{locked:true,wide:true})
   if(g.round===1&&g.phase==='prep') toast('开局奇遇 · '+g.encounter.name+'　'+g.encounter.desc)
 }
 function start(){
@@ -120,6 +122,7 @@ function doAction(type,...args){
   cache();render()
   if(g.phase==='battle')play()
   if(g.phase==='choice')decisions()
+  else if(g.phase==='prep'&&me().season.offers.length)panel(...seasonChoice(g),{locked:true,wide:true})
   if(g.phase==='end')end()
 }
 function changeMode(step){
@@ -221,9 +224,14 @@ function action(a,i,el){
       if(!suggested.board.some(Boolean))return toast('请先从商店招募棋子')
       return confirm('布阵建议','<p>根据已有棋子的星级、装备、羁绊和目标阵容调整站位，近战优先站在前排。不会购买或出售棋子。</p>'+scout({...p,...suggested}),()=>{
         Object.assign(p,suggested)
+        beforeFight(p,g.round)
         clear();cache();render();sound('move')
       },'采用布阵')
     }
+    case 'positionForge':
+      if(active()&&me().board[selected]?.id===52)return panel('海克斯科技锻炉',forgePanel(me(),me().board[selected]))
+      return
+    case 'forgeCell':return doAction(a,selected,i)
     case 'place':{
       const to=selected<28?me().bench.indexOf(null):autoSlot(me(),unitAt(me(),selected))
       if(to<0)return toast('已没有空位')
@@ -245,7 +253,7 @@ function action(a,i,el){
     }
     case 'target':focusPos=i;return decisions()
     case 'choose':return doAction('choose',i,focusPos)
-    case 'rerollChoice':return doAction(a,i)
+    case 'season':case 'rerollChoice':return doAction(a,i)
     case 'pause':paused=!paused;replay.pause(paused);$('[data-a=pause]').innerHTML=paused?icon('play')+' 继续':icon('pause')+' 暂停';return
     case 'speed':user.speed=user.speed>=4?1:user.speed*2;saveUser();replay.speed(user.speed);el.textContent=user.speed+'×';return
     case 'skip':return replay.skip()

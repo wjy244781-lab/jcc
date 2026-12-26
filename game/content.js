@@ -1,163 +1,58 @@
-// 云海弈境 · 棋谱。每个数组的 id 同时用于存档、棋谱筛选和战斗回放。
+import { champions, bonds, heroPerks } from './season-data.js'
+import { seasonItems } from './season-items.js'
+
 const index = rows => rows.map((data, id) => ({ id, ...data }))
-export const starHp = star => [1, 1.8, 3.24][star - 1] ?? 1
-export const starPower = star => [1, 1.5, 2.4][star - 1] ?? 1
+export const starHp = star => [1, 1.8, 3.24, 5.832][star - 1] ?? 1
+export const starPower = star => [1, 1.5, 2.25, 3.375][star - 1] ?? 1
+export const HEROES = index(champions)
+export const TRAITS = index(bonds)
 
-export const TRAITS = index([
-  ['青岚', '每第 3 次普攻附带相当于攻击力 50/100/180% 的法术伤害。'],
-  ['绯羽', '首次跌至半血时，恢复 15/25/40% 最大生命，攻速提高 15/25/40%，持续至战斗结束。'],
-  ['沧溟', '每秒获得 3/6/11 点法力，施法后获得 40/110/220 点护盾。'],
-  ['金阙', '战斗开始时，获得相当于最大生命 18/35/60% 的护盾。'],
-  ['夜魇', '对半血以下敌人增伤 20/40/75%，击杀后恢复 15/25/40 点法力。'],
-  ['雪境', '普攻与技能使目标减速 3 秒，降低 10/20/35% 攻速。'],
-  ['百草', '每 2 秒恢复 4/7/12% 已损生命，额外恢复 18/35/60 点生命。'],
-  ['雷庭', '每第 4 次普攻引发落雷，对目标及附近 1/2/3 名敌人造成 75/130/210 法术伤害。'],
-  ['机关', '每件装备提供 9/16/28% 攻速与 8/16/24 点双防，未装备时按一件计算。'],
-  ['星宿', '全队每 5 秒提高 3/6/10% 攻击力并获得 3/6/10 法强，最多 5 层。'],
-  ['铁卫', '全队增加 8/18/32 点双防，铁卫额外获得两倍加成。'],
-  ['锋刃', '提高 15/32/55% 攻击力，获得 10/20/30% 全能吸血。'],
-  ['破军', '增加 20/40/70% 最大生命。'],
-  ['游侠', '战斗开始获得 25/50/90% 攻速。'],
-  ['魂术', '获得 30/65/110 点法强。'],
-  ['妙手', '施法后为生命比例最低的友军恢复其 8/15/25% 最大生命。'],
-  ['灵使', '全队每次普攻额外回复 2/4/7 点法力。'],
-  ['夜行', '暴击率提高 20/40/60%，暴击伤害增加 15/35/65%，技能可以暴击。'],
-  ['统领', '全队获得 8/16/30% 攻击力与最大生命。'],
-  ['炮师', '每第 3 次普攻对目标及其相邻敌人额外造成 60/110/180% 攻击力的物理伤害。'],
-  ['天命', '每位天命在开战时获得 15/30/50 点初始法力与 15/30/50 点双防。', [1, 2, 3]]
-].map(([name, desc, levels = [2, 4, 6]], id) => ({
-  name, desc, levels, type: id < 10 ? '阵营' : id === 20 ? '传说' : '职业'
-})))
+export function traitLevel(id,count) {
+  if (id === 11 && ![1,4].includes(count)) return 0
+  return TRAITS[id].levels.filter(n => count >= n).length
+}
 
+// 同名单位只计一次。纹章放在第二个同名单位身上也应该生效。
 export function synergies(player) {
-  const counts = new Map()
-  const distinct = new Set()
-  for (const unit of player.board) {
-    if (!unit || distinct.has(unit.id)) continue
-    distinct.add(unit.id)
-    for (const id of HEROES[unit.id].traits) counts.set(id, (counts.get(id) ?? 0) + 1)
+  const groups = new Map(), field = new Set()
+  const add = (id,hero) => {
+    if (!groups.has(id)) groups.set(id,new Set())
+    groups.get(id).add(hero)
   }
-  return Array.from(counts, ([id, count]) => ({
-    id, count, level: TRAITS[id].levels.filter(n => count >= n).length
-  })).sort((a, b) => b.level - a.level || b.count - a.count || a.id - b.id)
-}
-
-// 技能由目标类型 + 伤害 + 特性共同定义。数值说明直接由战斗参数生成。
-const targetNames = {
-  focus: '当前目标', chain: '距目标最近的敌人（含目标）', ring: '目标及其相邻敌人',
-  wave: '目标周围两格内的敌人（含目标）', self: '自身周围一格内的敌人',
-  nova: '自身周围两格内的敌人', far: '最远敌人', rain: '最远敌人及其相邻敌人',
-  weak: '生命比例最低的敌人', rich: '当前生命最多的敌人', all: '所有敌人',
-  beam: '目标方向直线上的所有敌人', leap: '最远敌人', volley: '随机敌人'
-}
-export function describe(s) {
-  const parts = []
-  if (s.damage) {
-    const count = s.count ? '至多 ' + s.count + ' 名' : ''
-    const action = s.target === 'leap' ? '跃向最远敌人并' : '对' + count + targetNames[s.target]
-    parts.push(action + '造成 ' + s.damage +
-      ' 点' + (s.physical ? '物理' : '法术') + '伤害')
+  for (const u of player.board) if (u) {
+    field.add(u.id)
+    for (const id of HEROES[u.id].traits) add(id,u.id)
+    for (const item of u.items || []) {
+      const id = ITEMS[item]?.emblem
+      if (id != null) add(id,u.id)
+    }
   }
-  if (s.stun) parts.push('眩晕目标 ' + s.stun + ' 秒')
-  if (s.shred) parts.push('使目标双防降低 ' + s.shred + '%，持续 6 秒')
-  if (s.drain) parts.push('汲取目标 ' + s.drain + ' 点法力')
-  if (s.burn) parts.push('点燃目标，每秒灼烧 ' + s.burn + ' 点法术伤害，持续 4 秒')
-  if (s.execute) parts.push('对半血以下的敌人造成双倍技能伤害')
-  if (s.vamp) parts.push('恢复本次伤害的 ' + s.vamp + '%')
-  if (s.refund) parts.push('若击杀目标则回复 ' + s.refund + ' 点法力')
-  if (s.ward) parts.push('自身获得 ' + s.ward + ' 点护盾')
-  if (s.cure) parts.push('自身恢复 ' + s.cure + ' 点生命')
-  if (s.haste) parts.push('攻速提高 ' + s.haste + '%')
-  if (s.fury) parts.push('攻击力提高 ' + s.fury + '%')
-  if (s.guard) parts.push('双防提高 ' + s.guard + ' 点')
-  const allies = s.aid === 99 ? '全体友军' : '生命比例最低的 ' + (s.aid || 1) + ' 名友军'
-  if (s.heal) parts.push('为' + allies + '恢复 ' + s.heal + ' 点生命')
-  if (s.protect) parts.push('给' + allies + '施加 ' + s.protect + ' 点护盾')
-  if (s.hymn) parts.push('提升' + (s.heal ? '受治疗者' : allies) + ' ' + s.hymn + '% 攻速')
-  if (s.haste || s.fury || s.guard || s.hymn) parts.push('可叠加至战斗结束')
-  return parts.join('，') + '。'
+  for (const id of player.augments || []) {
+    const trait = AUGMENTS[id]?.trait
+    if (trait == null) continue
+    const pair = TRAITS[trait].members
+    for (const hero of pair) if (field.has(hero)) add(trait,hero)
+    if (trait === 31 && pair.every(x=>field.has(x))) add(23,7)
+  }
+  return Array.from(groups, ([id,units]) => ({
+    id, count:units.size, level:traitLevel(id,units.size)
+  })).sort((a,b)=>b.level-a.level || b.count-a.count || a.id-b.id)
 }
-const P = { physical: true }
-// 名称，费用，职业，生命，攻击，射程，攻速，双防，法力，技能，目标，伤害，特性
-export const HEROES = index([
-  ['陆遥',1,[11],650,54,1,.78,35,55,'踏风斩','focus',225,{...P,haste:12}],
-  ['竹音',1,[15,16],480,35,4,.7,18,75,'清心调','focus',115,{heal:165}],
-  ['松玄',2,[14],560,38,4,.7,20,70,'流云剑阵','chain',155,{count:3}],
-  ['叶翎',3,[11,17],780,72,1,.82,40,55,'飞花逐影','leap',310,{...P,shred:35}],
-  ['燕长关',4,[10,18],1130,68,1,.68,65,100,'万里风墙','self',210,{ward:460,stun:1.4}],
-  ['苍虬',5,[12,16],1220,88,2,.86,60,95,'龙腾九霄','beam',475,{cure:285,stun:1.8}],
 
-  ['赤雀',1,[13],470,50,4,.76,18,50,'引火箭','focus',155,{...P,burn:25}],
-  ['烁阳',1,[12],710,47,1,.72,35,65,'焰拳','self',130,{ward:130}],
-  ['朱绫',2,[15],530,40,3,.78,20,75,'流火舞','ring',125,{heal:130,aid:2}],
-  ['烈锋',3,[11],830,66,1,.78,42,70,'烬野','nova',205,{...P,burn:36}],
-  ['南昭',4,[18,13],760,78,4,.82,30,80,'百羽破阵','volley',270,{...P,count:4,haste:15}],
-  ['丹曦',5,[14,19],860,60,4,.85,30,115,'焚天凤舞','all',205,{burn:52}],
+export function skillText(unit, rank=1, boardIndex) {
+  if (rank === 4 && unit.fourStar) return unit.fourStar
+  const form = unit.back && boardIndex >= 14 && boardIndex < 28 ? unit.back : unit
+  return form.desc.replace(/\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?){2,3}/g, numbers => {
+    const levels = numbers.split('/')
+    return levels[rank-1] ?? levels.at(-1)
+  })
+}
 
-  ['泡芙',1,[16],520,38,3,.73,20,55,'水牢','focus',170,{stun:1.4}],
-  ['漪澜',2,[14,16],540,40,4,.71,20,65,'裂潮','beam',225,{shred:28}],
-  ['岩螯',2,[10],880,48,1,.64,55,75,'海壳','self',110,{ward:310}],
-  ['潮生',3,[19],660,58,4,.8,25,70,'逆流涡','rain',230,{drain:10}],
-  ['泠歌',4,[15],700,49,4,.78,25,85,'深海回声','weak',260,{heal:270,aid:3}],
-  ['敖汐',5,[10,18],1300,83,1,.74,65,115,'翻江覆海','wave',340,{stun:2,ward:360}],
-
-  ['戍宁',1,[10],740,42,1,.67,45,75,'抱城','focus',105,{ward:210,guard:6}],
-  ['檀令',1,[16],490,35,4,.74,20,60,'朱批','rich',185,{shred:35}],
-  ['裴钺',2,[18,11],710,57,1,.77,38,60,'敕令','ring',160,{...P,hymn:10,aid:2}],
-  ['明珑',3,[14],630,43,4,.74,25,75,'金阙敷星','volley',230,{count:3,shred:20}],
-  ['重岳',4,[12,10],1180,76,1,.72,55,90,'撼山','nova',270,{...P,stun:1.6,guard:22}],
-  ['承天',5,[18,19],890,83,4,.86,36,110,'千军令','rich',575,{...P,protect:175,aid:99}],
-
-  ['小绡',1,[17],560,53,1,.8,30,45,'月牙','weak',175,{...P,refund:25}],
-  ['折刃',2,[17,11],730,60,1,.8,36,55,'断魂','leap',225,{...P,vamp:42}],
-  ['荼蘼',2,[14],550,42,4,.72,18,70,'萦魂咒','chain',120,{count:3,burn:26}],
-  ['墨痕',3,[12,16],890,52,1,.71,45,75,'噬影','self',185,{drain:12,cure:210}],
-  ['乌阑',4,[17,13],720,81,4,.87,25,65,'千里追魂','weak',390,{...P,execute:true,refund:25}],
-  ['晦明',5,[12,14],1190,82,2,.78,55,95,'魇境','nova',380,{vamp:30,shred:42}],
-
-  ['团雪',1,[15],475,37,4,.73,16,55,'雪团','focus',125,{protect:165}],
-  ['白狩',1,[13,19],510,49,4,.73,20,60,'寒矢','beam',165,P],
-  ['凌霜',2,[11],730,59,1,.79,38,65,'霜桥','focus',265,{...P,stun:1,ward:95}],
-  ['北罡',3,[12,10],970,62,1,.71,52,85,'冰川壁垒','self',155,{stun:1.6,ward:260}],
-  ['凛渊',4,[16,14],760,48,4,.78,26,90,'寒潮','wave',230,{stun:1.2}],
-  ['素娥',5,[15,13],815,76,4,.9,30,100,'天雪无声','volley',295,{count:4,heal:245,aid:3}],
-
-  ['小苓',1,[15],485,38,3,.71,18,70,'灵露','focus',105,{heal:105,aid:2}],
-  ['藤野',2,[12],840,52,1,.7,46,70,'蔓生','focus',190,{cure:245}],
-  ['南烛',2,[16,15],575,43,3,.7,23,80,'回春散','ring',115,{heal:240}],
-  ['芍药',3,[17,14],605,45,4,.8,21,70,'散花','far',365,{execute:true}],
-  ['槐序',4,[10],1210,62,1,.67,64,85,'盘根','ring',185,{cure:290,guard:18}],
-  ['流萤',5,[16,15],820,58,4,.85,30,105,'百花齐放','all',140,{heal:185,aid:99}],
-
-  ['鸣石',1,[12],705,50,1,.73,35,60,'惊雷','focus',160,{stun:1,guard:9}],
-  ['闪铃',2,[19],530,56,4,.76,20,70,'连环雷','chain',165,{count:3}],
-  ['普照',3,[12,11],870,66,1,.8,45,65,'奔雷掌','beam',240,{...P,vamp:38}],
-  ['弧光',3,[13],625,62,4,.84,20,55,'贯星','far',285,{...P,stun:1.6}],
-  ['霄辰',4,[14,17],710,50,4,.8,25,75,'雷劫','rich',520,{shred:50,stun:1.6}],
-  ['震岳',5,[10,19],1200,84,2,.84,60,110,'九天霹雳','all',190,{stun:1.2,ward:440}],
-
-  ['阿巧',1,[19],505,46,4,.72,18,65,'火药罐','ring',115,{...P,shred:20}],
-  ['青铜卫',2,[10],850,49,1,.67,56,75,'齿轮锁','focus',125,{stun:1.8,protect:165,aid:2}],
-  ['鲁铮',3,[18,12],940,61,1,.71,48,90,'炉心爆裂','self',180,{burn:45,ward:220}],
-  ['飞轮',3,[19,13],655,65,4,.81,23,60,'飞梭','chain',180,{...P,count:3,fury:12}],
-  ['弦月',4,[15,16],735,55,4,.8,27,90,'巧作天工','focus',260,{protect:290,aid:3}],
-  ['烛机',4,[11,19],980,80,2,.8,46,80,'熔金炮','beam',335,{...P,burn:55}],
-
-  ['望舒',1,[17],495,46,3,.76,21,50,'星蚀','weak',145,{execute:true}],
-  ['照夜',2,[16,13],575,50,4,.77,21,70,'点灯','far',235,{hymn:13,aid:2}],
-  ['观海',3,[14],640,46,4,.74,23,80,'斗转','chain',185,{count:3,drain:10}],
-  ['璇玑',3,[15,18],670,48,3,.75,28,80,'星河颂','weak',190,{heal:175,hymn:13,aid:2}],
-  ['天枢',4,[10,11],1070,76,1,.79,57,85,'长夜','nova',260,{...P,ward:335,fury:14}],
-  ['瑶光',4,[17,14],690,54,4,.83,27,90,'坠星雨','rain',355,{burn:40}],
-
-  ['金狮侯',4,[20,12,18],1080,74,1,.75,50,100,'镇岳狮吼','nova',240,{stun:1.4,fury:20,cure:200}],
-  ['月杪',6,[20,13,17],920,96,5,.94,40,95,'落月','volley',440,{...P,count:4,shred:40,haste:16}],
-  ['两仪君',6,[20,16,14],955,66,4,.86,40,125,'乾坤倒转','all',260,{drain:8,heal:270,aid:3}],
-  ['九霓',6,[20,15,10],1370,75,2,.8,72,125,'云霓幻境','wave',290,{stun:1.6,protect:220,aid:99}]
-].map(([name, cost, roles, hp, ad, range, as, armor, mana, skill, target, damage, extra], id) => {
-  const spell = {target, damage, ...extra}
-  const traits = id < 60 ? [Math.floor(id / 6), ...roles] : roles
-  return { name, cost, traits, hp, ad, range, as, armor, mana, skill, spell, desc: describe(spell) }
+const teamPerks = TRAITS.slice(29).map(t => ({
+  trait:t.id, name:t.name, desc:t.desc, effect:'team'
+}))
+const championPerks = heroPerks.map(a=>({
+  ...a, desc:'获得 '+(a.hero===30?2:1)+' 个'+HEROES[a.hero].name+'，其中最强的一名获得强化。'+a.desc
 }))
 
 // 被动标记由 combat.js 战斗事件驱动。相同被动只触发一次，基础属性累加。
@@ -187,7 +82,7 @@ const recipes = []
 for (let i = 0; i < components.length; i++) {
   for (let j = i; j < components.length; j++) recipes.push([i,j])
 }
-export const ITEMS = index([...components,
+export const ITEMS = index([ ...[...components,
   ['断岳',{ad:36,bonusAd:18}],
   ['逐日弩',{ad:15,speed:18},'wind','每次普攻后增加 5% 攻速，至多 12 层。'],
   ['破魔剑',{ad:18,ap:22},'rend','伤害使目标双防降低 30%，持续 6 秒。'],
@@ -227,7 +122,11 @@ export const ITEMS = index([...components,
 ].map(([name, stats, passive, detail], id) => ({
   name, stats, passive, parts: recipes[id - components.length] || [],
   desc: attributes(stats) + '。' + (detail || '')
-})))
+})),
+  {name:'朔极之矛',stats:{ad:15,start:20,manaHit:5},parts:[],desc:'攻击 +15，初始法力 +20，每次普攻额外获得 5 法力。'},
+  {name:'珠光护手',stats:{ap:30,crit:35},passive:'spellCrit',parts:[],desc:'法强 +30，暴击率 +35%，技能可以暴击。'},
+  ...seasonItems
+])
 
 const economy = [
   ['开门红','gold',12,'立即获得 12 金币。'],
@@ -273,7 +172,7 @@ export const AUGMENTS = index([...economy, ...[
   ['破阵',{},'giant','全队对最大生命超过 1400 的敌人增伤 35%。'],
   ['清风',{},'cleanse','全队免疫眩晕和减速。'],
   ['心火',{},'rage','棋子生命低于一半时增加 30% 伤害。']
-].map(row => combatPerk(row, '全队'))])
+].map(row => combatPerk(row, '全队')), ...teamPerks, ...championPerks])
 
 export const MUTATIONS = index([
   ['不灭金身',{hp:350},'revive','首次受到致命伤时立即恢复 25% 最大生命。'],
@@ -295,11 +194,3 @@ export const MUTATIONS = index([
   ['荆棘',{armor:55},'spines','每次受到普攻时反弹 55 点法术伤害。'],
   ['重影',{speed:30},'echo','每第 3 次普攻额外对同一目标发射一支 90% 攻击力的箭。']
 ].map(row => combatPerk(row, '')))
-
-export function skillText(unit, rank=1) {
-  const spell = {...unit.spell}
-  for (const key of ['damage', 'burn', 'ward', 'cure', 'heal', 'protect']) {
-    if (spell[key]) spell[key] = Math.round(spell[key] * starPower(rank))
-  }
-  return describe(spell)
-}

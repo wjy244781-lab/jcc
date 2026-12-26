@@ -123,17 +123,37 @@
 .panel .model-canvas{z-index:2}
 .panel [data-preview]{background:radial-gradient(ellipse at 50% 85%,#54817399 2%,#0e303f77 28%,transparent 63%)}
 .formation [data-preview] small,.targets [data-preview] small{font-size:.74em;line-height:1;bottom:.03em;letter-spacing:-.1em}
-.panel .draft button{background:radial-gradient(ellipse at 50% 32%,#26545b,#061a24 69%);width:22.5%;padding:.49em;gap:.28em}
+.panel .draft button{background:radial-gradient(ellipse at 50% 32%,#26545b,#061a24 69%);width:18%;min-width:0;container-type:inline-size;padding:.49em;gap:.28em}
+.panel .draft strong{font-size:min(1.1em,15.5cqi);white-space:nowrap}
 .panel .draft button:hover{background:radial-gradient(ellipse at 50% 32%,#5d664b,#061a24 76%)}
 .panel .draft button>div{width:100%;height:min(16vh,9em)}
 @media(max-aspect-ratio:1/1){
   .panel .draft button{width:30%;padding:.28em}
-  .panel .draft button>div{height:min(11vh,7.5em)}
+  .panel .draft button>div{height:min(10vh,7.5em)}
 }
-@media(max-height:630px) and (orientation:landscape) and (min-width:650px){
-  .panel .draft{gap:.35em}
-  .panel .draft button{width:calc(12.5% - .35em);padding:.4em .08em;gap:.27em}
+@media(max-height:630px) and (orientation:landscape){
+  .panel .draft{gap:.35em;flex-wrap:nowrap}
+  .panel .draft button{flex:1 1 0;max-width:20%;padding:.4em .08em;gap:.27em}
   .panel .draft button>div{height:min(24vh,7em)}
   .panel .draft button>span{width:2.12em;height:2.12em}
   .panel .draft small{font-size:.79em}
+}
+
+/* 技能内容独立滚动，始终保留试招控件。 */
+.showcase .story { min-height:0; overflow:auto; container-type:inline-size; overscroll-behavior:contain; scrollbar-width:thin }
+.showcase .perform,.bio [data-view=spin] { flex:none }
+.showcase .model-name { gap:.72em }
+.showcase .model-name h2 { white-space:nowrap; font-size:min(4em,12.2cqi); letter-spacing:.04em }
+.showcase .story p { white-space:pre-line; overflow-wrap:anywhere; line-height:1.65 }
+.showcase .story h3 { letter-spacing:0 }
+@media(max-aspect-ratio:1/1) {
+  .bio [data-view=spin] { order:0; top:auto; margin:0; align-self:center }
+  .showcase .model-name h2 { font-size:min(2.45em,12cqi) }
+  .showcase .perform { margin-top:.45em }
+}
+@media(max-height:730px) and (orientation:portrait) {
+  .panel .draft { gap:.4em; margin-top:.55em }
+  .panel .draft button { gap:.1em; padding:.15em }
+  .panel .draft button>span { width:2em; height:2em }
+  .panel .draft button>div { height:9vh }
 }

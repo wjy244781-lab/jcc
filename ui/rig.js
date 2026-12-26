@@ -1,3 +1,4 @@
+import { skinId } from './appearance.js'
 import * as T from 'three'
 
 // Primary silks, lining, shadow lacquer, gilt fittings, stone and ink.
@@ -26,14 +27,15 @@ const hair=(
   'cc5326 f6cfdc 131725 50264b').split(' ')
 const women=new Set([1,3,6,8,10,11,13,16,19,21,24,26,28,30,32,35,36,39,41,43,45,48,51,52,55,57,59,61,63])
 const nonhuman=new Map([[12,'#72cafe'],[33,'#edf8ff'],[40,'#795533'],[49,'#be8d61'],[53,'#567576'],[60,'#cb8147']])
-export function palette(id) {
+export function palette(hero) {
+  const id=skinId(hero)
   const [base,light,dark,gold,gem,ink]=houses[id<60?Math.floor(id/6):id-50].split(' ').map(c=>'#'+c)
   const female=women.has(id),beast=nonhuman.has(id)
   const heavy=[4,14,17,18,20,22,23,29,33,40,47,49,50,53,58,60].includes(id)
   const skin=nonhuman.get(id) || (id===27?'#baa6ef':female?['#ffd6bc','#ffdec8','#f9bf9b'][id%3]:
     ['#efb589','#be7b55','#ffcc9b','#ecab83'][id%4])
   const primary='#'+new T.Color(base).offsetHSL((id%3-1)*.02,0,(id%2)*.026).getHexString()
-  return {id,female,beast,heavy,skin,hair:'#'+hair[id],primary,light,dark,gold,gem,ink}
+  return {id,hero,female,beast,heavy,skin,hair:'#'+hair[id],primary,light,dark,gold,gem,ink}
 }
 
 export function createRig(){
@@ -80,7 +82,7 @@ export function pose(r,p,kind,state){
   const c=clamp(action),wind=sin(PI*clamp(c/.52)),strike=sin(PI*clamp((c-.27)/.73))
   const pulse=sin(PI*c)
   const twist=magic?.29:archery?.41:.81
-  const hover=[12,16,27,41,59,61,63].includes(p.id)
+  const hover=[12,16,27,41,59,61,63].includes(p.skinId)
   const lift=hover?.066+.039*sway:0
   r.root.position.set(step*.028,lift+.032*move*(1-cos(2*gait))+.09*strike*Number(cast),0)
   r.root.rotation.set(-fall*1.21,0,fall*.47)

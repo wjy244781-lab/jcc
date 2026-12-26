@@ -23,28 +23,40 @@ test('棋谱索引、羁绊门槛与合成配方完整且无重复', () => {
       assert.doesNotMatch(v.desc,/undefined|NaN/)
     })
   }
-  assert.equal(HEROES.length,64)
+  assert.equal(HEROES.length,63)
+  assert.equal(TRAITS.length,37)
+  assert.deepEqual([1,2,3,4,5,6].map(c=>HEROES.filter(h=>h.cost===c).length),[14,13,13,12,8,3])
+  assert.deepEqual(HEROES.filter(h=>h.back).map(h=>h.name),['普朗克','斯维因','伊莉丝','杰斯'])
   assert.equal(new Set(HEROES.map(h=>h.skill)).size,HEROES.length)
   for (const h of HEROES) {
     assert.ok(h.traits.every(id=>TRAITS[id]))
     assert.ok(h.cost >= 1 && h.cost <= 6)
-    assert.ok(h.hp > 0 && h.as > 0 && h.range > 0 && h.mana > 0)
+    assert.ok(h.hp > 0 && h.as > 0 && h.range > 0 && (h.id===0 ? h.mana===0 : h.mana > 0))
   }
   for (const t of TRAITS) {
-    assert.ok(HEROES.filter(h=>h.traits.includes(t.id)).length >= t.levels.at(-1))
+    if(t.type==='组队'){
+      assert.equal(t.members.length,2)
+      assert.equal(AUGMENTS[t.augment].trait,t.id)
+      assert.equal(AUGMENTS[t.augment].name,t.name)
+    } else {
+      const members=HEROES.filter(h=>h.traits.includes(t.id)).map(h=>h.id)
+      assert.deepEqual(new Set(members),new Set(t.members))
+      if(members.length<t.levels.at(-1))assert.ok(ITEMS.some(i=>i.emblem===t.id),t.name)
+    }
   }
   const expected = []
   for (let i=0;i<8;i++) for (let j=i;j<8;j++) expected.push([i,j])
-  assert.deepEqual(ITEMS.slice(8).map(item=>item.parts),expected)
+  assert.deepEqual(ITEMS.slice(8,44).map(item=>item.parts),expected)
   assert.ok(ITEMS.slice(0,8).every(item=>item.parts.length === 0))
 })
 
 test('同一棋子的多份副本只计一次，备战席不计入羁绊', () => {
-  const p=team([[3,18],[4,18],[5,19]],{bench:[{id:20},{id:21}]})
+  const p=team([[3,7],[4,7],[5,10]],{bench:[{id:12},{id:18}]})
   assert.deepEqual(synergies(p).find(t=>t.id===3),{id:3,count:2,level:1})
-  assert.deepEqual(synergies(p).find(t=>t.id===10),{id:10,count:1,level:0})
+  assert.deepEqual(synergies(p).find(t=>t.id===0),{id:0,count:1,level:0})
+  p.board[3].items=[0]
   const opening=fight(p,duel(0)).frames[0].units
-  assert.deepEqual(opening.map(u=>u.shield),[133,133,88,0])
+  assert.deepEqual(opening.map(u=>u.shield),[25,25,25,0])
   assert.deepEqual(synergies(team([])),[])
 })
 
@@ -61,7 +73,7 @@ test('空阵、单边弃权与敌方镜像坐标', () => {
 
 test('星级、装备、阵型强化、觉醒和野怪倍率都进入初始属性', () => {
   assert.equal(starHp(3),3.24)
-  assert.equal(starPower(3),2.4)
+  assert.equal(starPower(3),2.25)
   const p=team([[0,18,[4,5],2,2],[21,6,[3]]],{augments:[AUGMENTS.find(a=>a.passive==='front').id]})
   const q=team([[0,18]],{power:.5})
   const [tank,carry,mob]=fight(p,q,77).frames[0].units
@@ -71,14 +83,20 @@ test('星级、装备、阵型强化、觉醒和野怪倍率都进入初始属�
   assert.equal(mob.maxHp,HEROES[18].hp/2)
 })
 
-test('64 种主动技能均能消耗法力、命中并记入施法统计', () => {
+test('63 名棋子的法力、被动、普攻计数和混沌能量分别结算', () => {
   for (const h of HEROES) {
     const r=fight(duel(h.id,[29,29,29]),dummy(),h.id+37)
     const cast=r.frames.find(f=>f.events.some(e=>e.from===0 && e.type==='cast'))
+    if([0,25].includes(h.id)) {
+      assert.equal(cast,undefined)
+      assert.equal(r.stats[0].casts,0)
+      assert.ok(r.stats[0].damage>0)
+      continue
+    }
     assert.ok(cast,h.skill)
-    assert.equal(r.frames[0].units[0].mana,h.mana)
+    assert.equal(r.frames[0].units[0].mana,h.id===60 ? 3 : h.mana)
     assert.ok(cast.units[0].mana < h.mana,h.skill)
-    assert.ok(cast.events.some(e=>e.from===0 && e.type==='hit' && e.amount>0),h.skill)
+    assert.ok(r.stats[0].damage>0,h.skill)
     assert.ok(r.stats[0].casts>0)
   }
 })
@@ -86,15 +104,15 @@ test('64 种主动技能均能消耗法力、命中并记入施法统计', () =>
 test('连线技能可穿透多名敌人，范围伤害与单体伤害目标不同', () => {
   // Positions 24, 18 and 11 lie on the ray from 31 through 24.
   const enemies=team([[3,31],[9,31],[16,31],[27,31]])
-  const line=fight(duel(31,[29,29]),enemies,1024)
-  const focus=fight(duel(0,[29,29]),enemies,1024)
+  const line=fight(duel(32,[29,29]),enemies,1024)
+  const focus=fight(duel(10,[29,29]),enemies,1024)
   const firstHits=r=>r.frames[1].events.filter(e=>e.type==='hit' && e.from===0)
   assert.equal(firstHits(line).length,3)
   assert.equal(firstHits(focus).length,1)
 })
 
 test('射程装备不会让近身范围技能在攻击距离外空放', () => {
-  const p=team([[2,4,[16,29,29]]])
+  const p=team([[2,1,[16,29,29]]])
   const q=team([[24,1,[38,38]]])
   const r=fight(p,q,359)
   const beforeCast=[]

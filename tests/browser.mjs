@@ -18,7 +18,7 @@ page.on('pageerror',e=>errors.push(e.message))
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
 page.on('requestfailed',req=>errors.push(req.url().slice(0,60)))
 page.on('request',req=>{if(/^https?:/.test(req.url()))errors.push('offline request: '+req.url())})
-const game=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yunhai.match.v1')))
+const game=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yunhai.match.s13.v1')))
 const profile=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yunhai.profile.v1')))
 const act=(a,i)=>page.locator('[data-a="'+a+'"]'+(i!=null?'[data-i="'+i+'"]':'')).first()
 const click=(a,i)=>act(a,i).click()
@@ -82,6 +82,18 @@ try{
   await snap('items')
   await page.locator('nav [data-tab=heroes]').click()
   await snap('heroes')
+  assert.equal(await page.locator('.yb-cards [data-unit]').count(),63)
+  await page.fill('.codex-library input[type=search]','船长')
+  assert.equal(await page.locator('.yb-cards [data-unit]').count(),1)
+  assert.match(await page.locator('.codex-library').textContent(),/烈焰之获[\s\S]*粘性炸弹/)
+  await page.click('[data-rank="3"]')
+  assert.match(await page.locator('.codex-library').textContent(),/290% AD/)
+  await page.click('nav [data-tab=traits]')
+  assert.equal(await page.locator('.yb-traits [data-trait]').count(),37)
+  await page.click('.yb-traits [data-trait="31"]')
+  assert.match(await page.locator('.codex-library').textContent(),/二星爆爆/)
+  await snap('traits')
+  await page.click('nav [data-tab=heroes]')
   await page.locator('[data-model]').first().click()
   await model.waitFor()
   await page.keyboard.press('Escape')
@@ -103,7 +115,7 @@ try{
   assert.equal((await profile()).gems,0)
   await click('skin',0);await click('close')
   await click('plans');await page.locator('[data-plan]').first().click()
-  assert.ok((await page.evaluate(()=>JSON.parse(localStorage.getItem('yunhai.plan.v1')))).length>=6)
+  assert.ok((await page.evaluate(()=>JSON.parse(localStorage.getItem('yunhai.plan.s13.v1')))).length>=6)
   await page.keyboard.press('Escape')
   await click('difficulty');await click('mode',0)
   await click('new')
@@ -188,8 +200,14 @@ try{
       }
       await click('choose',0)
     }
+    while ((await game())?.players[0].season.offers.length) {
+      const offer=(await game()).players[0].season.offers[0]
+      if (!seen.has(offer.kind)) await snap(offer.kind)
+      seen.add(offer.kind)
+      await click('season',offer.options.findIndex(o=>!o.cost))
+    }
     await page.evaluate(()=>{
-      const p=()=>JSON.parse(localStorage.getItem('yunhai.match.v1')).players[0]
+      const p=()=>JSON.parse(localStorage.getItem('yunhai.match.s13.v1')).players[0]
       const tap=selector=>document.querySelector(selector)?.click()
       const ui=(a,i)=>tap('[data-a="'+a+'"]'+(i==null?'':'[data-i="'+i+'"]'))
       for(let j=0;j<3 && p().gold>10 && p().level<9;j++)ui('xp')
@@ -240,17 +258,44 @@ try{
   assert.ok((await profile()).claimed.includes(0))
   await click('history')
   assert.equal(await page.locator('.past').count(),1)
-  await page.evaluate(()=>localStorage.setItem('yunhai.match.v1', JSON.stringify({players:[],phase:'prep'})))
+  await page.evaluate(()=>localStorage.setItem('yunhai.match.s13.v1', JSON.stringify({players:[],phase:'prep'})))
   await page.reload()
   assert.equal(await act('resume').count(),0)
   assert.equal(await act('new').count(),1)
+  // Load a late-game formation for a specific deployment and replay regression.
+  await click('new')
+  await page.evaluate(()=>{
+    const k='yunhai.match.s13.v1',g=JSON.parse(localStorage.getItem(k)),p=g.players[0]
+    p.board.fill(null)
+    p.bench.fill(null)
+    for (const [cell,id] of [[24,52],[4,43],[12,24],[23,6]]) {
+      p.board[cell]={id,uid:g.uid++,star:1,mutation:null,items:[]}
+    }
+    p.capacity=4
+    p.level=4
+    localStorage.setItem(k,JSON.stringify(g))
+  })
+  await page.reload()
+  await click('resume')
+  await click('cell',24)
+  await click('positionForge')
+  await click('forgeCell',22)
+  assert.equal((await game()).players[0].board[24].forgeCell,22)
+  await click('start')
+  const summons=(await game()).battle.frames[0].units.filter(u=>u.summon)
+  assert.equal(summons.find(u=>u.name==='海克斯科技锻炉').pos,50)
+  assert.ok(summons.some(u=>u.name==='赛恩'))
+  await page.waitForSelector('.combat-3d canvas')
+  await snap('forge')
+  await click('skip')
+  await click('next')
   // A genuine touch swipe over a packed inventory must not combine items.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   mobile.on('pageerror',e=>errors.push(e.message))
   await mobile.goto(pathToFileURL(build).href)
   await mobile.tap('[data-a=new]')
   await mobile.evaluate(()=>{
-    const k='yunhai.match.v1',g=JSON.parse(localStorage.getItem(k))
+    const k='yunhai.match.s13.v1',g=JSON.parse(localStorage.getItem(k))
     g.players[0].items=Array.from({length:18},(_,i)=>i%8)
     localStorage.setItem(k,JSON.stringify(g))
   })
