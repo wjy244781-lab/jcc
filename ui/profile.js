@@ -59,7 +59,7 @@ export function wallet(){
   return `<div class="wallet"><button title="云纹钱 · 可兑换棋盘" data-a="store">${coin}${user.gold.toLocaleString('en-US')}</button><button title="灵玉 · 模拟充值" data-a="pay">${crystal}${user.gems}<b>${icon('plus')}</b></button></div>`
 }
 export function lobby(active) {
-  const entries=[['heroes','弈子图鉴'],['plans','阵容搭配'],['history','对局战绩'],['quests','弈境成就'],['store','云海商阁']]
+  const entries=[['heroes','弈子图鉴'],['model','3D 赏鉴'],['plans','阵容搭配'],['history','对局战绩'],['quests','弈境成就'],['store','云海商阁']]
   const alert=feats.some(([,,field,n],i)=>!user.claimed.includes(i)&&progress(field)>=n)
   return `<section class="lobby">
     ${goldDef}<div class="vista"></div><div class="shade"></div>
@@ -78,7 +78,7 @@ export function lobby(active) {
         `<div class="mode">${btn('prev','前一个难度','left')}<button data-a="difficulty">${modes[user.difficulty]}<em>·</em>7 名人机</button>${btn('nextMode','下一个难度','right')}</div>`}
     </div>
     <nav class="nav">${entries.map(([k,t])=>`<button data-a="${k}" ${k==='quests'&&alert?'class="notice"':''}>${emblem(k)}<span>${t}</span></button>`).join('')}</nav>
-    <small class="version">单机版　v1.0.0</small>
+    <small class="version">单机版　v1.1.0</small>
   </section>`
 }
 export function history(){

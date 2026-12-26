@@ -1,4 +1,4 @@
-// The same atlas is used for the shop, library, tactician portraits and battlefield.
+// The same atlas is used for the shop, library, tactician portraits and collection strip.
 export function portrait(id, className='') {
   return `<span class="portrait sheet${id >> 4} ${className}" style="background-position:${id%4*100/3}% ${(id>>2)%4*100/3}%"></span>`
 }
@@ -45,6 +45,7 @@ export const crystal = '<span class="crystal" aria-hidden="true"></span>'
 
 // Inlaid gold emblems, hand drawn in a 64-unit design space.
 const emblems = {
+  model: '<path d="m32 3 24 13-24 14L8 16Z M6 20l23 14v26L6 46Zm52 0L35 34v26l23-14Z"/><path d="M32 10 20 16l12 7 12-7Zm17 20-7 10 7 5 5-10Z" stroke="none" fill="#23404b"/>',
   heroes: '<path d="M31 20Q20 12 6 15v32q14-3 25 5Zm2 0q11-8 25-5v32q-14-3-25 5Z" fill="#182e32" stroke-width="2.5"/><path d="M10 9q13 1 20 8v29q-7-7-20-6Zm44 0q-13 1-20 8v29q7-7 20-6Z"/><path stroke="#775229" stroke-width="1.6" fill="none" d="M15 17l10 4m-10 2 10 4m-10 2 8 3M39 33l5-13 5 8Z"/><path d="M27 48l5-6 5 6-5 8Z"/>',
   plans: '<path d="M31 5 17 15l15 10 15-10Zm-16 15L2 30l13 10 14-10Zm34 0L35 30l14 10 13-10ZM32 35 18 45l14 10 14-10Z"/><path fill="none" stroke-width="2" d="M3 37l29 23 29-23M9 21 25 9m30 12L39 9"/><path fill="#23363a" stroke="none" d="M32 11l-6 4 6 4 6-4ZM15 26l-6 4 6 4 6-4Zm34 0-6 4 6 4 6-4ZM32 41l-6 4 6 4 6-4Z"/>',
   history: '<path d="M17 10h30q0 24-12 29v8l10 4v4H19v-4l10-4v-8Q17 34 17 10Z"/><path d="M17 15H6q1 16 18 18m23-18h11q-1 16-18 18M14 7h36M15 58h34" stroke-width="3" fill="none"/><path fill="#634a2e" d="m32 15 6 9-6 9-6-9Z"/>',

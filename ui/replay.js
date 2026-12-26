@@ -1,4 +1,4 @@
-import { portrait } from './art.js'
+import { battleStage } from './stage.js'
 import { HEROES } from '../game/content.js'
 
 // Each faction has a different spell ink. Teams keep the same life-bar colors
@@ -15,7 +15,6 @@ function token(u) {
   const el = document.createElement('div')
   el.className = 'yh-token' + (u.side ? ' is-foe' : '')
   el.innerHTML = `<div class="yh-foot"></div>
-    <div class="yh-face">${portrait(u.id)}</div>
     <div class="yh-grade">${'★'.repeat(u.star)}</div>
     <div class="yh-gauge">
       <span><i class="yh-life"></i><i class="yh-protect"></i></span>
@@ -25,7 +24,7 @@ function token(u) {
   return {
     el, life:el.querySelector('.yh-life'), shield:el.querySelector('.yh-protect'),
     mana:el.querySelector('.yh-power'), gauge:el.querySelector('.yh-gauge'),
-    death:Infinity, lastHit:-2, lastAct:-2, motion:null, lastTransform:''
+    death:Infinity, lastHit:-2, lastAct:-2, motion:null, lastTransform:'',heading:u.side?.35:Math.PI-.35,turnedAt:-1
   }
 }
 
@@ -361,7 +360,12 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   const roster=root.children[1]
   const views=frames[0].units.map(token)
   for(const view of views) roster.append(view.el)
+  const miniatures=battleStage()
+  const layer=document.createElement('div')
+  layer.className='combat-3d'
+  root.insertBefore(layer,roster)
   el.replaceChildren(root)
+  miniatures.attach(layer)
 
   let width,height,d,points
   let clock=0, multiplier=rate(speed), last=null, index=0, applied=-1
@@ -399,6 +403,8 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     under.clearRect(0,0,width,height)
     over.clearRect(0,0,width,height)
     const frame=frames[index], next=frames[index+1]
+    const models=[]
+    const marginX=layer.offsetLeft,marginY=layer.offsetTop
     const step=motion && next ? smooth(clamp((clock-frame.t)/(next.t-frame.t))) : 0
     for(const u of frame.units) {
       const v=views[u.key], style=v.el.style
@@ -429,10 +435,6 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
           scale+=wave*(v.motion.cast?.11:.05)
         }
         const hit=1-clamp((clock-v.lastHit)/.195)
-        if(hit>0 || v.glowing) {
-          style.setProperty('--impact',String(hit*.5))
-          v.glowing=hit>0
-        }
         if(hit>0) x+=Math.sin(hit*8)*d*.037
       }
       if(dead) {
@@ -441,10 +443,28 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
         scale-=.6*fall
         turn=fall*.75*(u.side?1:-1)
       }
+      // Face the target on this attack, or the adjacent hex while walking.
+      const age=clock-v.lastAct
+      const aiming=v.motion&&age<.58
+      const target=aiming?points[v.motion.b]:b
+      const dx=target.x-a.x,dy=target.y-a.y
+      if(dx||dy){
+        const delta=Math.atan2(dx,dy)-v.heading
+        const dt=Math.max(0,clock-v.turnedAt)
+        v.heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(motion?1-Math.exp(-dt*24):1)
+      }
+      v.turnedAt=clock
+      const span=v.motion?.cast?.55:.41
+      const action=motion&&v.motion&&age<span?clamp(age/span):0
+      models.push({id:u.id,key:u.key,x:x-marginX,y:y+d*.56-marginY,
+        heading:v.heading,size:d*.816*(1+.044*(u.star-1)),tilt:.485,
+        time:motion?clock:0,phase:u.key*1.48,action,cast:!!(action&&v.motion?.cast),fall,stun:u.stun,
+        hit:motion?1-clamp((clock-v.lastHit)/.24):0,move:motion&&a!==b?1:0})
       const transform=`translate3d(${(x-d/2).toFixed(2)}px,${(y-d/2).toFixed(2)}px,0) scale(${scale}) rotate(${turn}rad)`
       if(v.lastTransform!==transform) { style.transform=transform; v.lastTransform=transform }
       if(!dead) conditions(over,u,x,y,d,motion?clock:0)
     }
+    miniatures.draw(models)
     applied=index
     for (const e of active) {
       const p=clamp((clock-e.start)/e.life), a=points[e.a], b=points[e.b]
@@ -468,9 +488,10 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
 
   function resize() {
     if(closed) return
+    miniatures.resize()
     width=Math.max(1,root.clientWidth)
     height=Math.max(1,root.clientHeight)
-    d=Math.max(2,Math.round(Math.min(height/8*.84,width/7.5*.79)/2)*2)
+    d=Math.max(2,Math.round(Math.min(height/8*.89,width/7.5*.679)/2)*2)
     root.style.setProperty('--piece',d+'px')
     points=Array.from({length:56},(_,i)=>{
       const row=Math.floor(i/7)
@@ -526,12 +547,6 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     motion(value) {
       if(closed || ended) return
       motion=Boolean(value)
-      if (!motion) {
-        for (const v of views) {
-          v.glowing=false
-          v.el.style.removeProperty('--impact')
-        }
-      }
       draw()
     },
     skip() {
@@ -547,6 +562,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       closed=true
       cancelAnimationFrame(raf)
       observer.disconnect()
+      miniatures.clear()
       root.remove()
     }
   }

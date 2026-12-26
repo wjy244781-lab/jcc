@@ -1,3 +1,4 @@
+import {openModel} from './showcase.js'
 import { HEROES, TRAITS, ITEMS, AUGMENTS, MUTATIONS, starHp, starPower, skillText, synergies } from '../game/content.js'
 import { ENCOUNTERS, POOL_SIZES, odds, xpNeed, recipe } from '../game/match.js'
 import { portrait, itemIcon, traitIcon, rarity } from './art.js'
@@ -121,6 +122,7 @@ function unitDetails(unit, rank) {
         </div>
       </div>
     </div>
+    <button data-model="${unit.id}" class="yb-action model-open">3D 赏鉴　·　旋转与试招</button>
     <div class="yb-row">${unit.traits.map(tag).join('')}</div>
     <dl class="yb-stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <h4>${unit.skill}</h4>
@@ -408,6 +410,7 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
     if (event.target === root || btn?.hasAttribute('data-close')) return close()
     if (!btn) return
     const d = btn.dataset
+    if ('model' in d) { openModel(+d.model);return }
     if ('tab' in d) {
       stack.length = 0
       open(d.tab)
@@ -455,6 +458,7 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
   })
 
   function keydown(event) {
+    if(document.querySelector('.showcase'))return
     event.stopPropagation()
     if (event.isComposing) return
     if (event.key === 'Escape') {

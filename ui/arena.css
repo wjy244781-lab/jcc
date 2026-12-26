@@ -20,23 +20,10 @@
 .hexrow:not(.enemy) .slot:is(:hover,.chosen,.over):before{background:#fff6bb}
 .hexrow:not(.enemy) .slot:is(:hover,.chosen,.over):after{background:#437f65}
 .hexrow .slot.occupied:after{opacity:.8}
-.token{width:var(--cell);height:var(--cell);position:relative;display:block;z-index:3;--team:#47edbf;pointer-events:none;filter:drop-shadow(0 .2em .2em #0009)}
-.token:before{content:"";position:absolute;inset:68% -7% -7%;background:radial-gradient(ellipse,#091c22 42%,var(--team) 56%,#102b30 64%,#7c4c26 69%,#fbdb8c 73%);border-radius:50%;box-shadow:0 2px 1px #431a0c,0 2px 7px #001}
-.face{position:absolute;inset:0;border-radius:50%;border:2px solid var(--rare);box-shadow:0 0 0 1px #071926}
-.red{--team:#ff6f64}
-.health{position:absolute;top:-11%;width:105%;left:-2.5%;height:11%;background:var(--team);border:1px solid #051f28;box-shadow:0 1px 0 #54a0ff;min-height:3px}
-.stars{position:absolute;bottom:-10%;left:0;right:0;line-height:1;color:#ffdf86;font-size:.88em;text-shadow:0 1px 2px #230e00,1px 0 1px #281500;letter-spacing:-.1em}
-.awakened{position:absolute;right:-12%;top:1%;color:white;text-shadow:0 0 6px #d878ff}
-.worn{position:absolute;top:4%;left:-30%;display:flex;flex-direction:column}
-.worn>span{width:calc(var(--cell)*.34);height:calc(var(--cell)*.34);display:block;font-size:.7em}
-.chosen .face,.tier3 .face{box-shadow:0 0 10px 2px #ffc454}
-.slot.chosen .token{transform:translateY(-8%) scale(1.1)}
 .bench{position:absolute;bottom:23%;height:9.6%;width:62%;left:19%;padding:.34em .6em;gap:.42em;background:linear-gradient(#102b2ecf,#071d24);border:1px solid #a58858;box-shadow:0 2px 0 #04151e,0 0 0 3px #10202860;border-radius:6px}
 .bench .slot{flex:1;border:1px solid #d3ba8052;background:#09212e85;border-radius:5px;box-shadow:inset 0 0 .7em #041921}
-.bench .slot:empty:before{content:"◇";font-size:1.4em;opacity:.16;color:var(--gold)}
+.bench .slot:not(.occupied):before{content:"◇";font-size:1.4em;opacity:.16;color:var(--gold)}
 .bench .over,.bench .chosen,.bench .slot:hover{border-color:#f2ce91;background:#173c40}
-.bench .health{display:none}
-.bench .token{--cell:min(5vw,6.6vh)}
 .glass{position:absolute;top:10.2%;bottom:23%;width:16.6%;display:flex;flex-direction:column;gap:.48em;background:linear-gradient(158deg,#0b2731ea,#071b24df);backdrop-filter:blur(10px);border:1px solid #e6cb8980;border-radius:7px;box-shadow:0 3px 17px #04182169;padding:.8em;scrollbar-width:thin}
 .leftbar{left:1.25%}.rightbar{right:1.25%}
 .leftbar .active-list,.bag,.unit-info,.itemsel,.ranks{overflow:auto;min-height:0}
@@ -228,8 +215,6 @@
  .operate{justify-content:flex-end;margin-top:.3em}
  .operate button{flex:0 0 8em}
  .bench{width:98%;left:1%;bottom:34%;height:6.5%;padding:.16em;gap:.15em}
- .bench .token{--cell:min(8.7vw,5vh)}
- .bench .worn{left:0}.bench .stars{bottom:0}
  .dock{height:28.2%;padding:.18em 1%;display:block}
  .eco{flex-direction:row;align-items:center;gap:.6em;position:absolute;top:1.8%;left:2%;width:96%;height:17%;justify-content:space-between}
  .eco button{height:94%;width:32%;padding:0 .55em;gap:.25em;font-size:1.08em}

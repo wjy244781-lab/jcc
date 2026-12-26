@@ -6,6 +6,13 @@ const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charse
 const port = Number(process.env.PORT || 4183)
 createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html'
+  if (/^vendor\/three\.(module|core)\.min\.js$/.test(path)) {
+    try {
+      const src = new URL('../node_modules/three/build/'+path.slice(7),import.meta.url)
+      const source = await readFile(src)
+      return res.writeHead(200, {'Content-Type':types['.js']}).end(source)
+    } catch { return res.writeHead(404).end() }
+  }
   if (!/^(index\.html|(ui|assets|game)\/[a-zA-Z0-9_.-]+)$/.test(path) || !types[extname(path)]) {
     res.writeHead(404).end()
     return

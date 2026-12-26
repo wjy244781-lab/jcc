@@ -10,17 +10,8 @@ export const unitAt=(p,k)=>k<28?p.board[k]:p.bench[k-28]
 const traitsText=h=>h.traits.map(i=>TRAITS[i].name).join(' · ')
 const all=p=>p.board.concat(p.bench)
 const gearIcon=i=>`<span title="${ITEMS[i].name}　${ITEMS[i].desc}">${itemIcon(i)}</span>`
-function token(u,enemy=false){
-  if(!u)return ''
-  const h=HEROES[u.id]
-  return `<span class="token ${enemy?'red':''} tier${u.star}" style="--rare:${rarity[h.cost-1]}">
-    <span class="face">${portrait(u.id)}</span>
-    <span class="health"></span><span class="stars">${stars(u.star)}</span>
-    ${u.mutation!=null?'<span class="awakened">✦</span>':''}
-    <span class="worn">${u.items.map(gearIcon).join('')}</span></span>`
-}
 function slot(k,u,selected,enemy=false){
-  return `<button class="slot ${u?'occupied':''} ${!enemy&&selected===k?'chosen':''}" data-a="${enemy?'foe':'cell'}" data-i="${k}" aria-label="${u?HEROES[u.id].name+' '+u.star+' 星':k>=28?'备战席 '+(k-27):'空位 '+(k+1)}" ${u?`title="${HEROES[u.id].name} · ${traitsText(HEROES[u.id])} · ${HEROES[u.id].skill}"`:''}>${token(u,enemy)}</button>`
+  return `<button class="slot ${u?'occupied':''} ${!enemy&&selected===k?'chosen':''}" data-a="${enemy?'foe':'cell'}" data-i="${k}" aria-label="${u?HEROES[u.id].name+' '+u.star+' 星':k>=28?'备战席 '+(k-27):'空位 '+(k+1)}" ${u?`title="${HEROES[u.id].name} · ${traitsText(HEROES[u.id])} · ${HEROES[u.id].skill}"`:''}>${u&&k<28?'<span class="piece-grip"></span>':''}</button>`
 }
 function field(g,selected,playing){
   let s=''
@@ -60,7 +51,7 @@ function details(u,k){
   const h=HEROES[u.id]
   return `<div class="unit-info">${btn('clear','取消选择','close')}<h3>${h.name} <small>${stars(u.star)}</small></h3>
   <small>${traitsText(h)}</small>
-  <div class="statsline">生命 ${Math.round(h.hp*starHp(u.star))}　攻击 ${Math.round(h.ad*starPower(u.star))}<br>射程 ${h.range}　攻速 ${h.as}</div>
+  <button class="soft view-model" data-a="model" data-i="${u.id}">${icon("eye")} 3D 赏鉴</button><div class="statsline">生命 ${Math.round(h.hp*starHp(u.star))}　攻击 ${Math.round(h.ad*starPower(u.star))}<br>射程 ${h.range}　攻速 ${h.as}</div>
   <button data-a="heroes" data-i="${u.id}" data-star="${u.star}" class="mint">${h.skill} ${icon('right')}</button>
   <p>${skillText(h,u.star)}</p>
   ${u.mutation!=null?`<button class="gold" data-a="mutations" data-i="${u.mutation}">✦ ${MUTATIONS[u.mutation].name}</button>`:''}
@@ -116,7 +107,7 @@ export function arena(g,selected=-1,item=-1){
       <button class="stage" data-a="timeline" title="查看本局历程"><strong>${g.stage}</strong><span>${battle?'战斗中':'备战中'}</span></button>
       <button class="opponent" ${g.pve?'data-a="monsters"':'data-a="scout" data-i="'+g.opponent+'"'}>${icon(g.pve?'gem':'fight')} ${esc(g.enemy?.name||'镜像对手')}${g.battle?.ghost?' · 镜像':''}</button>
       <div class="hud-end">${!battle?'<button data-a="arrange" class="suggest" title="根据当前棋子预览推荐站位">'+icon('card')+' <span>布阵建议</span></button>':''}${g.lastBattle?btn('report','上一轮战报','rank'):''}${btn('help','玩法说明','help')}${btn('settings','设置','gear')}</div></div>
-    ${field(g,selected,battle)}${sidebar(g,selected,item)}${ranking(g)}
+    ${field(g,selected,battle)}${battle?'':'<div class="prep-3d" aria-hidden="true"></div>'}${sidebar(g,selected,item)}${ranking(g)}
     ${battle?`<div class="controls"><b id="clock">0.0 s</b><button data-a="pause">${icon('pause')} 暂停</button><button data-a="speed">${user.speed}×</button><button data-a="skip">${icon('skip')} 跳过</button><div class="timer"><i></i></div></div>`:
     bench(p,selected)+market(g)}
     ${hint&&!battle?`<div class="hint">${hint}</div>`:''}
@@ -129,14 +120,14 @@ export function incomeInfo(p){
 }
 export function scout(p){
   return `<div class="summary"><span>等级 ${p.level}</span><span>${coin} ${p.gold}</span><span>${p.wins} 胜 ${p.losses} 负</span>${p.id>0?'<span>'+esc(p.style)+'</span>':''}</div>
-  <div class="formation">${p.board.map(u=>`<div>${u?`<button data-a="heroes" data-i="${u.id}" data-star="${u.star}" title="${HEROES[u.id].name} · ${u.items.map(x=>ITEMS[x].name).join(' ')}">${portrait(u.id)}<small>${stars(u.star)}</small></button>`:''}</div>`).join('')}</div>
+  <div class="formation">${p.board.map(u=>`<div>${u?`<button data-a="heroes" data-preview="${u.id}" data-i="${u.id}" data-star="${u.star}" title="${HEROES[u.id].name} · ${u.items.map(x=>ITEMS[x].name).join(' ')}"><small>${stars(u.star)}</small></button>`:''}</div>`).join('')}</div>
   <div class="traits-overview">${traitList(p)}</div><p>${p.augments.map(i=>AUGMENTS[i].name).join('　')}</p>`
 }
 export function choice(g,pos){
   const ch=g.choice,p=g.players[0],mut=ch.type==='mutation',aug=ch.type==='augment'
   if(!mut&&!aug) return ['云市选秀',`<p>按生命值从低到高选取，招募一名棋子并获得对应装备。满席时不能升星的棋子会折成金币。</p>
-    <div class="draft">${ch.options.map(({id,item},i)=>`<button class="selection" data-a="choose" data-i="${i}"><div>${portrait(id)}</div><strong style="color:${rarity[HEROES[id].cost-1]}">${HEROES[id].name}</strong>${gearIcon(item)}<small>${ITEMS[item].name}</small></button>`).join('')}</div>`]
-  return [mut?'天命觉醒':'选择强化',`${mut?`<p>先指定棋子，再选择本局永久生效的觉醒。</p><div class="targets">${all(p).map((u,k)=>u?`<button class="${k===pos?'chosen':''}" data-a="target" title="${HEROES[u.id].name}" data-i="${k}">${portrait(u.id)}<small>${stars(u.star)}</small></button>`:'').join('')}</div>`:'<p>从三项中选择一项，每项可免费重掷一次。</p>'}
+    <div class="draft">${ch.options.map(({id,item},i)=>`<button class="selection" data-a="choose" data-i="${i}"><div data-preview="${id}"></div><strong style="color:${rarity[HEROES[id].cost-1]}">${HEROES[id].name}</strong>${gearIcon(item)}<small>${ITEMS[item].name}</small></button>`).join('')}</div>`]
+  return [mut?'天命觉醒':'选择强化',`${mut?`<p>先指定棋子，再选择本局永久生效的觉醒。</p><div class="targets">${all(p).map((u,k)=>u?`<button class="${k===pos?'chosen':''}" data-a="target" data-preview="${u.id}" title="${HEROES[u.id].name}" data-i="${k}"><small>${stars(u.star)}</small></button>`:'').join('')}</div>`:'<p>从三项中选择一项，每项可免费重掷一次。</p>'}
   <div class="trio">${ch.options.map((id,i)=>{
     const opt=(mut?MUTATIONS:AUGMENTS)[id]
     return `<div><button class="selection" data-a="choose" data-i="${i}"><span>${traitIcon(id)}</span><strong>${opt.name}</strong><p>${opt.desc}</p></button>${aug?`<button class="soft" data-a="rerollChoice" data-i="${i}" ${ch.rerolled[i]?'disabled':''}>${icon('roll')} ${ch.rerolled[i]?'已重掷':'重掷'}</button>`:''}</div>`

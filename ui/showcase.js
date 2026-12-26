@@ -1,0 +1,139 @@
+import {exhibitStage} from './stage.js'
+import {palette} from './rig.js'
+import {icon,portrait,traitIcon,rarity} from './art.js'
+import {HEROES,TRAITS,skillText} from '../game/content.js'
+import {user} from './profile.js'
+
+const actions={idle:'待机',walk:'行走',attack:'普攻',skill:'施法'}
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+const button=(key,title,glyph)=>`<button class="ib" data-view="${key}" title="${title}" aria-label="${title}">${icon(glyph)}</button>`
+
+export function openModel(initial){
+  if(document.querySelector('.showcase'))return
+  const root=document.createElement('dialog')
+  root.className='showcase'
+  root.setAttribute('aria-label','弈子 3D 赏鉴')
+  root.innerHTML=`<div class="vista"></div><div class="mist"></div>
+    <header><button data-view="close" autofocus>${icon('back')} 返回</button><span>弈子赏鉴</span><small></small></header>
+    <div class="turntable">
+      <div class="orbit"></div><div class="plinth"></div>
+      <div class="doll"></div>
+      <span class="orbit-hint">拖动旋转　·　上下调整视角</span>
+    </div>
+    <div class="model-zoom">${button('plus','放大','plus')}${button('minus','缩小','minus')}${button('reset','恢复视角','roll')}</div>
+    <div class="bio"><div class="story"></div>
+      <div class="perform">${Object.entries(actions).map(([k,v])=>`<button data-view="${k}">${v}</button>`).join('')}</div>
+      <button data-view="spin">${icon('roll')} 自动旋转</button>
+    </div>
+    <footer>${button('prev','上一位','left')}<div class="reel">${HEROES.map(h=>`<button data-hero="${h.id}" style="--color:${rarity[h.cost-1]}" aria-label="${h.name}" title="${h.name}">${portrait(h.id)}</button>`).join('')}</div>${button('next','下一位','right')}</footer>`
+  document.body.append(root)
+  root.showModal()
+  const select=s=>root.querySelector(s)
+  const view=select('.turntable'),stage=exhibitStage()
+  stage.attach(select('.doll'))
+  let id,frame=0,angle,tilt,zoom,spin=false,hold=null,mode='idle',start=0,last=0
+  function paint(now){
+    const dt=Math.min(.1,(now-last)*.001)
+    last=now
+    if(spin)angle+=dt*.68
+    const w=stage.width,h=stage.height
+    const elapsed=(now-start)*.001
+    const attack=mode==='skill'||mode==='attack'
+    const action=attack?Math.min(1,elapsed%1.85/(mode==='skill'?1.15:.82)):0
+    const scale=Math.min(w*.385,h*.349)
+    const y=h*.856+scale*(zoom-1)*1.55
+    if(view.style.getPropertyValue('--foot')!==y+'px')view.style.setProperty('--foot',y+'px')
+    stage.draw([{id,key:0,x:w*.5,y,size:scale*zoom,heading:angle,tilt,action,
+      phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:mode==='skill'}])
+  }
+  function animate(t){
+    if((user.motion||mode!=='idle'||spin)&&!document.hidden&&t-last>(stage.renderer?16:55))paint(t)
+    frame=requestAnimationFrame(animate)
+  }
+  function controls(){
+    select('[data-view=spin]').setAttribute('aria-pressed',String(spin))
+    for(const el of root.querySelectorAll('.perform button'))el.setAttribute('aria-pressed',el.dataset.view===mode?'true':'false')
+    select('.orbit-hint').hidden=zoom>1.02
+    select('[data-view=plus]').disabled=zoom>=1.85
+    select('[data-view=minus]').disabled=zoom<=.66
+    paint(performance.now())
+  }
+  function reset(){
+    angle=-.31;tilt=.115;zoom=1;spin=false
+    controls()
+  }
+  function change(next){
+    id=(next+HEROES.length)%HEROES.length
+    const hero=HEROES[id],style=palette(id)
+    root.style.setProperty('--gem',style.gem)
+    root.style.setProperty('--tone',style.primary)
+    select('header small').textContent=String(id+1).padStart(2,'0')+' / '+HEROES.length
+    select('.story').innerHTML=`<div class="model-name"><h2>${hero.name}</h2><b style="color:${rarity[hero.cost-1]}">${hero.cost} 费</b></div>
+      <div class="faction">${hero.traits.map(i=>`<span>${traitIcon(i)} ${TRAITS[i].name}</span>`).join('')}</div>
+      <h3>${icon('gem')} ${hero.skill}</h3><p>${skillText(hero,1)}</p>`
+    select('[aria-current]')?.removeAttribute('aria-current')
+    const active=select('[data-hero="'+id+'"]')
+    active.setAttribute('aria-current','true')
+    centerHero()
+    start=performance.now()
+    paint(start)
+  }
+  function centerHero(){
+    const active=select('[aria-current]'),reel=select('.reel')
+    reel.scrollLeft=active.offsetLeft+(active.offsetWidth-reel.clientWidth)/2
+  }
+  function magnify(step){
+    zoom=clamp(zoom+step,.66,1.85)
+    controls()
+  }
+  function key(e){
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault()
+      change(id+(e.key==='ArrowLeft'?-1:1))
+    }
+  }
+  root.addEventListener('click',e=>{
+    e.stopPropagation()
+    const b=e.target.closest('button')
+    if(!b)return
+    const k=b.dataset.view
+    if('hero' in b.dataset)return change(+b.dataset.hero)
+    if(k==='close')return root.close()
+    if(k==='prev'||k==='next')return change(id+(k==='prev'?-1:1))
+    if(k==='reset')return reset()
+    if(k==='plus'||k==='minus')return magnify(k==='plus'?.17:-.17)
+    if(k==='spin')spin=!spin
+    if(k in actions){mode=k;start=performance.now()}
+    controls()
+  })
+  select('.reel').addEventListener('wheel',e=>{
+    if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();e.currentTarget.scrollLeft+=e.deltaY}
+  },{passive:false})
+  view.onpointerdown=e=>{
+    if(hold||e.button!==0)return
+    view.setPointerCapture(e.pointerId)
+    hold={x:e.clientX,y:e.clientY,angle,tilt,pointer:e.pointerId}
+    spin=false;controls()
+  }
+  view.onpointermove=e=>{
+    if(hold?.pointer!==e.pointerId)return
+    angle=hold.angle+(e.clientX-hold.x)*.013
+    tilt=clamp(hold.tilt-(e.clientY-hold.y)*.005,0,.73)
+    paint(performance.now())
+  }
+  view.onlostpointercapture=()=>{hold=null}
+  view.addEventListener('wheel',e=>{e.preventDefault();magnify(-Math.sign(e.deltaY)*.09)},{passive:false})
+  const resize=new ResizeObserver(()=>{stage.resize();centerHero();paint(performance.now())})
+  resize.observe(view)
+  window.addEventListener('keydown',key,true)
+  root.addEventListener('close',()=>{
+    cancelAnimationFrame(frame)
+    window.removeEventListener('keydown',key,true)
+    resize.disconnect()
+    stage.clear()
+    root.remove()
+  },{once:true})
+  id=HEROES[initial]?initial:11
+  reset();change(id)
+  frame=requestAnimationFrame(animate)
+}

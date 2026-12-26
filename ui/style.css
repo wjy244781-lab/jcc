@@ -82,7 +82,7 @@ h1 b{position:absolute;right:-.92em;top:54%;background:#b63324;border:1px solid 
 .mode button{letter-spacing:.13em;text-shadow:inherit}.mode .ib{color:#f5d59f}
 .nav{position:absolute;bottom:3.9%;left:50%;transform:translateX(-50%);justify-content:center;width:max-content;padding-top:1.5em;font-size:var(--unit);filter:drop-shadow(0 2px 4px #001b20)}
 .nav:before{content:"";position:absolute;top:0;left:-9%;width:118%;height:1px;background:linear-gradient(90deg,transparent,#cba768a8 23%,#ffe9b5b0 50%,#cba768a8 77%,transparent)}
-.nav button{font:600 1.32em var(--serif);letter-spacing:.08em;position:relative;justify-content:center;gap:.78em;min-width:12.6em;color:#fae6be;text-shadow:0 1px 2px #02191e}
+.nav button{font:600 1.32em var(--serif);letter-spacing:.08em;position:relative;justify-content:center;gap:.78em;min-width:10.9em;color:#fae6be;text-shadow:0 1px 2px #02191e}
 .nav button+button:before{content:"";width:1px;height:70%;background:linear-gradient(transparent,#dabd7d,transparent);position:absolute;left:0}
 .emblem{width:2.25em;height:2.25em;filter:drop-shadow(0 2px 2px #1e170b)}
 .nav button:hover:not(:disabled){transform:translateY(-4px);color:#fff8e7}
@@ -139,7 +139,7 @@ body.reduced .motes{display:none}
  .vista{background-position:62% 50%}
  .hero{font-size:1.38vw;left:9%}
  .shade{background:linear-gradient(0deg,#03191ff7,transparent 35%,transparent 86%,#03181e98),linear-gradient(90deg,#051f28bf,transparent 80%)}
- .nav{font-size:1.35vw}.nav button{min-width:10.6em;flex-direction:column;gap:.36em}
+ .nav{font-size:1.35vw}.nav button{min-width:8.95em;flex-direction:column;gap:.36em}
 }
 @media(max-aspect-ratio:4/5){
  .vista{background-position:76% top;background-size:auto 72%}
@@ -148,7 +148,7 @@ body.reduced .motes{display:none}
  .wallet{gap:.36em}.wallet button{min-width:0;padding:0 .4em;font-size:.93em}
  .head{padding:2.5vh 3vw 0}.player{font-size:.9em;gap:.58em}.tools{gap:0}.tools .ib{font-size:1em}
  .tools .sep,.tools [data-a=mute]{display:none}
- .nav{font-size:1.78vw;bottom:5.2%}.nav button{min-width:8em;font-size:1.32em}
+ .nav{font-size:1.78vw;bottom:5.2%}.nav button{min-width:6.85em;font-size:1.32em}
  .packs,.themes{grid-template-columns:repeat(2,1fr)}
  .feat,.past{gap:.5em}.past{flex-wrap:wrap}.past .squad{order:3;flex-basis:100%}
  .feat>.ic{display:none}.panel{padding:1em}.panel input[type=range]{width:32%}

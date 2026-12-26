@@ -1,8 +1,10 @@
+import {deployModels,dragModel,previewModels} from './deployment.js'
+import {openModel} from './showcase.js'
 import {validSave} from '../game/save.js'
 import { HEROES } from '../game/content.js'
 import { createMatch, act, sellValue } from '../game/match.js'
 import { autoSlot, suggestedTeam } from '../game/ai.js'
-import { icon, portrait, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
+import { icon, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
 import { openLibrary, getPlan } from './library.js'
 import { lobby, user, modes, readSave, writeSave, saveUser, record, themes, packs, btn, profile, history, quests, claim, store, payments } from './profile.js'
 import { arena, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
@@ -15,7 +17,7 @@ const key='yunhai.match.v1'
 let saved=readSave(key),g=null,selected=-1,item=-1,hover=-1,focusPos=-1,drag=null,ignoreClick=0
 let replay=null,paused=false,timer,confirmAction,backAction,metric='damage',side=0
 const me=()=>g?.players[0]
-const active=()=>g?.phase==='prep'&&!overlay.firstChild&&!$('.codex-library')
+const active=()=>g?.phase==='prep'&&!overlay.firstChild&&!$('.codex-library,.showcase')
 const myUnits=()=>me().board.concat(me().bench)
 function toast(msg) {
   const box=$('#toast')
@@ -32,8 +34,10 @@ function cache(){
 function render(){
   document.body.classList.toggle('reduced',!user.motion)
   app.innerHTML=g?arena(g,selected,item):lobby(saved)
+  deployModels(g,selected)
 }
 function hide(){
+  previewModels(null)
   overlay.replaceChildren()
   confirmAction=backAction=null
   replay?.pause(paused)
@@ -49,6 +53,7 @@ function panel(title,body,{wide=false,back=null,locked=false}={}){
   backAction=back
   overlay.innerHTML=`<div class="veil" data-locked="${locked}"><section role="dialog" aria-modal="true" aria-label="${esc(title)}" class="panel ${wide?'wide':''}">
   <div class="panel-head"><h2>${esc(title)}</h2>${locked?btn('leave','存档并返回大厅','home'):btn('close','关闭','close')}</div>${body}</section></div>`
+  previewModels(overlay.querySelector('.formation,.draft,.targets'))
 }
 function confirm(title,body,action,label='确定',back=null){
   confirmAction=action
@@ -205,6 +210,7 @@ function action(a,i,el){
       },'模拟充值',pay)
     }
     case 'cell':return cell(i)
+    case 'model':return openModel(i)
     case 'foe':return inspect(a,i)
     case 'timeline':return panel('回合一览',timeline(g),{back:g.phase==='end'?end:null})
     case 'arrange':{
@@ -293,7 +299,7 @@ app.addEventListener('pointerover',e=>{
 })
 app.addEventListener('pointerleave',()=>{hover=-1})
 document.addEventListener('keydown',e=>{
-  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||$('.codex-library'))return
+  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||$('.codex-library,.showcase'))return
   if(e.key==='Escape'){
     if(overlay.firstChild){if($('.veil').dataset.locked!=='true')close();return}
     if(selected>=0||item>=0){clear();return render()}
@@ -313,7 +319,7 @@ app.addEventListener('pointerdown',e=>{
   const gear=el.dataset.a==='gear',k=+el.dataset.i,u=unitAt(me(),k)
   if(gear&&e.pointerType==='touch')return
   if(!gear&&!u)return
-  drag={gear,k,x:e.clientX,y:e.clientY,pointer:e.pointerId,art:gear?itemIcon(me().items[k]):portrait(u.id)}
+  drag={gear,k,x:e.clientX,y:e.clientY,pointer:e.pointerId,art:gear?itemIcon(me().items[k]):''}
 })
 document.addEventListener('pointermove',e=>{
   if(!drag||drag.pointer!==e.pointerId)return
@@ -321,10 +327,12 @@ document.addEventListener('pointermove',e=>{
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
     drag.el=document.createElement('div');drag.el.className='ghost';drag.el.innerHTML=drag.art;document.body.append(drag.el)
     if(!drag.gear){
+      drag.el.hidden=true
       $('.arena').classList.add('dragging')
       $('.drop-sell').textContent='出售 '+HEROES[unitAt(me(),drag.k).id].name+' · '+sellValue(unitAt(me(),drag.k))+' 金币'
     }
   }
+  if(!drag.gear)dragModel(drag.k,e.clientX,e.clientY)
   drag.el.style.left=e.clientX+'px';drag.el.style.top=e.clientY+'px'
   $('.slot.over')?.classList.remove('over')
   document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-a=cell]')?.classList.add('over')
@@ -334,6 +342,7 @@ function drop(e){
   const d=drag;drag=null
   if(!d.el)return
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-a]')
+  if(!d.gear)dragModel(null)
   d.el.remove();$('.arena')?.classList.remove('dragging');$('.slot.over')?.classList.remove('over')
   ignoreClick=performance.now()+80
   if(!active()||!target||e.type==='pointercancel')return
