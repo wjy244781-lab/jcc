@@ -1,6 +1,8 @@
 import { actorId } from './appearance.js'
 import { battleStage } from './stage.js'
 import { HEROES } from '../game/content.js'
+import { headHeight,overheadItems } from './nameplate.js'
+import { walks,walkPose } from './stride.js'
 
 import { castCue, spellStyle } from './incantations.js'
 import { drawSpell, drawProc } from './spell-fx.js'
@@ -16,13 +18,16 @@ function token(u) {
   el.className = 'yh-token' + (u.side ? ' is-foe' : '')
   el.innerHTML = `<div class="yh-foot"></div>
     <div class="yh-grade">${'★'.repeat(u.star)}</div>
+    <div class="yh-loadout"><div class="piece-items">${overheadItems(u.items)}</div>
     <div class="yh-gauge">
-      <span><i class="yh-life"></i><i class="yh-protect"></i></span>
+      <span><i class="yh-trail"></i><i class="yh-life"></i><i class="yh-protect"></i></span>
       <span><i class="yh-power"></i></span>
-    </div>
+    </div></div>
     ${u.mutation!=null?'<i class="yh-awake"></i>':''}`
   return {
-    el, life:el.querySelector('.yh-life'), shield:el.querySelector('.yh-protect'),
+    el, life:el.querySelector('.yh-life'), shield:el.querySelector('.yh-protect'), trail:el.querySelector('.yh-trail'),
+    loadout:el.querySelector('.yh-loadout'),height:headHeight(actorId(u)),segment:0,
+    items:el.querySelector('.piece-items'),itemKey:u.items.join(','),
     mana:el.querySelector('.yh-power'), gauge:el.querySelector('.yh-gauge'),
     death:Infinity, lastHit:-2, lastAct:-2, motion:null, lastTransform:'',heading:u.side?.35:Math.PI-.35,turnedAt:-1
   }
@@ -48,7 +53,7 @@ export function compile(frames) {
         cues.push(castCue(f,e,n))
       }else if (e.type === 'attack') {
         const windup=e.proc ? .185 : .145
-        cues.push({...args,type:'strike',proc:e.proc,targets:e.targets,start:f.t-windup,life:windup+(e.proc?.275:.16),windup})
+        cues.push({...args,type:'strike',proc:e.proc,attackNo:e.attackNo,targets:e.targets,start:f.t-windup,life:windup+(e.proc?.275:.16),windup})
       }else if(e.type==='death') {
         cues.push({...args,type:'death',start:f.t,life:.58})
       }else if(['hit','shield','heal'].includes(e.type)) {
@@ -74,7 +79,16 @@ export function compile(frames) {
     }
     cues.push(...numbers.values(),...passives.values())
   }
-  return cues.sort((a,b)=>a.start-b.start)
+  cues.sort((a,b)=>a.start-b.start)
+  const previous=new Map()
+  for(const e of cues){
+    if(e.type!=='cast'&&e.type!=='strike')continue
+    const last=previous.get(e.from)
+    if(last)last.span=Math.min(last.span,e.start-last.start)
+    e.span=e.type==='cast'?e.life*.77:e.windup/.395
+    previous.set(e.from,e)
+  }
+  return cues
 }
 
 function disc(c,x,y,r,color) {
@@ -286,7 +300,7 @@ function conditions(c,u,x,y,d,t) {
   }
 }
 
-export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,sound}={}) {
+export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,sound,onSalvo}={}) {
   const frames=battle.frames
   const end=battle.duration
   const root=document.createElement('div')
@@ -298,8 +312,10 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   const labels=root.lastElementChild.getContext('2d')
   const roster=root.children[1]
   // 召唤单位可能在战斗中途出现，预建所有槽位，首次出场前保持隐藏。
+  const paths=walks(frames)
   const views=frames.at(-1).units.map(u=>{
     const view=token(u)
+    view.path=paths[u.key]
     view.el.hidden=true
     if (!u.maxMana) view.mana.parentElement.hidden=true
     if (u.summon) view.el.querySelector('.yh-grade').textContent=u.name
@@ -319,6 +335,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   let paused=false, closed=false, ended=false, raf=0, lastTick=-1, audioAt=-1
   const cues=compile(frames)
   const tail=cues.reduce((endDelay,e)=>e.type==='cast'?Math.max(endDelay,e.start+e.life-end):endDelay,.55)
+  let salvoTime=null
   const active=[]
   let cueIndex=0
 
@@ -354,9 +371,8 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     if(updateModels)under.clearRect(-padX,-padY,width+2*padX,height+2*padY)
     over.clearRect(-padX,-padY,width+2*padX,height+2*padY)
     labels.clearRect(0,0,width,height)
-    const frame=frames[index], next=frames[index+1]
+    const frame=frames[index]
     const models=[],poses=[]
-    const step=motion && next ? smooth(clamp((clock-frame.t)/(next.t-frame.t))) : 0
     for(const u of frame.units) {
       if(!updateModels){
         const {x,y}=points[u.pos]
@@ -369,28 +385,38 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       if (fall===1 || (dead && v.death===Infinity)) { v.el.hidden=true; continue }
       v.el.hidden=false
       if(index!==applied) {
+        const key=u.items.join(',')
+        if(key!==v.itemKey){
+          v.itemKey=key
+          v.items.innerHTML=overheadItems(u.items)
+          if(motion&&applied>=0)v.loadout.classList.add('refit')
+        }
         style.opacity=String(1-fall)
         const capacity=Math.max(u.maxHp,u.hp+u.shield)
-        v.life.style.transform='scaleX('+u.hp/capacity+')'
-        v.shield.style.transform='scaleX('+u.shield/capacity+')'
+        const life=clamp(u.hp/capacity)
+        v.life.style.transform='scaleX('+life+')'
+        v.trail.style.transform=v.life.style.transform
+        v.shield.style.transform='translateX('+life*100+'%) scaleX('+u.shield/capacity+')'
         v.mana.style.transform='scaleX('+u.mana/Math.max(1,u.maxMana)+')'
         v.gauge.hidden=dead
         v.el.classList.toggle('is-stunned',u.stun)
         style.zIndex=String(10+Math.floor(u.pos/7))
       }
-      const a=points[u.pos], b=next ? points[next.units[u.key].pos] : a
-      let x=mix(a.x,b.x,step), y=mix(a.y,b.y,step)
+      const a=points[u.pos]
+      const walk=motion?walkPose(v,u,clock,points):{...a,move:0,target:a}
+      let {x,y}=walk
       let scale=1, turn=0
+      const age=clock-v.lastAct
+      const action=motion&&v.motion&&age<v.motion.span?clamp(age/v.motion.span):0
       if (motion) {
-        if (a!==b) y-=Math.sin(Math.PI*step)*d*.105
-        const k=(clock-v.lastAct)/.32
-        if(k<1 && v.motion) {
-          const target=points[v.motion.b], wave=Math.sin(k*Math.PI)
+        if(walk.jump)y-=walk.jump*d*.295
+        if(action) {
+          const wave=smooth(clamp((action-.18)/.22))*(1-smooth(clamp((action-.4)/.6)))
+          const target=points[v.motion.b]
           const angle=Math.atan2(target.y-y,target.x-x)
           const lunge=u.back||HEROES[u.id].range>1?.052:.173
           x+=Math.cos(angle)*wave*d*lunge
           y+=Math.sin(angle)*wave*d*lunge
-          scale+=wave*(casting?.11:.05)
         }
         const hit=1-clamp((clock-v.lastHit)/.195)
         if(hit>0) x+=Math.sin(hit*8)*d*.037
@@ -402,22 +428,27 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
         turn=fall*.75*(u.side?1:-1)
       }
       // Face the target on this attack, or the adjacent hex while walking.
-      const age=clock-v.lastAct
-      const aiming=v.motion&&age<.58
-      const target=aiming?points[v.motion.b]:b
+      const aiming=v.motion&&age<v.motion.span
+      const target=aiming?points[v.motion.b]:walk.target
       const dx=target.x-a.x,dy=target.y-a.y
       if(dx||dy){
         const delta=Math.atan2(dx,dy)-v.heading
-        const dt=Math.max(0,clock-v.turnedAt)
-        v.heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(motion?1-Math.exp(-dt*24):1)
+        const dt=Math.min(.095,Math.max(0,clock-v.turnedAt))
+        v.heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(motion?1-Math.exp(-dt*16):1)
       }
       v.turnedAt=clock
-      const span=casting?v.motion.life*.78:.41
-      const action=motion&&v.motion&&age<span?clamp(age/span):0
+      const size=d*.867*(u.mutation===33?1.23:1)*(1+.044*(u.star-1))
+      v.loadout.hidden=dead
+      const bottom=size*v.height-.06*d
+      if(v.bottom!==bottom){
+        v.bottom=bottom
+        v.loadout.style.bottom=bottom+'px'
+      }
+      v.loadout.classList.toggle('first-row',y<1.18*d)
       models.push({id:actorId(u),key:u.key,x:x-marginX,y:y+d*.56-marginY,
-        heading:v.heading,size:d*.816*(u.mutation===33?1.23:1)*(1+.044*(u.star-1)),tilt:.485,
+        heading:v.heading,size,tilt:.415,offHand:v.motion?.attackNo%2===0,
         time:motion?clock:0,phase:u.key*1.48,action,cast:!!(action&&casting),castTint:casting?v.motion.ink:null,fall,stun:u.stun,
-        hit:motion?1-clamp((clock-v.lastHit)/.24):0,move:motion&&a!==b?1:0})
+        hit:motion?(1-clamp((clock-v.lastHit)/.245))**2:0,move:walk.move,gait:walk.gait})
       if(!dead)poses[u.key]={x,y}
       const transform=`translate3d(${(x-d/2).toFixed(2)}px,${(y-d/2).toFixed(2)}px,0) scale(${scale}) rotate(${turn}rad)`
       if(v.lastTransform!==transform) { style.transform=transform; v.lastTransform=transform }
@@ -501,8 +532,17 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       raf=requestAnimationFrame(advance)
       return
     }
-    if(last!=null) clock+=Math.min(.15,(now-last)/1000)*multiplier
+    const dt=last==null?0:Math.min(.15,(now-last)/1000)
     last=now
+    if(salvoTime!=null){
+      salvoTime+=dt*Math.min(multiplier,1.65)
+      const p=motion?clamp(salvoTime/1.43):1
+      onSalvo(p,!motion)
+      if(p>=1)finish()
+      else raf=requestAnimationFrame(advance)
+      return
+    }
+    clock+=dt*multiplier
     while(index+1<frames.length && frames[index+1].t<=clock) index++
     effects(now)
     draw()
@@ -511,7 +551,12 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       onTick?.(t,frames[index].units)
       lastTick=t
     }
-    if(clock>=end+(motion?tail:.18)) finish()
+    if(clock>=end+(motion?tail:.18)){
+      if(!onSalvo)return finish()
+      salvoTime=0
+      onSalvo(0,!motion)
+      raf=requestAnimationFrame(advance)
+    }
     else if(!closed && !paused && !ended) raf=requestAnimationFrame(advance)
   }
 
@@ -540,6 +585,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       for(const u of frames[index].units) if(!u.hp) views[u.key].death=end
       active.length=0
       draw(true)
+      onSalvo?.(1,true)
       finish()
     },
     destroy() {

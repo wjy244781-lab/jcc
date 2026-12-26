@@ -240,7 +240,8 @@ export class AugmentRules {
         const v=B.shuffle(B.teams[1-b.side].filter(u=>living(u)&&u.items.length<3))[0]
         if(v){
           const id={hp:38,ad:8,ap:23}[role(v)]
-          v.items.push(id)
+          // Earlier replay snapshots retain the equipment worn before this kill.
+          v.items=[...v.items,id]
           const s=ITEMS[id].stats
           life(v,s.hp||0);v.bonusAd+=s.bonusAd||0;v.ap+=s.ap||0
         }

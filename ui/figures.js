@@ -1,4 +1,5 @@
 import {forge} from './relics.js'
+import {hareId,poseHare,sculptHare} from './spirit.js'
 import * as T from 'three'
 import {createRig,palette,pose} from './rig.js'
 import {sculptBody} from './sculpt.js'
@@ -28,9 +29,10 @@ export function modelData(id) {
     cache.set(id,data)
     return data
   }
-  const p=palette(id), r=createRig()
+  const p=palette(id), r=createRig(id)
   let type='magic'
-  if (id===64) forge(r,p)
+  if(id===hareId||id===hareId+1)sculptHare(r,p)
+  else if (id===64) forge(r,p)
   else {
     sculptBody(r,p)
     sculptHead(r,p)
@@ -53,11 +55,14 @@ export function modelData(id) {
   const xyz=new Float32Array(3*n),orient=new Int16Array(3*n),joints=new Uint8Array(n)
   const rgb=new Uint8Array(4*n),tri=n>65535?new Uint32Array(count):new Uint16Array(count)
   const vec=new T.Vector3(),norm=new T.Matrix3(),gold=new T.Color(p.gold)
+  const gem=new T.Color(p.gem),skin=new T.Color(p.skin),hair=new T.Color(p.hair)
   let vi=0,ii=0
   for(const {g,joint,matrix,color} of parts){
     const {position,normal}=g.attributes
     const srgb=color.clone().convertLinearToSRGB()
-    const metal=color.equals(gold)||srgb.r>.79&&srgb.g>.46&&srgb.b<srgb.g*.74?1:0
+    // The fourth byte indexes material response, independent of brightness.
+    const finish=color.equals(gem)?255:color.equals(skin)?62:color.equals(hair)?124:
+      color.equals(gold)||srgb.r>.79&&srgb.g>.46&&srgb.b<srgb.g*.74?188:0
     norm.getNormalMatrix(matrix)
     const offset=vi
     for(let i=0;i<position.count;i++,vi++){
@@ -70,7 +75,7 @@ export function modelData(id) {
       rgb[vi*4]=Math.round(srgb.r*255)
       rgb[vi*4+1]=Math.round(srgb.g*255)
       rgb[vi*4+2]=Math.round(srgb.b*255)
-      rgb[vi*4+3]=metal*255
+      rgb[vi*4+3]=finish
     }
     if(g.index)for(const i of g.index.array)tri[ii++]=offset+i
     else for(let i=0;i<position.count;i++)tri[ii++]=offset+i
@@ -88,7 +93,7 @@ export function modelData(id) {
 }
 
 const vertexShader=`
-uniform mat4 bones[14];
+uniform mat4 bones[15];
 attribute float joint;
 attribute vec4 paint;
 varying vec4 dye;
@@ -143,21 +148,29 @@ void main(){
   #ifdef EXHIBIT
     direct=visibility(sun);
   #endif
-  float sky=smoothstep(-.28,.35,sun);
-  float edge=pow(1.-N.z,3.);
+  float sky=smoothstep(-.29,.39,sun);
+  float edge=pow(1.-N.z,2.65);
   float spec=max(0.,dot(N,normalize(light+vec3(0.,0.,1.))));
-  float metal=dye.a;
-  vec3 shade=mix(vec3(.58,.58,.74),vec3(.93,.91,.87),sky)+max(0.,sun)*vec3(.25,.22,.21);
+  float metal=1.-step(.1,abs(dye.a-.74));
+  float crystal=step(.95,dye.a);
+  float skin=1.-step(.1,abs(dye.a-.24));
+  float hair=1.-step(.1,abs(dye.a-.49));
+  vec3 shade=mix(vec3(.50,.52,.69),vec3(.91,.89,.87),sky)+max(0.,sun)*vec3(.24,.23,.18);
+  shade+=skin*vec3(.16,.067,.04)*(1.-sky);
   vec3 ink=dye.rgb*shade;
-  ink+=vec3(.12,.13,.14)*pow(spec,18.)+metal*vec3(.75,.64,.42)*pow(spec,34.);
+  float sheen=pow(max(0.,1.-abs(N.y-.41)),8.)*hair;
+  ink+=vec3(.09,.1,.12)*(pow(spec,19.)+.8*sheen);
+  ink+=metal*(vec3(.83,.73,.49)*pow(spec,32.)+dye.rgb*.22*smoothstep(.1,.25,N.y));
   #ifdef EXHIBIT
-    ink*=mix(vec3(.69,.64,.75),vec3(.951,.961,.978),direct);
+    ink*=mix(vec3(.61,.6,.73),vec3(1.),direct);
     ink+=.14*vec3(.6,.87,1.)*max(0.,-N.x-N.z*.86)*(.9+edge);
   #endif
-  ink+=vec3(.23,.19,.12)*smoothstep(.56,.82,N.x+N.y*.5)*(.5+metal*.6);
+  ink+=vec3(.26,.18,.094)*smoothstep(.56,.82,N.x+N.y*.5)*(.5+metal*.6);
+  ink+=vec3(.078,.14,.21)*smoothstep(.51,.95,-N.x-N.z*.6);
   ink*=.77+.23*smoothstep(-.05,1.12,altitude);
-  ink+=edge*(vec3(.14,.19,.22)+accent*(highlight*.56+charge*.7));
-  ink+=charge*.16*accent+flash*vec3(.55,.44,.35);
+  ink+=edge*(vec3(.084,.13,.17)+accent*(highlight*.56+charge*.7));
+  ink+=crystal*(dye.rgb*.45+vec3(.31)*pow(spec,5.));
+  ink+=charge*.16*accent+flash*vec3(.58,.31,.25);
   ink=mix(ink,vec3(dot(ink,vec3(.3,.6,.1))),muted);
   gl_FragColor=vec4(ink,1.);
 }`
@@ -168,7 +181,7 @@ export class Figurine {
     users.set(geo,(users.get(geo)||0)+1)
     this.p=p
     this.type=type
-    this.rig=createRig()
+    this.rig=createRig(id)
     const material=new T.ShaderMaterial({
       vertexShader,fragmentShader,side:T.DoubleSide,
       defines:studio?{EXHIBIT:1}:{},
@@ -190,7 +203,8 @@ export class Figurine {
   set(state,width,height){
     const {mesh,p,type,rig}=this
     const {x,y,tilt=.46,heading=0,size,selected,hit,action,cast,stun,fall=0}=state
-    pose(rig,p,type,state)
+    if(p.hero===hareId||p.hero===hareId+1)poseHare(rig,state)
+    else pose(rig,p,type,state)
     rig.root.updateMatrixWorld(true)
     const u=mesh.material.uniforms
     u.flash.value=hit||0

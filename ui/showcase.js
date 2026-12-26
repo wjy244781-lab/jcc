@@ -47,13 +47,14 @@ export function openModel(initial,art=false){
     if(spin)angle+=dt*.68
     const w=stage.width,h=stage.height
     const elapsed=Math.max(0,(now-start)*.001)
-    const scale=Math.min(w*.385,h*.349)
+    const attacking=mode==='attack'||mode==='skill'
+    const scale=attacking?Math.min(w*.31,h*.317):Math.min(w*.35,h*(id===60?.328:.349))
     const y=h*.856+scale*(zoom-1)*1.55
     const spell=preview({id,mode,elapsed,w,h,y,angle,size:scale*zoom})
     const action=spell?.action??(mode==='attack'?Math.min(1,elapsed%1.85/.82):0)
     if(view.style.getPropertyValue('--foot')!==y+'px')view.style.setProperty('--foot',y+'px')
     stage.draw([{id,key:0,x:w*.5,y,size:scale*zoom,heading:angle,tilt,action,
-      phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:!!spell,castTint:spell?.ink}])
+      offHand:mode==='attack'&&Math.floor(elapsed/1.85)%2===1,phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:!!spell,castTint:spell?.ink}])
   }
   function schedule(){
     if(!frame&&!art&&!document.hidden&&(dirty||user.motion||mode!=='idle'||spin))
@@ -63,7 +64,7 @@ export function openModel(initial,art=false){
     frame=0
     // Spend fewer shadow passes on breathing poses. Keep touch rotation
     // responsive and coalesce all pointer samples into one visible frame.
-    const interval=!stage.renderer?55:mode==='idle'&&!spin?32:16
+    const interval=!stage.renderer?45:mode==='idle'&&!spin?30:12
     if(dirty||t-last>interval)paint(t)
     dirty=false
     schedule()
@@ -86,11 +87,16 @@ export function openModel(initial,art=false){
     paint(performance.now())
     schedule()
   }
+  function startingAngle(hero){
+    if([5,22,47,53,54].includes(hero))return -.64
+    return [6,11,49,61].includes(hero)?-.095:-.29
+  }
   function reset(){
-    angle=-.31;tilt=.115;zoom=1;spin=false
+    angle=startingAngle(id);tilt=.115;zoom=1;spin=false
     controls()
   }
   function change(next){
+    if(!spin&&angle===startingAngle(id))angle=startingAngle(next)
     id=next
     const hero=HEROES[id],style=palette(id)
     select('.gallery-art').innerHTML=fullArt(id)+portrait(id)

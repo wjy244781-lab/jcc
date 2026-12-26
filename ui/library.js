@@ -1,3 +1,4 @@
+import {augmentBadge} from './spire.js'
 import {chapters} from '../game/handbook.js'
 import {openModel} from './showcase.js'
 import { HEROES, TRAITS, ITEMS, AUGMENTS, OLD_AUGMENTS, grades, MUTATIONS, starHp, starPower, skillText, synergies } from '../game/content.js'
@@ -261,10 +262,10 @@ function planCards(expanded) {
 }
 
 const guide = [
-  ['01', '组建队伍', '和七名对手争夺第一。点击商店中的棋子购买，拖动或依次点击棋子与目标格上阵、换位。等级决定上阵人数。近战挡在前排，远程放在后排。', '商店共享卡池。凑齐三名同星同名棋子就会自动升星，最高三星。能立即合成时，备战席已满也能购买。'],
+  ['01', '组建队伍', '右键点击棋盘可指挥小小英雄移动，手机上轻触空地。拖动棋子可预览其攻击范围。点击商店中的棋子购买，拖动或依次点击棋子与目标格上阵、换位。等级决定上阵人数。近战挡在前排，远程放在后排。', '商店共享卡池。凑齐三名同星同名棋子就会自动升星，最高三星。能立即合成时，备战席已满也能购买。'],
   ['02', '羁绊与装备', '同名棋子只计一次。外交官只在恰好一人或四人时激活，组队羁绊需要选中同名强化并同时上阵两人。双形战士的技能随前两排、后两排站位切换。试验品要站在高亮试验格上才能共享加成。', '点图鉴棋子卡右上角的「＋」可标记招募目标。先点装备，再点棋子穿戴。两件散件自动合成一件成装，每人最多装备三件。点击棋子查看详情，花 2 金卸装，出售时免费返还装备。'],
   ['03', '经营金币', '1-2 至 2-1 的基础收入依次为 2、2、3、4 金，之后为 5 金。每存 10 金多得 1 金利息，最多 5 金。对战获胜再得 1 金，连续胜利或失败达到 3、5、6 场分别额外获得 1、2、3 金。', '刷新一次商店花 2 金。每轮增加 2 点经验，也可以花 4 金买 4 经验，最高 10 级。出售一费棋子和一星棋子全额返还，其他二星、三星棋子分别少返 1 金、3 金。'],
-  ['04', '赛程与选择', '开局奇遇影响所有弈师。第一阶段共三轮野怪，之后每阶段第 4 轮选秀后进入第 5 轮，第 7 轮挑战野怪。选秀时低血量玩家优先，装备进背包，满席且不能升星的棋子折成金币。', '2-1、3-2、4-2 选择强化，每栏可免费重掷一次。第 2 至 7 阶段挑战野怪后可自选纹章。4-6 选择一名棋子进行异常突变，每次花 1 金刷新。普通对局从 4-6 起有机会刷出六费。'],
+  ['04', '赛程与选择', '开局奇遇影响所有弈师。第一阶段共三轮野怪，之后每阶段第 4 轮选秀后进入第 5 轮，第 7 轮挑战野怪。选秀时低血量玩家优先，装备进背包，满席且不能升星的棋子折成金币。', '点开棋盘两边海克斯柱上的图标可查看双方强化。2-1、3-2、4-2 选择强化，每栏可免费重掷一次。第 2 至 7 阶段挑战野怪后可自选纹章。4-6 选择一名棋子进行异常突变，每次花 1 金刷新。普通对局从 4-6 起有机会刷出六费。'],
   ['05', '自动战斗', '点击顶部的布阵建议可预览并采用站位方案。若上阵人数未满，开战时会从备战席补位。棋子优先攻击附近的敌人，默认每次普攻恢复 10 点法力，法力充满时施放技能。基础暴击率为 25%，暴击伤害为 150%。', '双防可以抵御物理和法术伤害。例如 100 点双防会将伤害减半。来自装备、觉醒和强化的属性可以叠加，同一被动效果只触发一次。'],
   ['06', '胜负与排名', '战斗进入第 30 秒后，伤害逐渐提高，治疗和护盾减弱。45 秒仍未决出胜负算平局。对战落败时，除基础伤害外，敌方每存活一名棋子额外造成 1 点伤害。第 2 至 7 阶段基础伤害依次为 2、5、8、10、12、17 点。平局时双方都可能受到伤害。', '战胜野怪可获得散件，挑战失败则受到当前阶段数加 1 点伤害。野怪战不会中断连胜或连败。生命耗尽就会淘汰，坚持到最后即可夺冠。']
 ]
@@ -305,7 +306,7 @@ function reference(chapter,query) {
 }
 
 function howToPlay() {
-  return `<div class="chapter-grid">${chapters.map((c,i)=>`<button data-chapter="${i+1}"><b>${c.heading.slice(1,3)}</b>${c.heading.slice(5)}</button>`).join('')}</div><div class="yb-keys">${[['D','刷新'],['F','买经验'],['E','出售悬停棋子'],['右键','详情'],['空格','开战或暂停'],['Esc','关闭']].map(([key, action]) => `<span><kbd>${key}</kbd>${action}</span>`).join('')}</div>
+  return `<div class="chapter-grid">${chapters.map((c,i)=>`<button data-chapter="${i+1}"><b>${c.heading.slice(1,3)}</b>${c.heading.slice(5)}</button>`).join('')}</div><div class="yb-keys">${[['D','刷新'],['F','买经验'],['E','出售悬停棋子'],['右键棋盘','移动小小英雄'],['右键商店','详情'],['空格','开战或暂停'],['Esc','关闭']].map(([key, action]) => `<span><kbd>${key}</kbd>${action}</span>`).join('')}</div>
     <div class="yb-builds">
       ${guide.map(([n, title, a, b]) => `<article><h3><small>${n}</small>${title}</h3><p>${a}</p><p>${b}</p></article>`).join('')}
       <article><h3><small>07</small>商店概率</h3>
@@ -403,7 +404,7 @@ export function openLibrary(tab = 'heroes', id = null, star = 1) {
       const entries = page === 'augments' ? [...AUGMENTS,...OLD_AUGMENTS] : MUTATIONS
       const filtered = entries.filter(entry => (!cost||(cost===4?!entry.active:entry.active&&entry.tier===cost))&&findText(query,entry.name,entry.category,entry.note,entry.status,entry.desc,String(entry.id+1).padStart(3,'0'),entry.trait!=null ? memberNames(TRAITS[entry.trait]) : ''))
       html = filtered.length ? `<div class="yb-effects">${filtered.map(entry =>
-        `<article class="${entry.id === selected ? 'is-active' : ''}"><small class="grade grade${entry.tier||0}">${entry.tier?grades[entry.tier]+' · '+entry.category:'异常突变'}　${entry.status||'№ '+String(entry.id+1).padStart(3,'0')}</small><h4>${entry.name}</h4>
+        `<article class="${entry.id === selected ? 'is-active' : ''}"><small class="grade grade${entry.tier||0}">${entry.tier?grades[entry.tier]+' · '+entry.category:'异常突变'}　${entry.status||'№ '+String(entry.id+1).padStart(3,'0')}</small><h4>${entry.tier?augmentBadge(entry):''}${entry.name}</h4>
         ${entry.trait!=null ? `<div class="yb-row">${tag(entry.trait)} ${memberNames(TRAITS[entry.trait])}</div>` : ''}
         ${entry.hero!=null ? `<div class="yb-row"><button data-unit="${entry.hero}" class="yb-tag">${HEROES[entry.hero].name} · 专属强化 ›</button></div>` : ''}
         <p>${entry.desc}</p>${entry.trait!=null?'<small>'+entry.note+'</small>':''}</article>`

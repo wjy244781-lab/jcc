@@ -17,7 +17,8 @@ const distance = cells.map(a => cells.map(b =>
 const adjacent = distance.map(row => row.flatMap((d, i) => d === 1 ? [i] : []))
 // Resolve equal-length paths in each player's local orientation.
 const neighbors = [adjacent, adjacent.map(list => [...list].reverse())]
-const gap = (a, b) => distance[a.pos][b.pos]
+export const hexDistance = (a,b) => distance[a][b]
+const gap = (a, b) => hexDistance(a.pos,b.pos)
 const health = u => u.hp / u.maxHp
 const living = u => u.hp > 0
 const lowFirst = (a,b) => health(a) - health(b)
@@ -644,4 +645,18 @@ class Battle {
 // For bot pairings record=false avoids creating hundreds of unused frame snapshots.
 export function fight(a,b,seed=1,record=true) {
   return new Battle(a,b,seed,record).run()
+}
+
+// Reuse opening effects for drag previews. Random temporary equipment is an
+// estimate. Never consume match randomness or change a unit's deployed slot.
+export function openingReach(player,enemy,unit,index) {
+  const board=player.board.slice(),bench=player.bench.slice()
+  const from=board.indexOf(unit),seat=bench.indexOf(unit)
+  if(from>=0)board[from]=board[index]
+  else if(seat>=0)bench[seat]=board[index]
+  board[index]=unit
+  const battle=new Battle({...player,board,bench},enemy,1,false)
+  const hero=HEROES[unit.id]
+  return battle.teams[0].find(u=>!u.summon&&u.uid===unit.uid)?.reach
+    ??(index>=14?hero.back?.range:null)??hero.range
 }

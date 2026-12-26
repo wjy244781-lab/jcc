@@ -254,15 +254,21 @@ function forged(g,p,id) {
   armory(p,'学术研究 · 成装锻造器',[...new Set([id,...p.season.sponsors])])
   return true
 }
+export function wearPlan(u,id){
+  const slot=isComponent(id)?u.items.findIndex(isComponent):-1
+  if(slot<0)return canWear(u,id)?{slot,result:id}:null
+  const result=recipe(u.items[slot],id)
+  const remaining=u.items.filter((_,i)=>i!==slot)
+  return canWear({...u,items:remaining},result)?{slot,result}:null
+}
+
 function wear(g,p,u,id) {
-  const i=isComponent(id)?u.items.findIndex(isComponent):-1
-  if (i>=0) {
-    const result=recipe(u.items[i],id)
-    if(result==null||!canWear({...u,items:u.items.filter((_,j)=>j!==i)},result))return false
-    if(forged(g,p,result))u.items.splice(i,1)
-    else u.items[i]=result
-  } else if(canWear(u,id)) u.items.push(id)
-  else return false
+  const plan=wearPlan(u,id)
+  if(!plan)return false
+  const {slot,result}=plan
+  if(slot<0)u.items.push(id)
+  else if(forged(g,p,result))u.items.splice(slot,1)
+  else u.items[slot]=result
   return true
 }
 
@@ -275,7 +281,7 @@ function equip(g,p,i,pos) {
     const ok=useConsumable(g,p,u,i,{
       pick:row=>pick(g,row),
       copy:hero=>{
-        if(seat(p)<0&&!canMerge(p,hero))return false
+        if(!canCopy(p,hero))return false
         // Stores without sufficient stock give a copy that cannot inflate the shared pool.
         const stock=g.pool[hero]>0?1:0
         g.pool[hero]-=stock
@@ -314,6 +320,7 @@ function combine(g, p, a, b) {
   return null
 }
 
+export const canCopy=(p,id)=>seat(p)>=0||canMerge(p,id)
 function canMerge(p, id, star=1) {
   return all(p).filter(u => u?.id === id && u.star === star).length >= 2
 }
@@ -1010,6 +1017,15 @@ function resolve(g) {
   }
   g.phase = 'battle'
   g.battle = {...replay, results, outcomes}
+}
+
+// Preview the exact end-of-round result, including level-up and augment heals,
+// without advancing the saved RNG, copying animation frames or starting a round.
+export function previewHealth(g) {
+  const state={...g,battle:{outcomes:g.battle.outcomes},lastBattle:null,history:[]}
+  const copy=typeof structuredClone==='function'?structuredClone(state):JSON.parse(JSON.stringify(state))
+  settle(copy)
+  return copy.players.map((p,i)=>({hp:p.hp,saved:p.season.melSaved&&!g.players[i].season.melSaved}))
 }
 
 function settle(g) {

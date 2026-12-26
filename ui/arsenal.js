@@ -40,473 +40,984 @@ function halo(g,c,radius,wire,n=20,x=0,y=0,z=0,start=0,end=PI*2){
   }
   tube(g,c,pts,wire,4)
 }
-function gemSocket(g,p,x,y,z,w=.058,h=w*1.4){
-  jewel(g,p.gold,x,y,z,w,h,.031)
-  jewel(g,p.gem,x,y,z+.018,w*.69,h*.7,.032)
+
+// Grip coordinates are shared with pose() in rig.js: +Z points at the target,
+// +Y points up a staff, and the second grip on a rifle is .32 units forward.
+const brass='#dca254', pale='#ffe6ab', iron='#524454', black='#241f31'
+const blue='#4fdeff', lime='#bcff31', rose='#fa295d', amber='#ffb72c'
+
+function bands(g,color,heights,radius,width=.028) {
+  for (const y of heights) shaft(g,color,y,width,radius,radius*1.07)
 }
-function tassel(g,p,x,y,z,h,c=red){
-  const knot=group(g,x,y,z)
-  shaft(knot,p.gold,-.054,.054,.009,.015,5)
-  jewel(knot,p.gem,0,-.056,0,.031,.035,.031)
-  loft(knot,c,[[-h,.036,.021,.02,-.04],[-h*.78,.031,.02,.005,-.016],[-.081,.015,.013]],6)
-  shaft(knot,p.gold,-.092,.024,.021,.019,6)
+function socket(g,p,x,y,z,r) {
+  jewel(g,p.gold,x,y,z,r,r*1.1,r*.5)
+  jewel(g,p.gem,x,y,z+r*.3,r*.72,r*.83,r*.48)
+  jewel(g,ivory,x-r*.19,y+r*.29,z+r*.59,r*.135,r*.184,r*.08)
 }
-function guard(g,p,w=.15){
-  for(const s of sides){
-    const fluke=turn(group(g),0,0,-s*1.42)
-    blade(fluke,p.gold,ivory,[[0,0,.034],[0,w*.47,.039],[-s*.022,w*.83,.025],[s*.026,w,.002]],.031)
-  }
-  gemSocket(g,p,0,.017,.014,.043)
-}
-function sword(hand,p,style='jian',side=-1) {
-  const g=turn(group(hand),1.17,side*.65,-side*.19)
-  const small=style==='knife'||style==='claw'
-  const length=small?.53:style==='heavy'?1.18:1.02
-  const width=style==='heavy'?.148:style==='dao'?.098:.065
-  const sweep=style==='dao'?.18:small?.115:0
-  shaft(g,p.dark,-.16,.29,.026,.032)
-  for(const y of [-.166,-.10,.09])shaft(g,p.gold,y,.021,.035,.036)
-  const h=group(g,0,.127,0)
-  guard(h,p,small?.108:.178)
-  const base=style==='ice'?p.gem:style==='heavy'?p.primary:steel
-  blade(h,base,style==='heavy'?p.gold:silver,[
-    [0,0,width*.67],[0,.085,width],[0,length*.52,width*.81],
-    [side*sweep*.43,length*.82,width*.79],[side*sweep,length,.002]
-  ])
-  blade(h,p.primary,p.gem,[[0,.045,width*.34,.025],[0,length*.29,width*.2,.035],[0,length*.52,.001,.031]],.012)
-  if(!small)tassel(g,p,0,-.146,0,.245,p.id===0?red:p.light)
-  if(style==='ice'||style==='claw'){
-    for(const s of sides){
-      const sideblade=turn(group(h,s*.041,.044,-.012),0,0,-s*.37)
-      blade(sideblade,p.primary,p.gem,[[0,0,.026],[0,.16,.041],[-s*.046,.31,.002]])
-    }
+function flare(g,color,r,points=4) {
+  for(let i=0;i<points;i++) {
+    const ray=turn(group(g),0,0,2*PI*i/points)
+    blade(ray,color,ivory,[[0,0,r*.33],[0,r*.37,r*.22],[0,r,.001]],r*.22)
   }
 }
-function pole(hand,p,style) {
-  const g=turn(group(hand),.16,-.08,.346)
-  const bronze=p.gold
-  shaft(g,p.dark,-.76,1.43,.023,.029)
-  for(const y of [-.74,-.19,.23,.5,.64])shaft(g,bronze,y,.042,.035,.036)
-  shaft(g,bronze,-.847,.111,.002,.038,6)
-  const h=group(g,0,.64,0)
-  if(style==='rod'){
-    for(const y of [-.03,.112])shaft(h,bronze,y,.12,.049,.052)
-    shaft(h,p.gem,.09,.04,.056)
-    jewel(h,ivory,0,.234,0,.034,.046)
-    return
+function axe(hand,p) {
+  const g=turn(group(hand),.163,-.12,.265)
+  shaft(g,black,-.91,1.58,.032,.035)
+  bands(g,p.gold,[-.89,-.69,-.36,-.13,.13,.39,.52],.04)
+  jewel(g,p.gold,0,-.91,0,.064,.119,.06)
+  const h=group(g,0,.62,0)
+  blade(h,p.dark,steel,[[0,-.164,.049],[0,.035,.117],[0,.231,.003]],.065)
+  for(const s of sides) {
+    const edge=group(h)
+    edge.scale.x=s
+    if(s>0)edge.scale.y=.59
+    blade(edge,p.dark,iron,[[.258,-.329,.003],[.167,-.025,.141],[.097,.096,.13],[.068,.23,.002]],.052)
+    blade(edge,p.primary,red,[[.262,-.329,.002],[.286,-.028,.036],[.199,.13,.036],[.08,.211,.003]],.025)
+    blade(edge,'#817685',p.gold,[[.054,-.061,.002,.043],[.082,.033,.029,.051],[.061,.127,.003,.043]],.012)
+    jewel(edge,p.gold,.137,.043,.048,.018,.037,.014)
   }
-  guard(h,p,style==='trident'?.23:.152)
-  const halberd=style==='glaive'
-  blade(h,halberd?steel:p.primary,silver,[[0,0,.042],[0,.16,halberd?.129:.074],[0,.31,halberd?.115:.042],[halberd?-.106:0,.52,.002]],.047)
-  for(const s of sides){
-    if(style==='trident')
-      blade(h,p.gold,p.gem,[[s*.104,0,.021],[s*.201,.086,.046],[s*.191,.22,.034],[s*.241,.389,.002]])
-    if(style==='axe'||style==='crescent'&&s<0)
-      blade(h,p.primary,p.gold,[[s*.23,-.09,.003],[s*.15,.06,.119],[s*.146,.187,.084],[s*.23,.327,.002]],.053)
-  }
-  tassel(g,p,-.047,.612,0,.29,p.id===9?red:p.light)
-}
-function hammer(hand,p,axe=false,s=-1){
-  const g=turn(group(hand),.64,s*.27,-s*.557)
-  shaft(g,p.dark,-.25,.94,.032,.036)
-  for(const y of [-.25,.1,.394,.481])shaft(g,p.gold,y,.05,.048,.055)
-  const h=group(g,0,.66,0)
-  turn(h,0,-s*.38,PI/2)
-  shaft(h,p.dark,-.245,.49,.155,.155,8)
-  for(const s of sides){
-    const cap=turn(group(h,0,s*.194,0),0,0,s===1?0:PI)
-    shaft(cap,p.gold,-.044,.088,.184,.189)
-    if(axe&&s===1){
-      blade(cap,steel,p.gold,[[0,.04,.112],[0,.145,.216],[0,.235,.24],[0,.31,.008]],.09)
-    }else{
-      shaft(cap,p.primary,.044,.044,.177,.15)
-      shaft(cap,p.gem,.088,.01,.096,.078)
-    }
-  }
-  gemSocket(h,p,0,0,.144,.103,.135)
-  gemSocket(turn(group(h),0,PI,0),p,0,0,.144,.103,.135)
-}
-function bow(hand,p){
-  const h=turn(group(hand),-.045,.41,.36)
-  const long=p.id===61||p.id===35
-  const R=long?.754:.636
-  const g=turn(group(h),0,PI/2,0)
-  shaft(g,p.dark,-.108,.216,.03)
-  for(const s of sides){
-    const limb=turn(group(g,0,.082*s,0),s===1?0:PI,0,0)
-    const v=R-.082
-    blade(limb,p.primary,p.gold,[[0,0,.034],[-.045,v*.32,.058],[.01,v*.67,.039],[.148,v*.92,.02],[.137,v,.005]],.035)
-    blade(limb,p.gold,p.gem,[[0,.04,.012],[-.107,v*.29,.022],[-.145,v*.54,.002]],.026)
-    if(long||p.id===6)blade(limb,ivory,p.light,[[.07,v*.67,.028],[.167,v*.71,.031],[.233,v*.82,.002]])
-    for(const face of sides)jewel(limb,p.gem,-.037,v*.3,.031*face,.046,.078,.028)
-    rod(g,ivory,[.147,s*(R-.04),0],[.238,.052,0],.006,.006,4)
-    jewel(limb,p.gold,.142,v-.037,0,.026,.057,.03)
-  }
-  const arrow=turn(group(h,0,.052,-.238),PI/2,0,0)
-  shaft(arrow,p.gold,0,.65,.013,.01,5)
-  for(const s of sides){
-    const fin=turn(group(arrow),0,s*PI/2,0)
-    blade(fin,p.light,p.primary,[[.02,.01,.018],[.021,.07,.023],[0,.126,.002]],.009)
-  }
-  blade(arrow,p.gem,silver,[[0,.56,.018],[0,.6,.065],[0,.745,.001]])
-}
-function shield(hand,p,style='kite'){
-  const g=turn(group(hand,.025,.022,.115),.11,.41,-.078)
-  const tall=style==='kite'
-  const n=tall?8:12
-  const contour=tall?
-    [[0,.486],[.267,.352],[.313,.161],[.21,-.215],[0,-.476],[-.21,-.215],[-.313,.161],[-.267,.352]]:
-    Array.from({length:n},(_,i)=>[.35*Math.sin(i*2*PI/n),.35*Math.cos(i*2*PI/n)])
-  const shell=(c,outer,inner,z,t)=>{
-    const v=[],f=[]
-    for(const [x,y] of contour)v.push([x*outer,y*outer,z],[x*inner,y*inner,t])
-    for(let i=0;i<n;i++){const a=i*2,b=(a+2)%v.length;f.push([a,a+1,b+1,b])}
-    fold(g,c,v,f)
-  }
-  shell(p.dark,.005,1,-.066,-.026)
-  shell(p.gold,1,.87,-.026,.036)
-  shell(p.primary,.87,.23,.036,.123)
-  shell(p.gold,.23,.002,.123,.141)
-  for(let i=0;i<n;i+=2){
-    const [x,y]=contour[i]
-    const f=turn(group(g,0,0,.123),0,0,-Math.atan2(x,y))
-    const d=Math.hypot(x,y)
-    blade(f,p.gold,p.light,[[0,.078,.033],[0,d*.61,.024,-.032],[0,d*.895,.002,-.079]])
-  }
-  gemSocket(g,p,0,0,.143,.11,.133)
-}
-function gauntlet(hand,p,side){
-  const g=group(hand)
-  shaft(g,p.dark,-.096,.237,.107,.087,7)
-  shaft(g,p.gold,.088,.065,.127,.095,7)
-  shaft(g,p.primary,-.111,.085,.085,.121,7)
-  gemSocket(g,p,0,.019,.098)
-  for(let i=-1;i<=1;i++){
-    const claw=turn(group(g,side*.067,0,i*.052),0,0,side*2.8)
-    blade(claw,p.gold,p.gem,[[0,0,.026],[0,.11,.03],[-side*.047,.194,.002]])
-  }
-}
-function cannon(hand,p,heavy){
-  const gun=turn(group(hand,0,.1,0),PI/2,0,0)
-  const r=heavy?.14:.099
-  shaft(gun,p.dark,-.167,.736,r,r*.85,8)
-  for(const y of [-.195,.08,.382,.521])shaft(gun,p.gold,y,.067,r*1.13,r*1.075)
-  shaft(gun,p.primary,.147,.222,r*1.045,r*.902)
-  shaft(gun,p.ink,.587,.006,r*.84)
-  shaft(gun,p.gem,.594,.011,r*.56)
-  for(const s of sides)box(gun,p.light,s*r,.255,0,.024,.173,.054)
-  const glass=group(gun,0,.05,-r-.035)
-  shaft(glass,p.gold,-.16,.306,.048,.067,6)
-  shaft(glass,p.gem,.146,.015,.051)
-  box(gun,p.dark,0,-.052,.112,.068,.133,.185)
-  jewel(gun,p.gem,0,-.216,0,.08,.074,.08)
 }
 
-function lotus(g,p,r=.14){
-  ball(g,p.gem,0,r*.45,0,r*.5,r*.6,r*.5)
-  for(let i=0;i<8;i++){
-    const leaf=turn(group(g),i%2?.82:1.14,PI*i/4,0)
-    blade(leaf,p.light,i%2?p.gold:p.primary,[[0,0,r*.09],[0,r*.73,r*.38],[0,r*1.35,.001,-r*.25]],.024)
+// Gold claws hold two hooked half-moons. Each curve has a separate bevel
+// and a continuous ridge on both faces, so it also reads in profile.
+function crescent(hand,p,s,paired=false) {
+  const g=turn(group(hand),.49,s*.12,-s*.48)
+  shaft(g,black,-.138,.29,.025)
+  bands(g,brass,[-.146,.111],.04)
+  for(const end of paired?sides:[1]) {
+    const h=turn(group(g,0,end*.132),0,0,end===1?0:PI)
+    const edge=paired?steel:p.gold
+    h.scale.x=s
+    if(!paired)h.scale.set(s*1.05,1.37,1.12)
+    blade(h,brass,pale,[[0,-.026,.046],[.035,.066,.069],[.128,.182,.017]],.037)
+    blade(h,edge,ivory,[[.046,.028,.001],[.124,.131,.069],[.141,.258,.059],[.083,.373,.036],[-.041,.47,.002]],.035)
+    blade(h,iron,brass,[[-.053,.033,.011],[-.071,.121,.035],[-.048,.192,.004]])
+    socket(h,p,.004,.019,.037,.039)
   }
 }
-function focus(g,p,style){
-  if(style==='lotus')return lotus(group(g,0,-.065,0),p,.176)
-  if(style==='bubble'){
-    ball(g,p.gem,0,0,0,.127)
-    ball(g,ivory,-.052,.041,.103,.04)
-    for(const s of sides)ball(g,p.light,.108*s,.11*s,0,.047)
-    return
+function sabre(hand,p) {
+  const g=turn(group(hand),.486,-.077,.422)
+  const large=p.hero===44,curved=p.hero===32
+  const width=large?.137:curved?.092:.075
+  const length=large?1.155:curved?.81:1.015
+  const h=group(g,0,.13)
+  shaft(g,black,-.196,.334,.03)
+  bands(g,p.gold,[-.18,-.115,.091],.039)
+  jewel(g,p.gold,0,-.212,0,.046,.093)
+  for(const s of sides) {
+    const hook=turn(group(h),0,0,-s*1.39)
+    const w=large?.226:.166
+    blade(hook,brass,pale,[[0,0,.057],[0,w*.7,.036],[s*.052,w,.002]])
   }
-  if(style==='star'||style==='ice'){
-    const k=style==='ice'?6:4
-    for(let i=0;i<k;i++){
-      const spoke=turn(group(g),0,0,PI*2*i/k)
-      blade(spoke,p.gem,silver,[[0,.013,.018],[0,.091,.052],[0,.201,.002]])
+  const rows=[[0,.018,width*.65],[0,.156,width],[0,length*.59,width*.88],
+    [curved?-.065:0,length*.8,width*.77],[curved?-.178:0,length,.002]]
+  const bright=curved?'#ffa040':large?silver:'#fff3a1'
+  blade(h,curved?iron:large?'#81859d':brass,bright,rows,.046)
+  blade(h,curved?red:p.gold,bright,[[0,.05,.023,.045],[0,.28,.017,.05],[0,length*.68,.002,.046]],.008)
+  socket(h,p,0,.037,.046,.064)
+}
+function shield(hand,p) {
+  const tower=p.hero===27
+  const g=turn(group(hand,.016,-.209,.098),.1,.33,-.06)
+  const contour=tower?[[0,.637],[.212,.61],[.32,.515],[.32,-.541],[.2,-.69],[0,-.7]]:
+    [[0,.64],[.16,.508],[.289,.593],[.283,.167],[.183,-.34],[0,-.73]]
+  for(const s of sides) {
+    const h=group(g)
+    h.scale.x=s
+    for(let i=1;i<contour.length;i++) {
+      const [x,y]=contour[i-1], [u,v]=contour[i]
+      const panel=[[x,y,-.062],[u,v,-.062],[u,v,0],[x,y,0],[x*.88,y*.9,.034],[u*.88,v*.9,.034],[0,.08,.12]]
+      fold(h,p.dark,panel,[[0,1,2,3],[0,1,6]])
+      fold(h,p.gold,panel,[[3,2,5,4]])
+      fold(h,i%2?p.primary:tower?'#3a5299':'#fff0da',panel,[[4,5,6]])
     }
-    jewel(g,p.primary,0,0,0,.078,.11,.067)
-    return
-  }
-  const gems=style==='sun'?8:4
-  halo(g,p.gold,.169,.016,14)
-  halo(turn(group(g),.59,.61,0),p.light,.153,.011,12)
-  jewel(g,p.gem,0,0,0,.09,.131,.08)
-  for(let i=0;i<gems;i++){
-    const a=2*PI*i/gems
-    jewel(turn(group(g),0,0,a),gems===8?ivory:p.light,0,.177,0,.03,.062,.03)
-  }
-}
-function staff(hand,p,style){
-  const g=turn(group(hand),.106,-.08,.37)
-  shaft(g,p.dark,-.777,1.443,.025,.023)
-  shaft(g,p.gold,-.794,.145,.023,.041)
-  shaft(g,p.primary,.288,.391,.033,.033)
-  for(const y of [-.661,-.14,.125,.31,.57,.638])shaft(g,p.gold,y,.033,.042,.038)
-  for(const s of sides){
-    const hook=turn(group(g,0,.61,0),0,0,-s*.77)
-    blade(hook,p.gold,ivory,[[0,0,.034],[0,.165,.04],[-s*.034,.265,.002]])
-  }
-  focus(group(g,0,.867,0),p,style)
-}
-function orb(hand,p,style='orb'){
-  const g=group(hand,0,.26,.094)
-  focus(g,p,style)
-  if(style!=='lotus')jewel(g,p.gold,0,-.171,0,.036,.065,.036)
-}
-function fan(hand,p,s=-1){
-  const root=turn(group(hand),.26,.37*s,-s*.58)
-  const point=(a,r,z)=>[r*Math.sin(a),r*Math.cos(a),z]
-  const seg=12,r=.446
-  for(let i=0;i<=seg;i++){
-    const a=(i/seg-.5)*2.61,b=((i+1)/seg-.5)*2.61
-    const z=i%2?.018:-.018
-    if(i<seg){
-      const cloth=[point(a,.128,z),point(a,r-.042,z),point(b,r-.042,-z),point(b,.128,-z)]
-      fold(root,i%2?p.primary:p.light,cloth,[[0,1,2,3]])
-      fold(root,p.gold,[cloth[1],point(a,r,z),point(b,r,-z),cloth[2]],[[0,1,2,3]])
+    const hook=turn(group(h,0,.125,.122),0,0,-1.09)
+    blade(hook,p.gold,pale,[[0,0,.059],[0,.147,.045,-.025],[-.044,.258,.003,-.066]])
+    if(tower) {
+      box(h,brass,.253,0,.045,.017,1.005,.02)
+      for(const y of [.397,.208,-.207,-.406])jewel(h,pale,.277,y,.043,.011,.019,.014)
+    } else {
+      blade(h,brass,pale,[[.032,-.514,.002,.05],[.105,.121,.022,.11],[.201,.375,.012,.079],[.276,.573,.002,.019]])
     }
-    if(i%2===0)rod(root,ivory,[0,0,0],point(a,r+.018,z),.012,.005,4)
   }
-  gemSocket(root,p,0,.036,.03)
-  tassel(root,p,0,-.019,0,.245,p.light)
+  blade(g,p.gold,pale,[[0,-.59,.004,.053],[0,.117,.053,.122],[0,.58,.003,.061]],.026)
+  if(tower)halo(g,p.gold,.138,.022,10,0,.126,.133)
+  socket(g,p,0,.126,.16,.107)
 }
-function flute(hand,p){
-  const g=turn(group(hand),.63,-.34,.425)
-  shaft(g,p.primary,-.175,.824,.025,.027)
-  for(const y of [-.179,.073,.435,.56,.631])shaft(g,p.gold,y,.028,.031,.032)
-  for(let i=0;i<5;i++)jewel(g,p.ink,0,.136+.054*i,.026,.01,.014,.004)
-  tassel(g,p,-.03,-.164,0,.26)
+function junkClub(hand,p) {
+  const g=turn(group(hand),.275,-.132,.329)
+  shaft(g,'#765240',-.76,1.5,.05,.042)
+  bands(g,p.gold,[-.763,-.63,-.254,.117,.262],.063,.044)
+  for(let i=0;i<6;i++) {
+    const plank=turn(group(g),0,i*PI/3,0)
+    box(plank,i%2?iron:p.primary,0,.5,.125,.143,.56,.071)
+    jewel(plank,p.gold,0,.322,.165,.024,.027,.019)
+    rod(plank,p.gold,[0,.7,.15],[0,.78,.27],.05,.002,5)
+  }
+  shaft(g,black,.42,.181,.235,.229,12)
+  for(let i=0;i<12;i++) {
+    const tire=turn(group(g),0,i*PI/6,0)
+    turn(box(tire,'#383243',0,.51,.227,.033,.151,.019),0,0,.35)
+  }
 }
-function lantern(hand,p,glass=false){
-  const g=group(hand,-.055,-.3,.034)
-  if(glass){
-    shaft(g,p.gold,-.18,.328,.008,.009)
-    loft(g,p.gem,[[-.154,.07,.07],[-.078,.129,.129],[.018,.103,.103],[.072,.041,.041],[.113,.069,.069],[.174,.043,.043]],9)
-    shaft(g,p.gold,.166,.044,.05,.04)
-    halo(g,p.gold,.072,.014,10,0,.245)
-  }else{
-    shaft(g,p.gold,.157,.147,.013)
-    loft(g,p.light,[[-.124,.087,.087],[0,.135,.135],[.125,.087,.087]],8)
-    for(const s of sides)shaft(g,p.gold,.137*s-.025,.05,.111,.111)
+function lance(hand,p) {
+  const g=turn(group(hand),.19,-.1,.31)
+  shaft(g,black,-.22,.441,.036)
+  for(const s of sides) {
+    const h=turn(group(g),0,0,s>0?0:PI)
+    const r=s>0?.105:.136
+    bands(h,brass,[.11,.17,.263],.051,.042)
+    shaft(h,p.dark,.17,.19,.064,r,7)
+    shaft(h,p.gold,.317,.055,r*1.06,r,7)
+    shaft(h,s>0?p.gold:p.dark,.362,.705,r,.002,7)
+    for(let i=0;i<4;i++) {
+      const rib=turn(group(h),0,PI*i/2,0)
+      blade(rib,brass,pale,[[0,.304,.037,r*.86],[0,.388,.021,r],[0,1.048,.003,.004]],.014)
+    }
+  }
+}
+function saw(hand,p) {
+  const g=turn(group(hand),.28,-.16,.32)
+  shaft(g,iron,-.93,1.28,.032)
+  bands(g,p.gold,[-.923,-.714,-.144,.125,.253],.05)
+  box(g,black,0,.534,0,.244,.566,.096)
+  shaft(g,iron,.73,.132,.10,.057)
+  for(const s of sides) {
     for(let i=0;i<8;i++){
-      const wire=turn(group(g),0,PI*i/4,0)
-      tube(wire,p.gold,[[0,-.14,.079],[0,0,.135],[0,.14,.079]],.008,4)
+      const tooth=turn(group(g,s*.112,.265+.072*i),0,0,-s*.93)
+      blade(tooth,steel,p.gold,[[0,0,.036],[0,.08,.002]],.025)
     }
+    rod(g,p.gold,[s*.084,.252,.05],[s*.084,.791,.05],.012)
   }
-  tassel(g,p,0,-.143,0,.248,glass?p.primary:red)
+  canister(group(g,0,.368,.094),lime,.28,.059)
+  tube(g,black,[[.113,.5,.02],[.201,.355,0],[.123,.145,0],[0,.168,0]],.018)
 }
-function harp(hand,p){
-  const h=turn(group(hand),.22,-.56,.17)
-  tube(h,p.gold,[[0,-.179,0],[.104,.087,0],[.189,.427,0],[-.145,.478,0],[-.22,.099,0],[0,-.179,0]],.038,6)
+function maul(hand,p) {
+  const g=turn(group(hand),.25,-.18,.31)
+  shaft(g,iron,-.929,1.63,.039)
+  bands(g,p.gold,[-.866,-.659,-.335,-.151,.13,.422,.511],.055,.039)
+  shaft(g,p.gold,-.95,.161,.078,.068)
+  const head=group(g,0,.715)
+  for(const s of sides) {
+    box(head,p.gold,.185*s,0,0,.247,.415,.299)
+    box(head,'#8d8491',.183*s,0,0,.177,.444,.318)
+    box(head,brass,.183*s,0,0,.18,.033,.342)
+    box(head,p.gem,.31*s,0,0,.02,.24,.172)
+    const seal=turn(group(head),0,s<0?PI:0,0)
+    shaft(seal,brass,-.241,.49,.107)
+    halo(seal,p.gold,.143,.021,14,0,0,.164)
+    socket(seal,p,0,0,.17,.137)
+  }
+}
+function mace(hand,p) {
+  const g=turn(group(hand),.306,-.082,.272)
+  shaft(g,iron,-.188,.967,.044)
+  bands(g,p.gold,[-.175,.147,.349,.528],.06,.042)
+  const h=group(g,0,.798)
+  shaft(h,p.dark,-.223,.418,.173,.21)
   for(let i=0;i<6;i++){
-    const x=-.122+i*.044
-    rod(h,ivory,[x,Math.abs(x)*1.39-.14,0],[x,.479-x*.18,0],.006,.006,4)
+    const fin=turn(group(h),0,PI*i/3,0)
+    blade(fin,iron,'#8b8590',[[0,-.254,.008,.12],[0,-.125,.124,.208],[0,.07,.106,.236],[0,.24,.006,.116]],.081)
+    rod(fin,p.primary,[0,.02,.26],[0,.061,.408],.088,.002,5)
+    blade(fin,p.gem,'#ceff98',[[0,-.186,.002,.279],[0,-.061,.041,.302],[0,.013,.004,.321]],.014)
+    jewel(fin,p.gem,0,-.07,.288,.047,.074,.026)
   }
-  gemSocket(h,p,0,.476,.035)
+  shaft(h,p.gold,.154,.215,.127,.003,6)
 }
 
-// The cape widens above the calves, with raised piping along each edge.
-// Pleat width and hem length alternate so it has depth when seen from above.
-function cape(back,p,long=true){
-  const g=group(back,0,.051,-.028)
-  const len=long?1.19:.79
-  const row=(i,t)=>{
-    const a=i/5-1
-    return [a*(.216+.197*t),-len*t+(Math.abs(a)*.115+(i%2)*.045)*t,
-      .037*a*a-.347*t*t-.16*t+(i%2)*.056*(.42+t)]
+function canister(g,color,length,r) {
+  const y=length*.5
+  shaft(g,color,-y,length,r)
+  for(const s of sides) {
+    shaft(g,iron,s*y-.027,.054,r*1.22)
+    shaft(g,brass,s*y-.012,.023,r*1.28)
+    shaft(g,black,s*(y+.03)-.016,.032,r*.57)
+    box(g,pale,s*r*.83,0,r*.46,r*.21,length*.84,r*.16)
   }
-  for(let i=0;i<10;i++){
-    const v=[row(i,0),row(i,.59),row(i,.947),row(i,1),row(i+1,0),row(i+1,.59),row(i+1,.947),row(i+1,1)]
-    fold(g,i%2?p.primary:p.dark,v,[[0,1,5,4],[1,2,6,5]])
-    fold(g,p.gold,v,[[2,3,7,6]])
-  }
-  for(const i of [0,10])tube(g,p.gold,[row(i,0),row(i,.59),row(i,1)],.013,4)
-  // Raised silk applique follows the centre crease, avoiding a flat cape back.
-  const crest=turn(group(g,0,-.597*len,-.266),-Math.atan(.554/len),PI,0)
-  if(!long)crest.scale.set(.84,.84,.84)
-  jewel(crest,p.gold,0,-.02,0,.091,.163,.022)
-  jewel(crest,p.gem,0,-.012,.018,.048,.092,.012)
-  for(const s of sides){
-    const border=turn(group(crest,s*.1,0,.009),0,0,-s*.48)
-    blade(border,p.gold,p.light,[[0,-.181,.002],[0,-.039,.039],[s*.034,.078,.023],[s*.094,.13,.003]],.009)
-  }
+  box(g,ivory,-r*.37,.023,r*.94,.012,length*.42,.008)
 }
-function streamers(back,p){
-  for(const s of sides){
-    const g=group(back,.15*s,-.157,-.044)
-    const edge=[]
-    for(let i=0;i<=8;i++){
-      const t=i/8,x=s*(.145*Math.sin(1.6*PI*t)+.3*t),y=-.63*t-.128*Math.sin(PI*t),z=-.729*t
-      const w=.035+.051*t
-      edge.push([x-w,y-.042*t,z],[x+w,y+.042*t,z])
-      if(i)fold(g,i<7?p.light:p.gold,edge.slice(-4),[[0,2,3,1]])
+function tanks(back,p,count,r,length) {
+  for(let i=0;i<count;i++) {
+    const t=i-(count-1)/2
+    const g=turn(group(back,t*2.26*r,-.021,-.117-r),-.25,0,-t*.17)
+    canister(g,p.hero===26?'#cf4441':lime,length,r)
+    shaft(g,brass,length/2,.111,r*.39)
+    shaft(g,iron,length/2+.085,.035,r*.66)
+    bands(g,p.dark,[-length*.31],r*1.09,.048)
+  }
+  tube(back,'#47403b',[[-r*count,-.138,-.127],[-.107,-.347,-.139],[.109,-.323,-.157],[r*count,-.137,-.127]],.03)
+}
+function doubleGrip(hand,height,offset=0) {
+  for(const z of [0,.32]) {
+    const grip=group(hand,0,0,z)
+    const bottom=Math.min(-.098,height), top=Math.max(.09,height)
+    shaft(grip,black,bottom,top-bottom,.035)
+    bands(grip,brass,[-.1,.061],.04,.02)
+    if(offset) {
+      box(grip,iron,offset/2,height,0,Math.abs(offset)+.049,.054,.063)
+      jewel(grip,brass,0,height,0,.037)
     }
-    tube(g,p.gold,edge.filter((_,i)=>i%2===0),.008,4)
+  }
+  return turn(group(hand,offset,height,0),PI/2,0,0)
+}
+function rifle(hand,p) {
+  const g=doubleGrip(hand,.098,-.064)
+  const heavy=p.hero===54, length=heavy?1.07:.86, wood=heavy?'#27304c':'#825139'
+  const stock=[[-.056,-.426,-.064],[.056,-.426,-.064],[.046,-.219,-.045],[-.046,-.219,-.045],
+    [-.056,-.426,.133],[.056,-.426,.133],[.044,-.218,.02],[-.044,-.218,.02]]
+  fold(g,wood,stock,[[0,1,2,3],[0,4,5,1],[0,3,7,4],[2,1,5,6],[4,7,6,5],[3,2,6,7]])
+  for(const s of sides)rod(g,p.gold,stock[s<0?4:5],stock[s<0?7:6],.014)
+  box(g,p.gold,0,-.423,.03,.125,.028,.204)
+  shaft(g,iron,-.224,length+.228,.042,.022)
+  box(g,wood,0,.076,.026,.096,.64,.089)
+  box(g,brass,0,.088,-.017,.104,.557,.025)
+  bands(g,p.gold,[.289,.46,length-.061],.043,.058)
+  shaft(g,black,length-.003,.01,.024)
+  const scope=group(g,0,.046,-.136)
+  for(const y of [-.047,.152])box(g,brass,0,y,-.082,.042,.034,.105)
+  shaft(scope,heavy?'#285ba8':iron,-.164,.334,.04,.06)
+  bands(scope,p.gold,[-.167,.064,.141],.061)
+  shaft(scope,p.gem,.17,.009,.052)
+  if(heavy)for(const s of sides) {
+    const lock=turn(group(g,s*.057,.035,0),0,PI*s/2,0)
+    blade(lock,brass,pale,[[0,-.195,.001],[0,-.053,.107],[0,.201,.056],[0,.3,.002]])
+    socket(lock,p,0,-.033,.035,.062)
   }
 }
-function wing(back,p,style){
-  const deities=style==='phoenix'||style==='prism'
-  const colors=['#ff6046','#fca649','#fff683','#70e993','#64ddf7','#7c99fd','#ea84fb']
-  for(const s of sides){
-    const g=turn(group(back,.077*s,.007,-.068),-.057,s*.428,0)
-    if(style==='fins')g.scale.set(.74,.8,.65)
-    const n=style==='petal'?4:deities?7:style==='fins'?3:5
-    for(let i=0;i<n;i++){
-      const a=i/(n-1)
-      const feather=turn(group(g,.047*s*i,.054-.036*i,-.05*i),0,0,-s*(.737+1.898*a))
-      const w=style==='petal'?.16:style==='crystal'?.071:style==='fins'?.15:.101
-      const len=(deities?1.04:.856)*(.93-.383*Math.sin(PI*.87*a))
-      const hue=style==='prism'?colors[i]:i%2?p.primary:p.light
-      blade(feather,hue,style==='crystal'?silver:i%2?p.gem:p.gold,[
-        [0,0,w*.22],[0,.28*len,w*.68],[s*.032,.57*len,w],
-        [s*.054,.83*len,w*(style==='petal'?.94:.52)],[0,len,.002]
-      ],.046)
-      if(style==='petal' || style==='prism'){
-        jewel(feather,p.gold,s*.03,.654*len,-.04,.048,.098,.017)
-        jewel(feather,p.gem,s*.03,.654*len,-.056,.03,.068,.012)
-      }
-      if(style!=='crystal')blade(feather,p.gold,ivory,[
-        [0,.062,.021,.028],[0,.34*len,.029,.049],[s*.034,.714*len,.003,.038]
-      ],.013)
+function blaster(hand,p) {
+  const g=turn(group(hand,0,.095),PI/2,0,0)
+  shaft(hand,iron,-.12,.26,.033)
+  canister(group(g,0,.122),p.gem,.369,.052)
+  for(const s of sides)box(g,iron,s*.055,.089,.023,.025,.313,.059)
+  shaft(g,p.gold,.335,.042,.079)
+  shaft(g,black,.376,.009,.061)
+  if(p.hero===25) {
+    turn(box(g,black,0,.193,.123,.07,.097,.15),.27,0,0)
+    for(const s of sides)tube(g,lime,[[.05*s,.32,0],[.1*s,.39,.025],[.072*s,.422,.026],[.103*s,.488,.046]],.008,4)
+  }
+}
+function bombard(hand,p) {
+  const shark=p.hero===53
+  // Sling the short operator's mortar under the grips. The wide shoulder
+  // launcher is cantilevered outboard so recoil clears the cheek and braids.
+  const g=shark?doubleGrip(hand,.194,-.238):doubleGrip(hand,-.183,-.158)
+  shaft(g,iron,-.276,.793,.145,.155,10)
+  bands(g,p.gold,[-.284,-.13,.21,.439],.167,.045)
+  for(const s of sides)box(g,p.dark,s*.152,.01,0,.023,.264,.105)
+  if(!shark) {
+    shaft(g,black,.446,.197,.141,.201,12)
+    shaft(g,p.gold,.596,.041,.21,.217,12)
+    shaft(g,'#785234',.644,.006,.181)
+    shaft(g,black,.65,.006,.153)
+    shaft(g,'#18141d',.656,.006,.119)
+    for(const s of sides)flare(turn(group(g,.151*s,.088,-.009),0,s*PI/2,0),red,.102)
+    return
+  }
+  // Open jaws. The teeth are individually tapered into two curved rows.
+  shaft(g,'#471239',.48,.044,.159)
+  shaft(g,p.gem,.52,.031,.094,.074)
+  for(const s of sides) {
+    const jaw=turn(group(g,0,.45),s*.34,0,0)
+    const shade=s===1?'#706076':'#cfa9c8'
+    const ridge=[[-.164,0,0],[.164,0,0],[.129,.232,0],[0,.341,0],[-.129,.232,0],
+      [0,.007,s*.157],[0,.205,s*.127]]
+    fold(jaw,shade,ridge,[[0,5,6,4],[1,2,6,5],[2,3,6],[4,6,3],[0,4,3,2,1],[0,1,5]])
+    for(let i=-2;i<=2;i++){
+      const y=.303-Math.abs(i)*.043
+      rod(jaw,ivory,[i*.054,y,.004*s],[i*.054,y+.006,-.066*s],.033,.001,4)
     }
-    jewel(g,p.gold,s*.152,.109,.034,.095,.13,.065)
-    jewel(g,p.gem,s*.152,.109,.084,.057,.094,.034)
+    const eye=turn(group(g,s*.127,.565,-.082),0,s*PI/2,-.21)
+    jewel(eye,black,0,0,0,.046,.072,.025)
+    jewel(eye,rose,0,0,.021,.024,.046,.013)
+    const fin=turn(group(g,s*.122,-.097),0,PI*s/2,0)
+    blade(fin,black,p.light,[[0,-.108,.022,.121],[0,.076,.095,.092],[0,.13,.01,.008]])
   }
 }
-function quiver(back,p){
-  const g=turn(group(back,.141,-.116,-.124),-.09,0,-.484)
-  shaft(g,p.dark,-.36,.528,.067,.103)
-  for(const y of [-.356,.147])shaft(g,p.gold,y,.038,y<0?.08:.112)
+function crossbow(hand,p) {
+  const g=doubleGrip(hand,.078,-.126)
+  shaft(g,iron,-.151,.958,.05,.029)
+  canister(group(g,0,.418),lime,.268,.052)
+  bands(g,p.gold,[-.13,.138,.615],.062)
+  shaft(g,lime,.79,.116,.048,.003,5)
+  for(const s of sides) {
+    const arm=turn(group(g,0,.625),0,0,-s*PI/2)
+    blade(arm,iron,p.gold,[[0,0,.04],[s*.033,.149,.072],[-s*.025,.36,.029],[s*.135,.463,.012]],.03)
+    rod(g,pale,[0,.108,-.041],[s*.447,.511,-.019],.006,.006,4)
+    jewel(arm,brass,0,.291,.028,.023)
+  }
+}
+function mechGun(hand,p) {
+  const g=turn(group(hand),PI/2,0,0)
+  const mech=p.hero===55
+  shaft(g,p.gold,-.211,.193,.174,.13)
+  shaft(g,iron,-.063,.404,.118)
+  canister(group(g,0,.174),mech?amber:lime,.261,.124)
+  for(let i=0;i<6;i++){
+    const a=turn(group(g),0,i*PI/3,0)
+    box(a,iron,0,.166,.126,.055,.255,.023)
+  }
+  if(mech) {
+    shaft(g,iron,.31,.22,.145,.161)
+    shaft(g,black,.525,.01,.123)
+    shaft(g,amber,.533,.01,.092)
+    for(let i=0;i<6;i++){
+      const a=turn(group(g),0,i*PI/3,0)
+      box(a,p.gold,0,.389,.15,.029,.147,.016)
+    }
+  } else {
+    for(let i=0;i<5;i++){
+      const a=turn(group(g),0,i*2*PI/5,0)
+      rod(a,p.gold,[0,.31,.08],[0,.475,.08],.042)
+      rod(a,black,[0,.475,.08],[0,.478,.08],.029)
+    }
+  }
+}
+function rockets(hand,p) {
+  const g=turn(group(hand),PI/2,0,0)
+  shaft(g,p.primary,-.22,.268,.127,.114)
+  bands(g,p.gold,[-.177,.026],.129,.048)
+  for(const s of sides) {
+    const jaw=turn(group(g,s*.071,.036),0,0,-s*.23)
+    blade(jaw,iron,p.gold,[[0,0,.063],[0,.16,.04],[-s*.108,.26,.002]],.063)
+  }
   for(let i=-1;i<=1;i++){
-    const f=turn(group(g,i*.045,.174,0),0,0,-.109*i)
-    shaft(f,ivory,0,.286,.01,.01,5)
-    blade(f,p.light,p.primary,[[0,.174,.019],[0,.246,.03],[0,.303,.021]])
+    const rocket=group(g,i*.081,-.108,-.144)
+    shaft(rocket,p.gold,-.092,.391,.025)
+    shaft(rocket,steel,.263,.135,.049,.002)
   }
 }
-function mandala(back,p,style){
-  const g=group(back,0,.204,-.246)
-  const gear=style==='gear',R=gear?.487:.546
-  halo(g,p.gold,R,.02,20)
-  halo(g,gear?p.dark:p.gem,R-.057,.011,20)
-  const n=gear?12:8
-  for(let i=0;i<n;i++){
-    const a=turn(group(g),0,0,PI*2*i/n)
-    if(gear)box(a,p.gold,0,R,0,.096,.117,.066)
-    else if(style==='swords'){
-      blade(a,p.gold,p.gem,[[0,R-.182,.016],[0,R-.045,.044],[0,R+.232,.001]],.019)
-      box(a,p.gold,0,R-.108,0,.125,.016,.032)
-    }else{
-      jewel(a,p.gold,0,R,0,.046,.085,.036)
-      jewel(a,i%2?p.light:p.gem,0,R,-.031,.033,.056,.027)
+function gauntlet(hand,p,s) {
+  const g=turn(group(hand),PI/2,0,0)
+  const machine=p.hero===28
+  if(p.hero===31)g.scale.setScalar(.66)
+  if(machine)g.scale.setScalar(1.34)
+  const enamel=machine?'#35457b':p.hero===48?'#393857':brass
+  shaft(g,enamel,-.194,.347,.133,.137)
+  bands(g,p.gold,[-.185,-.046],.143,.051)
+  if(machine) {
+    shaft(g,enamel,-.123,.207,.147,.161,10)
+    for(let i=0;i<8;i++) {
+      const knuckle=turn(group(g),0,i*PI/4,0)
+      blade(knuckle,p.gold,pale,[[0,-.144,.021,.122],[0,-.039,.048,.154],[0,.105,.033,.118]],.018)
+    }
+  }
+  for(let i=0;i<4;i++) {
+    const x=(i-1.5)*.073
+    const finger=group(g,x,.108+(.101-Math.abs(x))*.37)
+    box(finger,iron,0,0,0,.076,.13,.191)
+    box(finger,p.gold,0,.024,-.004,.063,.112,.212)
+    box(finger,enamel,0,.049,.074,.065,.065,.081)
+  }
+  if(machine)socket(turn(group(g,0,.194),-PI/2,0,0),p,0,0,0,.062)
+  turn(box(g,p.gold,-s*.139,.024,.019,.076,.16,.092),0,0,s*.48)
+  const badge=turn(group(g,s*.143,-.002),0,s*PI/2,0)
+  socket(badge,p,0,0,0,.09)
+  socket(turn(group(g,0,.018,-.122),0,PI,0),p,0,0,.014,.078)
+}
+function claws(hand,p,s) {
+  const g=turn(group(hand),PI/2,0,0)
+  const wolf=p.hero===62
+  const c=wolf?'#564759':p.hero===37?'#cc2037':p.gold
+  if(wolf)g.scale.setScalar(1.34)
+  if(p.hero===59){
+    g.scale.setScalar(1.216)
+    g.rotation.x+=.401
+    shaft(g,p.dark,-.185,.231,.125,.101)
+    bands(g,p.gold,[-.202,-.085,.035],.121)
+    for(let i=-1;i<=1;i++) {
+      box(g,p.gem,i*.064,-.144,-.095,.023,.099,.035)
+      box(g,pale,i*.064,-.019,-.116,.057,.095,.034)
+      jewel(g,rose,i*.064,-.019,-.136,.018,.031,.007)
+    }
+  }
+  ball(g,wolf?p.hair:p.hero===59?iron:c,0,.023,0,.112,.084,.06)
+  for(let i=-2;i<=1;i++) {
+    const digit=turn(group(g,(i+.5)*.044,.056),0,0,-(i+.5)*.201)
+    const len=(i===-2?.73:1)*(wolf?.92:1)
+    rod(digit,c,[0,0,0],[0,.106*len,-.03],.025,.021,6)
+    rod(digit,c,[0,.106*len,-.03],[0,.178*len,.013],.022,.018,6)
+    rod(digit,wolf?p.gold:c,[0,.178*len,.013],[0,.209*len,.09],.019,.001,5)
+  }
+  rod(g,c,[-s*.079,.012,.025],[-s*.126,.065,.092],.029,.017,5)
+}
+
+function staff(hand,p) {
+  const g=turn(group(hand),.076,-.09,.245)
+  shaft(g,black,-.989,1.528,.024,.019)
+  bands(g,p.gold,[-.91,-.689,-.168,.152,.424,.501],.033,.039)
+  shaft(g,p.gold,-1.082,.175,.006,.049,6)
+  const crest=group(g,0,.713)
+  shaft(crest,p.gold,-.224,.142,.029,.062,6)
+  if(p.hero===4) {
+    halo(crest,p.gold,.184,.012,18)
+    flare(crest,p.gold,.271)
+    socket(crest,p,0,0,.052,.098)
+    for(let i=0;i<4;i++)jewel(turn(group(crest),0,0,(i+.5)*PI/2),brass,0,.182,0,.025,.073)
+  } else if(p.hero===20) {
+    canister(crest,p.gem,.244,.105)
+    shaft(crest,p.gold,.161,.116,.045,.019)
+    for(const s of sides)tube(crest,s>0?p.gem:p.gold,[[0,-.177,0],[s*.171,-.07,0],[s*.154,.133,0],[0,.135,0]],.018)
+  } else {
+    const sea=p.hero===35
+    const dark=p.hero===56
+    for(const s of sides){
+      const hook=turn(group(crest),0,s<0?PI:0,dark?s*.4:0)
+      blade(hook,p.gold,pale,[[.015,-.182,.024],[.116,-.087,.034],[.152,.033,.019],[.101,.165,.031],[.038,.237,.002]])
+      blade(hook,brass,pale,[[.103,-.089,.013],[.179,-.044,.024],[.226,.039,.002]])
+    }
+    if(sea) {
+      halo(crest,blue,.128,.02,14,0,0,-.018,0,PI)
+      ball(crest,'#effaff',0,0,0,.097)
+    } else if(dark) {
+      jewel(crest,p.gem,0,.035,0,.065,.212,.062)
+      jewel(crest,pale,0,.037,.049,.014,.092,.012)
+    } else {
+      halo(crest,p.gem,.072,.012,10)
+      flare(crest,p.gem,.119)
+      ball(crest,p.gem,0,0,0,.057)
     }
   }
 }
-function tails(back,p,fox){
-  const n=fox?5:1
-  for(let i=0;i<n;i++){
-    const t=i-(n-1)/2, s=fox?t:1.45
-    const g=turn(group(back,0,-.446,-.038),.04,0,-.28*s)
-    const k=fox?1:.72
-    rod(g,fox?silver:p.primary,[0,0,.032],[.135*s,-.05,-.264],.068*k,.089*k,7)
-    loft(g,fox?silver:p.primary,[
-      [-.13,.067*k,.067*k,.069*s,-.213],[.06,.129*k,.132*k,.17*s,-.316],
-      [.309,.137*k,.151*k,.181*s,-.45],[.481,.092*k,.106*k,.155*s,-.457],
-      [.724,.004,.006,.165*s,-.36]
-    ],7)
-    jewel(g,p.gem,.161*s,.536,-.427,.073,.134,.063)
+function sorcery(hand,p) {
+  const g=group(hand,0,p.hero===61?.281:.239,.091)
+  if(p.hero===24)ball(g,p.primary,0,0,0,.103)
+  if(p.hero===57)jewel(g,p.gem,0,0,0,.058,.126,.055)
+  for(let i=0;i<3;i++){
+    const light=turn(group(g),.43+i*.45,i*.47,-.71+i*.69)
+    const color=p.hero===61&&i===0?ivory:p.gem
+    const start=i*.57
+    halo(light,color,.183-i*.024,.009,12,0,0,0,start,start+3.45)
+    if(p.hero===61 || p.hero===57) {
+      const star=group(light,0,.158,.013)
+      if(p.hero===61)flare(star,amber,i===0?.105:.051)
+      else jewel(star,p.gem,0,0,0,.023,.047,.026)
+    } else jewel(light,color,0,.143,0,.019,.039,.021)
   }
 }
-function branches(back,p){
+function cards(hand,p){
+  for(let i=-1;i<=1;i++) {
+    const card=turn(group(hand,i*.139,.231-.061*Math.abs(i),.112),.14,i*.22,-.38*i)
+    const c=[p.gem,'#ee5873','#ffce58'][i+1]
+    box(card,c,0,0,0,.129,.192,.009)
+    box(card,i===1?'#ac631b':p.primary,0,0,0,.108,.168,.011)
+    for(const s of sides)jewel(card,c,0,0,s*.006,.034,.057,.007)
+  }
+}
+function toy(hand,p) {
+  const g=turn(group(hand,.05,.152,.023),-.12,.465,-.08)
+  shaft(g,'#8e4240',-.15,.196,.08,.074)
+  shaft(g,brass,-.042,.019,.083)
+  ball(g,'#563633',0,.115,0,.123,.117,.105)
+  ball(g,pale,0,.087,.069,.09,.073,.053)
+  box(g,ivory,0,.061,.122,.095,.026,.017)
   for(const s of sides){
-    const g=turn(group(back,s*.206,-.23,0),-.26,s*.21,-s*.42)
-    loft(g,'#70452a',[[0,.106,.082],[.43,.092,.083],[.706,.061,.056,s*.042],[.95,.021,.021]],7)
+    ball(g,brass,s*.112,.123,0,.049,.046,.02)
+    ball(g,black,s*.047,.128,.11,.016)
+    shaft(group(g,.046*s,-.152),brass,-.083,.102,.033,.026,6)
+    halo(g,p.gold,.034,.01,8,-.155,s*.036,-.053)
+  }
+  rod(g,p.gold,[-.148,0,-.053],[0,0,-.053],.015)
+}
+function flower(g,p) {
+  for(let i=0;i<5;i++){
+    const petal=turn(group(g),.69,PI*i*.4,0)
+    blade(petal,p.primary,p.gem,[[0,0,.012],[0,.096,.047],[0,.165,.002,.036]])
+  }
+  jewel(g,'#ff9374',0,.082,0,.031,.067)
+}
+function vines(back,p) {
+  for(const s of sides) {
+    const g=turn(group(back,s*.19,-.405,-.025),.09,s*.16,0)
+    const path=[[0,-.834,0],[s*.283,-.703,.038],[s*.323,-.52,-.124],[s*.153,-.3,-.109],[s*.325,.023,-.055]]
+    tube(g,'#6e3040',path,.026)
+    for(let i=1;i<4;i++) {
+      const [x,y,z]=path[i]
+      rod(g,p.primary,[x,y,z],[x+s*.08,y+.05,z],.025,.002,5)
+    }
+    flower(group(g,...path[4]),p)
+  }
+}
+function wings(back,p) {
+  for(const s of sides) {
+    const w=turn(group(back,s*.145,.032,-.085),0,s*.28,0)
+    w.scale.x=s
+    tube(w,p.dark,[[0,0,0],[.228,.342,-.047],[.341,.437,-.061],[.636,.031,-.048]],.074)
+    for(let i=0;i<9;i++){
+      const y=.061+.325*Math.sin(PI*i/8), x=.091+i*.062
+      const h=turn(group(w,x,y,-.017*i),.054,0,.058*i-.063)
+      const length=1.06-.061*i
+      blade(h,i%2?'#4f284f':p.dark,p.primary,[
+        [-.012,-length,.003,-.063],[.038,-length*.72,.061,-.043],
+        [.053,-length*.38,.086,-.016],[0,-.063,.096],[0,.088,.014]
+      ],.039)
+      blade(h,p.primary,i%2?'#9b5d89':'#69335d',[
+        [.134,-length*.486,.003,.064],[.079,-.14,.064,.067],[0,.091,.022,.051]
+      ],.029)
+    }
+  }
+}
+function spider(back,p) {
+  for(const s of sides) {
     for(let i=0;i<3;i++){
-      const x=(i%2?-.114:.178)*s,y=.461+.214*i
-      rod(g,'#89552b',[0,y-.114,0],[x,y,0],.034,.015,6)
-      for(const a of sides){
-        const sprig=turn(group(g,x,y,0),.22*a,0,a*.78)
-        blade(sprig,p.primary,p.gem,[[0,0,.013],[0,.094,.068],[0,.215,.001]],.032)
-      }
+      const g=turn(group(back,s*.198,-.193*i,-.1),.12,s*.4,0)
+      const joint=[s*(.234+.061*i),.506-.128*i,-.117]
+      const pivot=[s*(.554+.024*i),.221-.069*i,-.152]
+      rod(g,black,[0,0,0],joint,.049,.035,5)
+      rod(g,p.dark,joint,pivot,.033,.052,5)
+      jewel(g,p.primary,...joint,.045,.095,.044)
+      jewel(g,rose,...pivot,.023,.034,.06)
+      blade(g,p.dark,'#811e36',[[s*.685,-.415,.002,-.089],[s*.679,-.113,.033,-.144],[pivot[0],pivot[1],.052,pivot[2]]])
+    }
+  }
+}
+function mantle(back,p) {
+  const torn=[1,24,42,58].includes(p.hero)
+  const narrow=p.hero===59||p.hero===60
+  const color=p.hero===58?'#711936':p.hero===37?'#861832':p.hero===16?'#bc7171':p.primary
+  const trim=torn?p.dark:p.gold
+  const length=p.hero===59?.71:1.185
+  const row=(i,t)=>{
+    const u=i/6-1
+    const hem=(Math.abs(u)*.123+(i%2)*(torn?.151:.039))*t
+    const bias=p.hero===59?-.235:p.hero===60?.224:0
+    return [bias+u*(narrow?.118+.146*t:.253+.252*t),-length*t+hem,
+      .054*u*u-.271*t*t-.18*t+(i%2)*.068*(.4+t)]
+  }
+  const g=group(back,0,.05,-.066)
+  for(let i=0;i<12;i++){
+    const v=[row(i,0),row(i,.53),row(i,.957),row(i,1),row(i+1,0),row(i+1,.53),row(i+1,.957),row(i+1,1)]
+    fold(g,i%2?color:p.dark,v,[[0,1,5,4],[1,2,6,5]])
+    fold(g,trim,v,[[2,3,7,6]])
+  }
+  for(const i of [0,12])tube(g,trim,[row(i,0),row(i,.53),row(i,1)],.013,4)
+  if(narrow||torn)return
+  const crest=turn(group(g,0,-.548*length,-.205),-.39,PI,0)
+  socket(crest,p,0,0,.027,.107)
+  for(const s of sides) {
+    const edge=turn(group(crest,s*.111,0,0),0,0,-s*.39)
+    blade(edge,p.gold,p.light,[[0,-.241,.003],[0,-.039,.041],[s*.046,.119,.026],[s*.1,.15,.003]],.011)
+  }
+}
+function blades(back,p) {
+  for(const s of sides)for(const i of [0,1]){
+    const g=turn(group(back,s*(.621-i*.103),-.301+i*.681,-.196),-.14,s*.268,s*(i?.24:-.23))
+    blade(g,steel,p.gem,[[0,-.351,.002],[s*.036,-.081,.023],[s*.035,.072,.048],[-s*.066,.353,.002]])
+    jewel(g,p.gold,s*.027,.069,.016,.043,.065,.012)
+  }
+}
+function crown(g,p) {
+  const half=p.hero===60
+  const radius=half?.341:.451
+  const root=group(g,0,half?.428:.171,-.169)
+  halo(root,p.gold,radius,half?.012:.019,18,0,0,0,-PI*.541,PI*(half?.541:1.459))
+  for(let i=-3;i<=3;i++){
+    const point=turn(group(root),0,0,PI*i/6)
+    if(half)jewel(point,p.gold,0,radius+.041,0,.024,.106,.018)
+    else box(point,p.gold,0,radius,0,.045,.106,.044)
+  }
+}
+function bird(back,p) {
+  const g=turn(group(back,.355,.192,.033),0,.72,0)
+  ball(g,black,0,.022,-.016,.096,.105,.139)
+  ball(g,p.ink,0,.105,.065,.072)
+  rod(g,iron,[0,.106,.117],[0,.086,.199],.031,.002,5)
+  for(const s of sides) {
+    jewel(g,p.gem,s*.054,.115,.108,.012)
+    rod(g,black,[s*.055,.011,-.061],[s*.062,-.142,-.259],.054,.007,5)
+    rod(g,p.gold,[s*.044,0,0],[s*.044,-.104,.014],.009)
+  }
+}
+function bomb(hand,p) {
+  const g=group(hand,0,.133,.061)
+  ball(g,black,0,0,0,.166)
+  shaft(g,p.gold,.156,.045,.041)
+  tube(g,brass,[[0,.174,0],[.042,.241,0],[0,.29,0],[.081,.324,0]],.013)
+  flare(group(g,.078,.324),amber,.068,6)
+  flare(group(g,0,0,.151),steel,.091)
+}
+function hoverboard(hand,p) {
+  const g=turn(group(hand,-.092,-.053,.061),.02,-.25,.082)
+  loft(g,p.dark,[[-.671,.094,.041],[-.544,.193,.066],[-.244,.151,.058],[.278,.14,.05],[.4,.193,.061],[.552,.141,.051]],8)
+  rod(g,iron,[.063,-.144,-.064],[.063,.199,-.064],.026)
+  for(const s of sides) {
+    const y=s*.357-.051
+    tube(g,p.gold,[[s*.087,-.649,0],[s*.167,-.51,.022],[s*.131,-.176,.017],
+      [s*.132,.228,.017],[s*.165,.422,.029],[s*.113,.525,0]],.017,5)
+    halo(g,p.gold,.124,.024,12,0,y,.043)
+    socket(g,p,0,y,.071,.073)
+    turn(box(g,'#dfae39',0,-.034,.059,.231,.033,.014),0,0,s*.726)
+  }
+}
+function tail(back,p) {
+  const quilled=p.hero===34
+  if(!quilled){
+    tube(back,'#a46d72',[[0,-.392,0],[-.081,-.674,-.411],[-.482,-.56,-.69],[-.553,-.34,-.476],[-.487,-.356,-.389]],.021)
+    return
+  }
+  const knots=[[0,-.247,0],[-.18,-.149,-.502],[-.39,.145,-.596],[-.531,.454,-.504],[-.46,.622,-.336]]
+  for(let i=1;i<knots.length;i++){
+    rod(back,p.dark,knots[i-1],knots[i],.065,.049,7)
+    jewel(back,p.gold,...knots[i],.079,.081,.073)
+  }
+  jewel(back,p.gem,-.443,.672,-.286,.08,.131,.084)
+  for(let i=-2;i<=2;i++){
+    const crystal=turn(group(back,.128*i,.069,-.243),-.64,0,-i*.315)
+    jewel(crystal,p.gold,0,.12,0,.116,.162,.114)
+    jewel(crystal,p.gem,0,.269,0,.082,.225,.093)
+  }
+}
+function idol(hand,p) {
+  const g=group(hand,0,-.376,.033)
+  tube(g,p.gold,[[-.134,.133,0],[-.145,.341,0],[0,.377,0],[.145,.341,0],[.134,.133,0]],.023)
+  shaft(g,p.gold,-.164,.318,.145,.204)
+  shaft(g,p.gem,-.262,.12,.089,.121)
+  bands(g,p.gold,[-.284,.156],.134,.044)
+  for(const s of sides) {
+    const face=turn(group(g),0,s>0?0:PI,0)
+    for(const x of sides) {
+      const brow=turn(group(face,x*.079,.014,.153),0,0,x*.24)
+      jewel(brow,black,0,0,0,.087,.082,.041)
+      jewel(brow,p.gem,0,.018,.021,.067,.027,.033)
+      rod(face,pale,[x*.087,-.096,.14],[x*.063,-.219,.124],.025,.002,5)
     }
   }
 }
 
-// Explicit load-outs follow the atlas and spell order, with silhouettes chosen
-// for recognisability from the isometric camera as well as the inspection view.
-const equipment = [
-  // 青岚
-  ['jian','silk'],['flute','silk','lotus'],['orb','swords'],['knife','silk','knife'],['glaive','cape'],['trident','halo','orb'],
-  // 绯羽
-  ['bow','quiver'],['fist','short'],['fan','silk','fan'],['axe','cape'],['bow','wings'],['sun','phoenix','sun'],
-  // 沧溟
-  ['bubble','fins'],['orb','fins','bubble'],['claws','short','round'],['water','halo'],['harp','silk','bubble'],['trident','cape','round'],
-  // 金阙
-  ['jian','short','kite'],['fan','short'],['crescent','cape'],['sun','halo','orb'],['hammer','short'],['sceptre','cape','sun'],
-  // 夜魇
-  ['claw','cat','claw'],['dao','short','knife'],['orb','silk','lamp'],['crescent','short','claw'],['bow','cape'],['axe','wings','orb'],
-  // 雪境
-  ['bubble','fox'],['bow','short'],['ice','silk'],['claws','crystal','kite'],['frost','crystal'],['bow','crystal'],
-  // 百草
-  ['lotus','petal','flask'],['fist','silk'],['flower','short','flask'],['fan','petal','lotus'],['fist','branches'],['flower','petal','orb'],
-  // 雷庭
-  ['rod','short'],['star','silk','star'],['fist','halo'],['bow','halo'],['jian','swords','star'],['hammer','wings','hammer'],
-  // 机关
-  ['gun','short','flask'],['fist','gear','round'],['cleaver','gear'],['gun','gear'],['orb','gear','star'],['cannon','wings'],
-  // 星宿
-  ['claw','halo','star'],['lamp','short','star'],['water','swords','orb'],['sceptre','halo','lotus'],['heavy','cape','kite'],['star','halo','orb'],
-  // 天命
-  ['cleaver','cape','claws'],['bow','silk'],['fan','halo','fan'],['lotus','prism','lotus']
-]
-
-function outfit(hand,p,kind,s){
-  switch(kind){
-    case 'jian':case 'heavy':case 'dao':case 'knife':case 'claw':case 'ice':
-      sword(hand,p,kind,s);return 'sword'
-    case 'axe':case 'glaive':case 'trident':case 'rod':case 'crescent':
-      pole(hand,p,kind);return 'staff'
-    case 'orb':case 'sun':case 'bubble':case 'star':case 'lotus':
-      orb(hand,p,kind);return 'magic'
-    case 'water':case 'sceptre':case 'frost':case 'flower':
-      staff(hand,p,{water:'bubble',sceptre:'sun',frost:'ice',flower:'lotus'}[kind]);return 'staff'
-    case 'gun':case 'cannon': cannon(hand,p,kind==='cannon');return 'gun'
-    case 'kite':case 'round':shield(hand,p,kind);return 'shield'
-    case 'lamp':case 'flask':lantern(hand,p,kind==='flask');return 'magic'
-    case 'claws':case 'fist':gauntlet(hand,p,s);return 'fist'
-    case 'fan':fan(hand,p,s);return 'magic'
-    case 'flute':flute(hand,p);return 'magic'
-    case 'harp':harp(hand,p);return 'magic'
-    case 'bow':bow(hand,p);return 'bow'
-    case 'hammer':case 'cleaver':hammer(hand,p,kind==='cleaver',s);return 'sword'
+function sickle(hand,p) {
+  const g=turn(group(hand),.61,-.111,.679)
+  shaft(g,black,-.149,.384,.023)
+  bands(g,p.gold,[-.151,.129,.186],.031)
+  const arc=turn(group(g,0,.228),0,0,-PI/2)
+  blade(arc,iron,silver,[[.148,-.327,.002],[.012,-.209,.052],[-.015,-.081,.064],[0,.048,.042],[.09,.189,.002]])
+  socket(g,p,0,.218,.028,.033)
+}
+function ghost(back,p) {
+  const g=turn(group(back,.492,.568,-.128),0,.16,-.53)
+  loft(g,p.ink,[[-.617,.011,.012,.211,-.232],[-.476,.058,.039,.073,-.114],
+    [-.326,.039,.04,.198,-.03],[-.143,.051,.055,.06],[.002,.167,.089],
+    [.091,.124,.054,-.046],[.142,.014,.012,-.171]],7)
+  for(const s of sides)turn(jewel(g,p.gem,s*.064,-.014,.083,.046,.016,.012),0,0,.375*s)
+}
+function medicalBag(g,p) {
+  const kit=group(g,-.277,-.416,.128)
+  box(kit,'#674237',0,0,0,.192,.211,.295)
+  box(kit,'#84553e',-.016,.056,0,.209,.12,.315)
+  for(const s of sides) {
+    box(kit,black,-.116,.035,s*.078,.017,.158,.026)
+    box(kit,p.gold,-.126,.011,s*.078,.014,.032,.036)
+    canister(group(kit,s*.035,0,.176),p.gem,.119,.026)
+  }
+  tube(g,'#6e5243',[[-.276,-.357,.182],[-.191,.097,.121],[-.148,.13,.246],[-.258,-.347,.173]],.018,5)
+}
+function hookBlades(hand,p,s) {
+  const g=turn(group(hand),.567,s*.158,-s*.537)
+  g.scale.x=s
+  shaft(g,p.dark,-.157,.34,.084,.112)
+  bands(g,p.gold,[-.149,.138],.102)
+  blade(g,iron,p.gem,[[0,.123,.102],[.034,.307,.111],[.132,.556,.071],[.04,.849,.002]],.052)
+  blade(g,steel,p.gem,[[.021,.201,.059,.026],[.082,.468,.05,.045],[.12,.603,.038,.032],[.04,.836,.002]],.023)
+  blade(g,p.gold,steel,[[0,.086,.023],[.005,.258,.028],[-.13,.341,.002]])
+  socket(g,p,0,.039,.105,.073)
+}
+function rings(hand,p) {
+  const u=p.hero===21?1.23:1
+  const g=group(hand)
+  g.scale.setScalar(u)
+  for(let i=-1;i<=1;i++)box(g,p.gold,i*.044,.002,.06,.039,.077,.041)
+  box(g,iron,0,0,.036,.142,.089,.029)
+  if(p.hero===21)socket(g,p,0,0,.085,.035)
+}
+function bat(hand,p) {
+  const g=turn(group(hand),.424,-.17,.516)
+  shaft(g,iron,-.167,.996,.031,.045)
+  bands(g,p.gold,[-.176,.128,.283,.514,.704],.049,.053)
+  halo(g,brass,.109,.028,12,0,.809)
+  halo(g,p.gem,.07,.018,10,0,.809,0,-.6,3.27)
+  jewel(g,pale,0,.809,0,.033)
+}
+function cleaver(hand,p) {
+  const g=turn(group(hand),.543,.091,.289)
+  shaft(g,'#765141',-.181,.429,.043)
+  bands(g,p.gold,[-.175,.141],.058)
+  box(g,iron,-.096,.448,0,.338,.524,.057)
+  box(g,steel,-.264,.451,0,.049,.519,.037)
+  for(const s of sides){
+    for(const x of [-.139,-.188,-.251])jewel(g,p.gem,x,.399,.033*s,.018,.086,.009)
+    ball(g,black,.019,.644,.023*s,.023,.023,.013)
+  }
+}
+function bandages(hand,p) {
+  for(let i=0;i<4;i++){
+    const knot=turn(group(hand,0,-.035+i*.026),.077*i,.03*i,-.2)
+    shaft(knot,i%2?ivory:'#baa896',-.014,.028,.063,.064)
   }
 }
 
-// 按实际攻击方式配置武器，两种阵型共用同一套模型。
-const loadout={
-  1:['axe','cape'],2:['axe','short','axe'],3:['jian','swords','jian'],5:['gun','short'],
-  8:['flask','short','round'],10:['cleaver','branches'],12:['fist','short'],14:['knife','silk','knife'],
-  15:['claw','cape','claw'],16:['jian','cape','kite'],18:['fist','short'],19:['glaive','short','round'],
-  20:['flask','gear','orb'],22:['cannon','short'],25:['gun','halo'],26:['orb','short','orb'],
-  30:['fist','short'],31:['gun','short'],32:['dao','cape','gun'],35:['water','fins'],
-  38:['fan','short'],40:['glaive','cape','claw'],41:['cannon','wings'],42:['rod','short'],
-  43:['orb','wings','orb'],44:['heavy','cape'],45:['orb','gear'],46:['flask','short','lamp'],
-  47:['bow','quiver'],48:['fist','gear'],50:['cleaver','short'],51:['lotus','short'],
-  52:['hammer','gear'],53:['cannon','silk'],54:['gun','short'],55:['cannon','gear'],
-  56:['sceptre','cape','orb'],57:['orb','halo','orb'],58:['hammer','cape'],59:['fist','short'],
-  60:['sceptre','gear','orb'],62:['claws','short'],63:['axe','cape']
-}
-export function equipModel(r,p){
-  const [weapon,accessory,offHand]=loadout[p.hero] || equipment[p.id]
-  const type=outfit(r.hands[0],p,weapon,-1)
-  if(offHand) outfit(r.hands[1],p,offHand,1)
-  else if(type==='fist')gauntlet(r.hands[1],p,1)
-  switch(accessory){
-    case 'cape':case 'short':cape(r.back,p,accessory==='cape');break
-    case 'silk':streamers(r.back,p);break
-    case 'quiver':quiver(r.back,p);break
-    case 'wings':case 'phoenix':case 'fins':case 'crystal':case 'petal':case 'prism':
-      wing(r.back,p,accessory);break
-    case 'halo':case 'swords':case 'gear':mandala(r.back,p,accessory);break
-    case 'cat':case 'fox':tails(r.back,p,accessory==='fox');break
-    case 'branches':branches(r.back,p);break
+// Hide the sleeve seam under a moving cuff. Unlike the weapon itself these
+// housings have to bend with the arm, not turn with the wrist compensation.
+function armature(r,p,side) {
+  const index=side===1?1:0
+  const arm=r.arms[index], cuff=group(r.elbows[index])
+  const id=p.hero, brasswork=id===31||id===33
+  const width=id===23?1.36:brasswork?.85:1.06
+  cuff.scale.set(width,r.shape.arm,width)
+  if(id===37) {
+    shaft(cuff,'#630c23',-.226,.248,.051,.083)
+    for(let i=0;i<5;i++){
+      const vein=turn(group(cuff),0,i*PI*.4,0)
+      tube(vein,p.gem,[[.014,-.214,.055],[-.021,-.156,.061],[.021,-.061,.074],[-.011,.015,.084]],.007,4)
+    }
+    return
   }
-  return type!=='staff' && ['kite','round'].includes(offHand)?'shield':type
+  const shell=id===48?'#333466':id===31?'#8a5227':iron
+  if(id===23||id===59){
+    const shoulder=group(arm)
+    shoulder.scale.set(width,r.shape.arm,width)
+    shaft(shoulder,shell,-.224,.253,.088,.127)
+    bands(shoulder,p.gold,[-.184,-.061,.007],.122,.039)
+    const port=turn(group(shoulder,side*.069,-.058,.089),0,side*.74,0)
+    socket(port,p,0,0,0,.091)
+    tube(shoulder,black,[[0,-.189,-.06],[side*.089,-.147,-.142],[side*.108,.039,-.104],[0,.057,-.063]],.029)
+  }
+  shaft(cuff,shell,-.243,.267,.08,.115)
+  bands(cuff,p.gold,[-.231,-.077,-.019],.113,.035)
+  for(let i=0;i<6;i++){
+    const rail=turn(group(cuff),0,i*PI/3,0)
+    const c=i%2?p.gold:id===33?steel:p.gem
+    rod(rail,c,[0,-.219,.08],[0,-.048,.104],.013,.018,5)
+  }
+  if(id===31||id===48) {
+    blade(cuff,brass,pale,[[0,-.239,.013,.094],[0,-.112,.089,.113],[0,.01,.049,.127],[0,.078,.003,.141]],.024)
+    socket(cuff,p,0,-.103,.137,.069)
+  }
+}
+function curls(back,p) {
+  for(const s of sides) {
+    const g=group(back)
+    g.scale.x=s
+    if(s<0)g.position.y=-.263
+    loft(g,'#2ea9b2',[[-.513,.126,.123,.13,-.09],[-.311,.131,.12,.358,-.183],
+      [-.118,.116,.111,.512,-.239],[.062,.103,.096,.595,-.267],[.241,.087,.086,.572,-.261],
+      [.371,.067,.065,.467,-.221],[.396,.043,.042,.341,-.175],[.334,.029,.028,.269,-.163],
+      [.257,.012,.011,.321,-.135]],9)
+    for(const [x,y,z] of [[.368,-.277,-.067],[.473,-.134,-.131],[.521,.018,-.176],[.514,.172,-.182],[.466,.285,-.163]]){
+      halo(g,p.gem,.036,.009,7,x,y,z)
+    }
+  }
+}
+
+// Indexed by the user-supplied figure sheets. Bind each load-out directly to
+// its own bones so summoned units and alternate forms keep the same equipment.
+const cloaks=new Set([1,16,24,32,37,38,42,44,46,54,56,58,59,60,63])
+export function equipModel(r,p) {
+  const [right,left]=r.hands
+  const back=r.back
+  if(cloaks.has(p.hero))mantle(back,p)
+  switch(p.hero) {
+    case 0:
+      for(const s of sides) {
+        const end=turn(group(back,.116*s,.048,-.112),.32,0,s*.29)
+        blade(end,'#97795d',p.light,[[0,-.809,.008,-.162],[.071,-.531,.061,-.108],[-.029,-.224,.047,.036],[0,0,.052]])
+      }
+      return 'fist'
+    case 1: case 63:
+      axe(right,p)
+      return 'sword'
+    case 2: case 40:
+      crescent(right,p,-1,p.hero===2)
+      crescent(left,p,1,p.hero===2)
+      return 'sword'
+    case 3:
+      blades(back,p)
+      return 'magic'
+    case 4: case 20: case 35: case 56: case 60:
+      staff(right,p)
+      if(p.hero===20)canister(group(left),p.gem,.111,.059)
+      if(p.hero===60)crown(back,p)
+      return 'staff'
+    case 5: case 54:
+      rifle(right,p)
+      return 'gun'
+    case 6:
+      wings(back,p)
+      sorcery(left,p)
+      return 'magic'
+    case 7:
+      toy(right,p)
+      return 'magic'
+    case 8:
+      tanks(back,p,1,.159,.426)
+      canister(group(left,0,-.211,.032),p.gem,.271,.081)
+      tube(back,'#556644',[[0,.209,-.301],[-.151,.352,-.256],[-.287,.053,-.173],[-.121,-.124,-.14]],.026)
+      return 'magic'
+    case 9:
+      medicalBag(back,p)
+      return 'fist'
+    case 10:
+      junkClub(right,p)
+      return 'sword'
+    case 11:
+      ghost(back,p)
+      return 'magic'
+    case 12:
+      for(const hand of r.hands)bandages(hand,p)
+      return 'fist'
+    case 13:
+      vines(back,p)
+      flower(group(right,0,.103,.089),p)
+      return 'magic'
+    case 14:
+      sickle(right,p)
+      halo(left,p.gold,.047,.012,8,0,.042)
+      blade(left,steel,silver,[[0,-.271,.002],[0,-.083,.041],[0,.026,.019]])
+      return 'sword'
+    case 15:
+      // The fitted shin blades are attached directly to the knees in sculpt.js.
+      return 'sword'
+    case 16:
+      sabre(right,p)
+      shield(left,p)
+      return 'shield'
+    case 17:
+      hookBlades(right,p,-1)
+      hookBlades(left,p,1)
+      return 'sword'
+    case 18: case 21:
+      for(const hand of r.hands)rings(hand,p)
+      return 'fist'
+    case 19:
+      lance(right,p)
+      return 'sword'
+    case 22: case 53:
+      bombard(right,p)
+      return 'gun'
+    case 23: case 55:
+      if(p.hero===23)armature(r,p,-1)
+      mechGun(right,p)
+      if(p.hero===55)rockets(left,p)
+      return 'gun'
+    case 24: case 29:
+      sorcery(left,p)
+      return 'magic'
+    case 25:
+      blaster(right,p)
+      return 'gun'
+    case 26:
+      bomb(right,p)
+      tanks(back,p,2,.062,.272)
+      return 'magic'
+    case 27:
+      shield(left,p)
+      return 'shield'
+    case 28: case 48:
+      if(p.hero===48)for(const side of sides)armature(r,p,side)
+      gauntlet(right,p,-1)
+      gauntlet(left,p,1)
+      return 'fist'
+    case 30:
+      saw(right,p)
+      tanks(back,p,2,.085,.419)
+      return 'sword'
+    case 31:
+      armature(r,p,1)
+      gauntlet(left,p,1)
+      return 'magic'
+    case 32:
+      sabre(right,p)
+      blaster(left,p)
+      return 'sword'
+    case 33: case 62:
+      claws(right,p,-1)
+      claws(left,p,1)
+      if(p.hero===33) {
+        tanks(back,p,1,.072,.324)
+        for(const side of sides)armature(r,p,side)
+      } else {
+        const rig=group(back,0,.068,-.067)
+        tanks(rig,p,3,.097,.466)
+        for(const side of sides)tube(rig,black,[[0,.322,-.227],[side*.241,.367,-.177],
+          [side*.271,.259,-.105],[side*.276,.192,.045]],.034,5)
+      }
+      return 'fist'
+    case 34:
+      tail(back,p)
+      return 'magic'
+    case 36:
+      return 'fist'
+    case 37:
+      armature(r,p,-1)
+      bird(back,p)
+      claws(right,p,-1)
+      return 'magic'
+    case 38:
+      cards(right,p)
+      return 'magic'
+    case 39:
+      hoverboard(right,p)
+      return 'shield'
+    case 41:
+      for(const hand of r.hands) {
+        shaft(hand,black,-.136,.192,.024)
+        ball(hand,red,0,.049,0,.028)
+      }
+      return 'fist'
+    case 42:
+      bat(right,p)
+      return 'sword'
+    case 43:
+      spider(back,p)
+      sorcery(left,p)
+      return 'magic'
+    case 44:
+      sabre(right,p)
+      return 'sword'
+    case 45: {
+      const gem=turn(group(left,0,.164,.062),.53,.472,.723)
+      box(gem,'#3468db',0,0,0,.145,.145,.145)
+      for(const s of sides)for(const t of sides){
+        for(const axis of [0,1,2]){
+          const rib=group(gem)
+          rib.rotation.set(axis===0?PI/2:0,0,axis===2?PI/2:0)
+          box(rib,p.gem,s*.072,0,t*.072,.009,.145,.009)
+        }
+        for(const u of sides)jewel(gem,ivory,s*.071,t*.071,u*.071,.013)
+      }
+      return 'magic'
+    }
+    case 46:
+      canister(group(left,0,.079,.031),p.gem,.148,.036)
+      return 'magic'
+    case 47:
+      crossbow(right,p)
+      tanks(back,p,2,.065,.32)
+      tail(back,p)
+      return 'gun'
+    case 49:
+      flare(group(left,0,.203,.068),amber,.164,5)
+      return 'magic'
+    case 50:
+      tanks(back,p,3,.067,.44)
+      cleaver(right,p)
+      return 'sword'
+    case 51:
+      curls(back,p)
+      idol(right,p)
+      return 'sword'
+    case 52:
+      maul(right,p)
+      return 'sword'
+    case 57: case 61:
+      if(p.hero===57)crown(back,p)
+      for(const hand of r.hands)sorcery(hand,p)
+      return 'magic'
+    case 58:
+      mace(right,p)
+      return 'sword'
+    case 59:
+      armature(r,p,1)
+      claws(left,p,1)
+      return 'fist'
+    default:
+      return 'magic'
+  }
 }

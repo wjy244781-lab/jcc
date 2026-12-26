@@ -1,0 +1,162 @@
+/* Keep a gutter beside the actual hit cells for each player's pillar. */
+.arena { --socket:clamp(24px,min(2.63vw,4.45vh),55px) }
+.arena .glass { width:15.95%; padding:.76em }
+.arena .leftbar { left:1% }
+.arena .rightbar { right:1% }
+.arena .field { top:17.5%;height:45.6%;left:21.4%;width:57.2% }
+.arena.playing .field { top:20%;height:63.8%;left:21.4%;width:57.2% }
+.arena .bench { left:18.2%;width:63.6%;height:9.2% }
+.arena .terrain:after { background:linear-gradient(180deg,#0a1c2f66,transparent 27%,transparent 72%,#061c2c99),radial-gradient(ellipse at 50% 45%,#ffe78b0b,transparent 63%) }
+.arena .hexrow .slot:after { opacity:.68;background:linear-gradient(145deg,#1f4b4b,#173739) }
+.arena .hexrow .slot:before { opacity:.4;background:#6ac8b077 }
+.arena .enemy .slot:before { background:#d4a76788 }
+.arena .hexrow .slot.occupied:after { opacity:.2 }
+.arena .hexrow .slot:hover:before { opacity:.72 }
+.arena .hexrow .slot.reachable:before { opacity:.94;background:#84e9d3aa }
+.arena .hexrow .slot.reachable:after { opacity:.87;background:linear-gradient(140deg,#094440,#418277) }
+.arena .hexrow.enemy .slot.reachable { opacity:.88 }
+.arena .hexrow.enemy .slot.reachable.occupied:before { background:#ff915d }
+.arena .hexrow .slot:is(.over,.range-center):before { opacity:1;background:#ffe8aa }
+.arena .hexrow .slot:is(.over,.range-center):after { opacity:.9;background:#8b673e;inset:calc(-15% + 2px) calc(1% + 2px) }
+.mini-base:before,.yh-foot { filter:drop-shadow(0 .06em .075em #001516);box-shadow:0 .14em .17em -.04em #01172280 }
+.mini-base:after { content:"";position:absolute;left:-.3em;top:-.24em;width:1.32em;height:.28em;transform:rotate(-13deg);background:#061b1a7a;filter:blur(.094em);border-radius:100% }
+.mini-base.highlighted:before { box-shadow:0 0 .2em .09em #ffd55d }
+
+/* The bar, shield and item strip move with the same articulated actor. */
+.nameplate,.yh-loadout { position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none }
+.nameplate { bottom:var(--head) }
+.nameplate .piece-health { position:static;left:auto;width:1.28em;height:max(3px,.108em);border-radius:1px }
+.yh-loadout[hidden],.piece-info[hidden] { display:none }
+.yh-loadout .yh-gauge { position:relative;inset:auto;width:1.08em }
+.yh-life,.yh-protect,.yh-power { transition:transform 90ms linear }
+.yh-gauge .yh-protect { transform-origin:left }
+.yh-trail { background:#ffe8ae;transition:transform .32s .09s ease-out }
+.piece-info .piece-items,.yh-loadout .piece-items,.formation .piece-items {
+  position:static;font-size:1em;flex-direction:row;display:flex;gap:2px;width:max-content;justify-content:center;
+  filter:drop-shadow(0 1px 1px #000c)
+}
+.piece-items:empty { display:none!important }
+.worn { flex:none;display:block;width:clamp(11px,.51em,32px);aspect-ratio:1;border-radius:13%;box-shadow:0 0 0 1px #030e18 }
+.worn .relic,.piece-items .worn .relic { width:100%;height:100%;border-radius:inherit;box-shadow:inset 0 0 0 1px #c2e6e387 }
+.worn .relic.forged { box-shadow:inset 0 0 0 1px #ffe298c9 }
+.worn .gear-special b { font:700 max(7px,.24em)/1 sans-serif;padding:0 .1em }
+.wear-preview { position:absolute;top:-.09em;left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;font-size:max(10px,.275em);height:1.96em;background:#06352df5;border:1px solid #93f7ca;border-radius:.3em;box-shadow:0 2px 6px #00100f;color:#d5fff1 }
+.wear-preview .relic { width:1.72em;height:1.72em }
+.wear-preview.blocked { background:#40151df2;color:#ffc1ba;border-color:#db7061;padding:0 .33em }
+.wear-preview>span:last-child { padding:0 .35em }
+.wear-preview.fusing { border-color:#ffe49f;background:#694413;color:#fff1c6 }
+.wear-preview b { display:none;font-weight:normal }
+.piece-info.targeted { z-index:2 }
+.targeted .wear-preview b { display:inline }
+.targeted .wear-preview { box-shadow:0 0 .5em #ffe595 }
+.arena:has(.leftbar.inspecting) .hint { display:none }
+.equipping .piece-info:not(.rival) .piece-stars { display:none }
+.refit .worn { animation:forge-glint .54s ease-out }
+.mini-base:is(.summoned,.ascend):after { width:1.55em;height:1.55em;top:-1.32em;left:-.775em;background:repeating-conic-gradient(transparent 0deg 15deg,#fff6bb 17deg 19deg,transparent 23deg 30deg);box-shadow:inset 0 0 .29em var(--rare,#ffc764);animation:arrival .49s both }
+.mini-base.ascend:after { animation-duration:.84s;box-shadow:0 0 .43em #ffe378,inset 0 0 .28em #fffad5 }
+@keyframes arrival { 0% { transform:scale(.38);opacity:0 } 32% { opacity:1 } 100% { transform:scale(1.55) rotate(40deg);opacity:0 } }
+@keyframes forge-glint { 0% { transform:translateY(-70%) scale(1.42);filter:brightness(3) } 60% { transform:scale(.92) } }
+.yh-loadout .worn { width:clamp(11px,.378em,29px) }
+.reserve .nameplate { bottom:calc(var(--head) - .09em) }
+.reserve .worn { width:clamp(10px,.445em,26px) }
+.first-row .worn { width:clamp(10px,.409em,23px) }
+.yh-loadout.first-row .worn { width:clamp(10px,.323em,23px) }
+.formation .piece-items { position:absolute;top:-14%;left:50%;transform:translateX(-50%);z-index:3 }
+.formation .worn { width:clamp(10px,1.42em,21px) }
+.formation .worn .gear-special b { font-size:.58em }
+.scout-perks { display:flex;justify-content:center;align-items:center;gap:1.2em;flex-wrap:wrap }
+.scout-perks button { display:flex;align-items:center;gap:.5em }
+.scout-perks .augment-badge { width:2.1em;height:2.1em }
+
+/* A faceted brass and jade pillar, with one socket per augment round. */
+.spire { position:absolute;top:31%;left:19%;transform:translate(-50%,-50%);font-size:var(--socket);z-index:5;--crystal:#56fff0;--glow:#21cefa;filter:drop-shadow(.06em .18em .09em #021624b8) }
+.spire-foe { top:46.7%;left:81%;--crystal:#ffd28f;--glow:#ff634a }
+.playing .spire { top:39% }
+.playing .spire-foe { top:59% }
+.spire-crown { position:relative;height:1em;pointer-events:none }
+.spire-crown:before { content:"";position:absolute;inset:40% -.03em -10%;background:linear-gradient(100deg,#775035,#fff7bc 18%,#b98246 38%,#805029 59%,#fff4ad 90%,#583428);clip-path:polygon(0 0,50% 52%,100% 0,82% 88%,50% 100%,18% 88%) }
+.spire-crown i { position:absolute;left:50%;top:.03em;width:.56em;height:.76em;transform:translateX(-50%);filter:drop-shadow(0 0 .17em var(--glow));animation:crystal-float 2.7s ease-in-out infinite }
+.spire-crown i:before { content:"";display:block;width:100%;height:100%;clip-path:polygon(50% 0,100% 53%,50% 100%,0 53%);background:conic-gradient(from -43deg,white,var(--crystal) 12%,var(--glow) 13%,#1d416e 36%,var(--glow) 37%,var(--crystal) 61%,white 62%,var(--crystal) 87%,white 88%) }
+@keyframes crystal-float { 50% { transform:translate(-50%,-13%) } }
+.spire-inlay { position:relative;padding:.12em .065em .17em;background:linear-gradient(90deg,#815534,#efc680 6%,#483932 9%,#082734 15%,#184552 50%,#061e2c 85%,#805935 91%,#d69b51 95%,#684027);border-radius:.18em;box-shadow:0 0 0 1px #291e1d,inset 0 2px #f3cf8c,inset 0 -2px #805936 }
+.spire-plinth { position:relative;margin:-.1em -.2em 0;height:.47em;pointer-events:none;clip-path:polygon(18% 0,82% 0,100% 48%,94% 85%,74% 100%,26% 100%,6% 85%,0 48%);background:linear-gradient(#eac278,#795237 15%,#183c46 22%,#276271 51%,#ffd887 53%,#9f6730 77%,#143139 80%) }
+.spire-plinth:after { content:"";position:absolute;inset:21% 26% 55%;background:var(--crystal);box-shadow:0 0 .15em var(--glow) }
+.socket { position:relative;display:grid;place-items:center;width:1em;height:1em;font-size:inherit;margin:.03em auto }
+.socket.pending:before { content:"";width:.61em;height:.61em;transform:rotate(45deg);box-shadow:0 0 0 1px #bd9556,inset 0 0 .12em #010914;background:#071723 }
+.socket.pending i { position:absolute;width:.24em;height:.24em;transform:rotate(45deg);box-shadow:inset 0 0 0 1px #9e7c48;background:linear-gradient(145deg,#367681,#164151) }
+.augment-badge { color:var(--grade);position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;height:100%;background:linear-gradient(136deg,#fffbdc,var(--grade) 35%,#815438 53%,var(--grade) 71%,#fff4cb);clip-path:polygon(50% 0,96% 24%,96% 76%,50% 100%,4% 76%,4% 24%) }
+.augment-badge.grade3 { background:conic-gradient(#fff,#76f2ff,#ffaaf0,#fff5bc,#9cf4ff,#fff) }
+.augment-badge>i { display:grid;place-items:center;position:absolute;inset:9%;clip-path:inherit;background:radial-gradient(circle at 25% 12%,color-mix(in srgb,var(--grade) 48%,#152441),#17253a 60%,#02091b) }
+.augment-badge :is(.ic,.sigil) { width:76%;height:76%;stroke-width:2.25;filter:drop-shadow(0 1px 1px #040f23);color:var(--grade) }
+.augment-badge.grade3 :is(.ic,.sigil) { color:#fff2ff }
+.augment-badge .portrait { position:absolute;inset:0 }
+.yb-effects h4 .augment-badge { width:1.84em;height:1.84em;display:inline-grid;vertical-align:middle;margin-right:.6em }
+.spire .socket.lit { filter:drop-shadow(0 0 .07em #ffc77d99) }
+.spire .socket:is(:hover,:focus-visible) { filter:brightness(1.15);z-index:2 }
+.rune-tip { position:absolute;display:none;top:50%;transform:translateY(-50%);left:116%;font:400 max(12px,var(--ui))/1.68 sans-serif;background:#041822f7;border:1px solid #c7a669;border-radius:.35em;padding:.72em 1em;box-shadow:0 .3em 1em #00132288;width:min(22em,64vw);text-align:left;color:#d0e5e9;pointer-events:none }
+.rune-tip b { color:#ffe2a6;display:block;font-size:1.08em }
+.spire-foe .rune-tip { left:auto;right:116% }
+@media(hover:hover){.socket:hover .rune-tip {display:block}}
+.socket:focus-visible .rune-tip { display:block }
+.playing .field { z-index:1 }
+.arena .hud { z-index:8 }
+
+/* Little heroes and the final life-damage volley share board coordinates. */
+.companion,.waypoint,.life-fx { position:absolute;pointer-events:none }
+.companion { --life-color:#65ffbd;z-index:4;width:0;height:0;--hare:clamp(44px,min(6.3vw,11.5vh),126px);font-size:var(--hare) }
+.companion.visiting { --life-color:#ff7467 }
+.hare-model { position:absolute;bottom:-.083em;left:-.5em;width:1em;height:1em;filter:drop-shadow(0 2px .025em #032032a8) }
+.hare-shadow { position:absolute;top:-.064em;left:-.32em;height:.14em;width:.64em;background:radial-gradient(ellipse,#031327bf 12%,#04101ca6 45%,transparent 72%) }
+.hare-vital { position:absolute;left:0;bottom:calc(.94 * var(--hare));transform:translateX(-50%);display:flex;align-items:center;gap:.21em;background:#06172af2;padding:0 .25em 0 0;border:1px solid #eac687aa;border-radius:.26em;box-shadow:0 1px 3px #011018;color:#fff;font:bold max(.149em,9px)/1.19 Georgia;white-space:nowrap }
+.hare-vital span { width:2.45em;height:.48em;border-radius:1px;background:linear-gradient(90deg,var(--life-color) var(--life),#3b3039 var(--life));box-shadow:0 0 0 1px #040d19 }
+.hare-vital b { background:linear-gradient(#ebcea0,#cd9551);padding:.08em .27em;color:#211921 }
+.hare-vital em { color:#fff }
+.companion.running .hare-vital { opacity:.62 }
+.companion.vital-below .hare-vital { bottom:auto;top:3px }
+.life-loss small { color:#8bffd2;font-size:.65em;text-shadow:0 1px 3px #063629;-webkit-text-stroke:.03em #153a2e }
+.waypoint { width:clamp(35px,4.3vw,86px);aspect-ratio:1;transform:translate(-50%,-50%) scaleY(.55);border:2px solid #9affec;box-shadow:0 0 10px #39eaec,inset 0 0 11px #78fff7;border-radius:50%;z-index:1 }
+.waypoint:before { content:"";position:absolute;inset:27%;transform:rotate(45deg);border:3px solid #b1fff2;box-shadow:0 0 8px #5bfeff }
+.waypoint:after { content:"";position:absolute;inset:44%;transform:rotate(45deg);background:white;box-shadow:0 0 9px 3px #69ffea }
+.life-fx { inset:0;width:100%;height:100%;z-index:9 }
+.life-loss { pointer-events:none;z-index:11;position:absolute;color:#fff0c9;text-shadow:0 2px 1px #640d1b,0 0 .25em #ff2710;font:italic 900 clamp(23px,min(3.15vw,5.7vh),68px)/1 Arial;white-space:nowrap;-webkit-text-stroke:.039em #a5151b;paint-order:stroke fill }
+.wounded .hare-vital,.rank.wounded { animation:hurt .61s both }
+@keyframes hurt { 20% { background:#ff644b;box-shadow:0 0 16px #fe5146 } }
+.taking-damage:after { content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 12vh 1vh #ff263a9c;animation:rim .66s ease-out both;z-index:10 }
+@keyframes rim { from { opacity:1 } to { opacity:0 } }
+@media (max-height:600px) {
+  .arena .glass { padding:.4em }
+  .arena .field { top:19.3%;height:43.7% }
+  .arena .leftbar.inspecting { width:16.9%;left:.6% }
+  .arena.playing .field { top:22%;height:61.8% }
+  .arena .trait { gap:.3em }
+  .trio.perk-choice .selection>span { display:block;width:2.4em;height:2.4em;flex:none }
+  .worn { width:max(10px,.52em) }
+  .hare-vital span { width:1.75em }
+  .wear-preview { font-size:8px }
+  .wear-preview>span:last-child { max-width:7em;overflow:hidden;text-overflow:ellipsis }
+}
+@media (max-aspect-ratio:1/1) {
+  .arena { --socket:clamp(22px,6vw,40px) }
+  .arena .leftbar { left:1%;width:98%;padding:.28em }
+  .arena .rightbar { right:1%;width:11%;padding:.12em }
+  .arena .field { left:8%;width:79%;top:17%;height:40.6% }
+  .arena.playing .field { left:8%;width:79%;top:19%;height:53.5% }
+  .arena .bench { left:1%;width:98%;height:6.4% }
+  .spire,.playing .spire { left:4.15%;top:45% }
+  .spire-foe,.playing .spire-foe { left:4.15%;top:24% }
+  .playing .spire { top:59% }
+  .playing .spire-foe { top:28% }
+  .spire-foe .rune-tip { right:auto;left:116% }
+  .companion { --hare:clamp(39px,11vw,62px) }
+  .hare-vital span { width:1.8em }
+  .nameplate .piece-health { width:1.39em }
+  .worn { width:max(10px,.48em) }
+  .trio.perk-choice .selection { position:relative;padding:.65em .5em .65em 3.6em;min-height:4.8em }
+  .trio.perk-choice .selection>span { display:block;position:absolute;left:.4em;top:50%;transform:translateY(-50%);width:2.8em;height:2.8em }
+  .formation .worn { width:10px }
+  .wear-preview>span:last-child { display:none }
+  .wear-preview.blocked { font-size:0;width:15px;height:15px;box-shadow:inset 0 0 0 2px #f58471;border-radius:50%;background:linear-gradient(45deg,#321c1c 40%,#f58471 42% 58%,#321c1c 60%) }
+}
+@media (max-aspect-ratio:1/1) and (min-aspect-ratio:2/3) {
+  .arena { --socket:min(5.3vw,3.65vh) }
+}

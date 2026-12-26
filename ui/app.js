@@ -1,5 +1,5 @@
 import {beforeFight} from '../game/season.js'
-import {deployModels,dragModel,previewModels} from './deployment.js'
+import {deployModels,dragModel,previewModels,showRange,showGearTargets} from './deployment.js'
 import {openModel} from './showcase.js'
 import {validSave} from '../game/save.js'
 import { HEROES, ITEMS } from '../game/content.js'
@@ -12,6 +12,7 @@ import { lobby, user, modes, readSave, writeSave, saveUser, record, themes, pack
 import { arena, forgePanel, seasonChoice, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
 import { createReplay } from './replay.js'
 import { sound,volume } from './sound.js'
+import { companions } from './companions.js'
 
 const $=s=>document.querySelector(s)
 const app=$('#app'),overlay=$('#overlay')
@@ -20,6 +21,7 @@ if(android)document.documentElement.classList.add('android-game')
 const key='yunhai.match.s13.v2'
 let saved=readSave(key),g=null,selected=-1,item=-1,hover=-1,focusPos=-1,drag=null,ignoreClick=0
 let replay=null,paused=false,timer,confirmAction,backAction,metric='damage',side=0
+let spirits
 const me=()=>g?.players[0]
 const active=()=>g?.phase==='prep'&&!overlay.firstChild&&!$('.codex-library,.showcase')
 const myUnits=()=>me().board.concat(me().bench)
@@ -37,8 +39,10 @@ function cache(){
 }
 function render(){
   document.body.classList.toggle('reduced',!user.motion)
+  spirits?.destroy()
   app.innerHTML=g?arena(g,selected,item):lobby(saved)
-  deployModels(g,selected)
+  deployModels(g,selected,item)
+  spirits=g?companions(g):null
   updateGlitch()
 }
 let glitchTimer,glitchRound
@@ -107,7 +111,7 @@ function play(){
   hide()
   $('#toast').classList.remove('on')
   const b=g.battle
-  replay=createReplay($('#replay'),b,{motion:user.motion,speed:user.speed,sound,onFinish(){
+  replay=createReplay($('#replay'),b,{motion:user.motion,speed:user.speed,sound,onSalvo:spirits?.settle,onFinish(){
     sound('finish');metric='damage';side=0;showReport(true)
   },onTick(t){
     $('#clock').textContent=t.toFixed(1)+' s'
@@ -187,6 +191,7 @@ function cell(k){
   if(selected===k)clear()
   else if(selected>=0)return doAction('move',selected,k)
   else if(unitAt(me(),k))selected=k
+  else return
   render()
 }
 function inspect(a,i){
@@ -317,6 +322,11 @@ document.addEventListener('input',e=>{
   saveUser();volume();if(!g)render()
 })
 app.addEventListener('contextmenu',e=>{
+  if(e.target.closest('.field')&&!e.target.closest('.spire')){
+    e.preventDefault()
+    if(e.pointerType!=='touch'&&!drag)spirits?.move(e.clientX,e.clientY)
+    return
+  }
   const el=e.target.closest('[data-a]')
   if(!el)return
   e.preventDefault()
@@ -328,7 +338,12 @@ window.addEventListener('planchange',()=>{if(g?.phase==='prep')render()})
 app.addEventListener('pointerover',e=>{
   const slot=e.target.closest('[data-a=cell]')
   hover=slot?+slot.dataset.i:-1
+  if(item>=0||drag?.gear)gearFocus(slot)
 })
+function gearFocus(slot){
+  $('.piece-info.targeted')?.classList.remove('targeted')
+  if(slot)$('.piece-info:not(.rival)[data-pos="'+slot.dataset.i+'"]')?.classList.add('targeted')
+}
 app.addEventListener('pointerleave',()=>{hover=-1})
 // Android sends system Back here without giving web content a Java bridge.
 // Only the unobstructed lobby yields to the OS. Other states unwind one level.
@@ -369,6 +384,10 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyE'&&unitAt(me(),hover))action('sell',hover)
 })
 app.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&e.isPrimary&&e.button===0&&selected<0&&item<0&&!drag&&
+    e.target.closest('.field')&&!e.target.closest('.occupied,.spire')){
+    spirits?.move(e.clientX,e.clientY)
+  }
   if(!active()||e.button!==0||drag)return
   const el=e.target.closest('[data-a=cell],[data-a=gear]')
   if(!el)return
@@ -382,7 +401,8 @@ document.addEventListener('pointermove',e=>{
   if(!drag.el){
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
     drag.el=document.createElement('div');drag.el.className='ghost';drag.el.innerHTML=drag.art;document.body.append(drag.el)
-    if(!drag.gear){
+    if(drag.gear)showGearTargets(me(),me().items[drag.k])
+    else{
       drag.el.hidden=true
       $('.arena').classList.add('dragging')
       $('.drop-sell').textContent='出售 '+HEROES[unitAt(me(),drag.k).id].name+' · '+sellValue(unitAt(me(),drag.k))+' 金币'
@@ -391,14 +411,21 @@ document.addEventListener('pointermove',e=>{
   if(!drag.gear)dragModel(drag.k,e.clientX,e.clientY)
   drag.el.style.left=e.clientX+'px';drag.el.style.top=e.clientY+'px'
   $('.slot.over')?.classList.remove('over')
-  document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-a=cell]')?.classList.add('over')
+  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-a=cell]')
+  target?.classList.add('over')
+  if(drag.gear)gearFocus(target)
+  if(!drag.gear)showRange(unitAt(me(),drag.k),Number(target?.dataset.i),g)
 })
 function drop(e){
   if(!drag||drag.pointer!==e.pointerId)return
   const d=drag;drag=null
   if(!d.el)return
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-a]')
-  if(!d.gear)dragModel(null)
+  if(d.gear)showGearTargets(me(),me()?.items[item])
+  else{
+    dragModel(null)
+    showRange(me()?.board[selected],selected,g)
+  }
   d.el.remove();$('.arena')?.classList.remove('dragging');$('.slot.over')?.classList.remove('over')
   ignoreClick=performance.now()+80
   if(!active()||!target||e.type==='pointercancel')return

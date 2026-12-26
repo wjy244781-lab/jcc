@@ -3,7 +3,8 @@ import {test} from 'node:test'
 import {existsSync,readFileSync} from 'node:fs'
 import {chapters} from '../game/handbook.js'
 import {ITEMS,HEROES} from '../game/content.js'
-import {canWear,fuse,gearCapacity,useConsumable,syncInventory} from '../game/gear.js'
+import {canWear,fuse,gearCapacity,canUseConsumable,useConsumable,syncInventory} from '../game/gear.js'
+import {act,canCopy,createMatch} from '../game/match.js'
 import {prepareGear} from '../game/gear-effects.js'
 import {initSeason,afterFight,chooseSeason} from '../game/season.js'
 import {fight} from '../game/combat.js'
@@ -78,6 +79,59 @@ test('唯一装备、三格手套、场上和备战席与背包冠冕人口',()=
   p.bench[0]=unit(16,[68])
   p.items=[69,9]
   assert.equal(gearCapacity(p),3)
+})
+
+test('14 种消耗品预览不改变对局，目标判定与实际使用一致',()=>{
+  const covered=new Set()
+  const check=(name,ok,hero=8,gear=[],setup=()=>{})=>{
+    const u=unit(hero,gear),p=side(u),item=id(name)
+    p.items=[item]
+    setup(p,u)
+    const before=structuredClone(p)
+    assert.equal(canUseConsumable(p,u,item,canCopy),ok,name)
+    assert.deepEqual(p,before,name)
+    assert.equal(useConsumable({},p,u,0,hooks),ok,name)
+    if(!ok)assert.deepEqual(p,before,name)
+    covered.add(item)
+  }
+  for(const name of ['装备拆卸器','金制装备拆卸器','装备重铸器','装备重铸器（变废为宝）','杰作升级']){
+    check(name,false)
+    check(name,true,8,[8])
+  }
+  check('杰作升级',false,8,[0,ITEMS[8].radiant])
+  for(const name of ['次级微光复制器','微光复制器','次级英雄复制器','微型英雄复制器','英雄复制器'])check(name,true)
+  check('次级微光复制器',false,59)
+  check('微光复制器',false,0)
+  check('次级英雄复制器',false,59)
+  check('微型英雄复制器',false,20)
+  check('完美微光',true)
+  check('完美微光',false,0)
+  check('完美微光',false,8,[],p=>p.hp=p.maxHp=125)
+  check('彩色点心',false)
+  for(const hp of [3,4])check('彩色点心',hp>3,8,[],(p,u)=>{p.hp=hp;u.mutation=57})
+  check('灌铅骰子',true)
+  check('灌铅骰子',false,8,[],p=>p.closed=true)
+  check('训练假人',true)
+  assert.equal(covered.size,ITEMS.filter(i=>i.consumable).length)
+})
+
+test('复制器预览与实战共用备战席限制，满席时直接升星仍可使用',()=>{
+  const g=createMatch(49,'easy'),p=g.players[0],copy=id('英雄复制器')
+  p.items=[copy]
+  p.board.fill(null)
+  p.board[3]=unit(8,[],g.uid++)
+  p.benchLimit=1
+  p.bench[0]=unit(0,[],g.uid++)
+  assert.equal(canUseConsumable(p,p.board[3],copy,canCopy),false)
+  assert.ok(act(g,'equip',0,3))
+  assert.deepEqual(p.items,[copy])
+  p.bench[0].id=8
+  g.pool[8]=0
+  assert.equal(canUseConsumable(p,p.board[3],copy,canCopy),true)
+  assert.equal(act(g,'equip',0,3),null)
+  assert.equal(p.board[3].star,2)
+  assert.equal(p.bench[0],null)
+  assert.deepEqual(p.items,[])
 })
 
 test('杰作升级多件待选能读档，光明装备卸回背包且不可重复领取',()=>{

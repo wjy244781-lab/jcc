@@ -1,4 +1,5 @@
 import { skinId } from './appearance.js'
+import { anatomy } from './anatomy.js'
 import * as T from 'three'
 
 // Indexed by hero number, independently of the reusable rig in appearance.js.
@@ -80,17 +81,20 @@ const paints=[
   '157dce 94faff 092965 ffe2a0 4decff 0e2047 249edf 72cafe'  // 畸变体
 ].map(row=>row.split(' ').map(hex=>'#'+hex))
 
-const women=new Set([1,3,6,8,10,11,13,16,19,21,24,26,28,30,32,35,36,39,41,43,45,48,51,52,55,57,59,61,63])
-const nonhuman=new Set([12,33,40,49,53,60])
+const women=new Set([3,4,5,6,7,11,12,13,14,15,16,19,20,22,25,29,30,35,40,43,48,49,51,53,54,56,59,61])
+const nonhuman=new Set([0,10,17,23,28,33,34,36,39,47,55,58,62,65])
+const heavyweights=new Set([1,10,16,18,19,21,23,27,28,30,36,39,40,44,48,50,51,52,55,58,59,62,63])
 export function palette(hero) {
   const id=skinId(hero)
   const [primary,light,dark,gold,gem,ink,hair,skin]=paints[hero]??paints[0]
-  const female=women.has(id),beast=nonhuman.has(id)
-  const heavy=[4,14,17,18,20,22,23,29,33,40,47,49,50,53,58,60].includes(id)
+  const female=women.has(hero),beast=nonhuman.has(hero)
+  const heavy=heavyweights.has(hero)
   return {id,hero,female,beast,heavy,skin,hair,primary,light,dark,gold,gem,ink}
 }
 
-export function createRig(){
+export function createRig(hero){
+  const shape=anatomy(hero)
+  const {pelvis,width,torso,leg:legScale,arm:armScale,neckZ}=shape
   const bones=[]
   function bone(name,parent,x=0,y=0,z=0){
     const b=new T.Bone()
@@ -100,101 +104,187 @@ export function createRig(){
     return b
   }
   const root=bone('pivot')
-  const body=bone('waist',root,0,.94)
-  const head=bone('head',body,0,.84)
-  const back=bone('mantle',body,0,.47,-.13)
+  const body=bone('waist',root,0,pelvis)
+  const head=bone('head',body,0,.84*torso,neckZ)
+  const back=bone('mantle',body,0,.47*torso,-.13*width)
   const arms=[],elbows=[],hands=[],legs=[],knees=[]
   for(const s of [-1,1]){
     const side=s===-1?'R':'L'
-    const arm=bone('shoulder'+side,body,s*.212,.53)
+    const arm=bone('shoulder'+side,body,s*.212*width,.53*torso)
     arms.push(arm)
-    const elbow=bone('forearm'+side,arm,0,-.27)
+    const elbow=bone('forearm'+side,arm,0,-.27*armScale)
     elbows.push(elbow)
-    hands.push(bone('weapon'+side,elbow,0,-.255))
-    const leg=bone('thigh'+side,root,s*.107,.94)
+    hands.push(bone('weapon'+side,elbow,0,-.255*armScale))
+    const leg=bone('thigh'+side,root,s*.107*width,pelvis)
     legs.push(leg)
-    knees.push(bone('shin'+side,leg,0,-.415))
+    knees.push(bone('shin'+side,leg,0,-.415*legScale))
   }
-  return {root,body,head,back,arms,elbows,hands,legs,knees,bones}
+  const hair=hero===41?bone('propeller',body,0,-.052,.576):bone('hair',head)
+  return {root,body,head,back,hair,arms,elbows,hands,legs,knees,bones,shape}
 }
 
 const clamp=n=>Math.max(0, Math.min(1,n))
 const smooth=n=>{n=clamp(n);return n*n*(3-2*n)}
 const {sin,cos,PI}=Math
-// Animations use absolute replay time. The same frame can be drawn while
-// paused, after a resize and after loading a saved match without accumulating drift.
+const robes=new Set([6,56,61])
+const floating=new Set([6,17,29,35,41,57,60,65])
+const longGun=new Set([5,22,47,53,54])
+const paired=new Set([2,14,17,40])
+const diving=new Set([12,14,15,21,40,42,48,62])
+const turn=new T.Euler(), grip=new T.Quaternion()
+const down=new T.Vector3(0,-1,0), bend=new T.Vector3(), axis=new T.Vector3()
+const wrist=new T.Vector3(), support=new T.Vector3()
+
+// Solve the triangle from shoulder to grip, with the elbow bent away from the
+// ribcage. The forearm and weapon rotations are expressed in parent space.
+function reach(r,i,goal) {
+  const arm=r.arms[i],elbow=r.elbows[i],hand=r.hands[i]
+  const a=-elbow.position.y,b=-hand.position.y
+  axis.subVectors(goal,arm.position)
+  const length=Math.min(a+b-.0001,axis.length())
+  const projection=(a*a+length*length-b*b)/(2*length)
+  const height=Math.sqrt(Math.max(0,a*a-projection*projection))
+  axis.normalize()
+  bend.set(i?.85:-.85,-1,-.35)
+  bend.addScaledVector(axis,-bend.dot(axis)).normalize()
+  bend.multiplyScalar(height).addScaledVector(axis,projection)
+  arm.quaternion.setFromUnitVectors(down,bend.normalize())
+  axis.multiplyScalar(length).addScaledVector(bend,-a).normalize()
+  elbow.quaternion.setFromUnitVectors(down,axis).premultiply(rot.copy(arm.quaternion).invert())
+  hand.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert().multiply(grip)
+}
+
+function aimGun(r,wind,release,sway,stride,hit,focus) {
+  const {width,arm,torso}=r.shape
+  const pitch=.28-.3*focus-.15*release+.07*wind+.03*sway+.06*stride
+  const yaw=.84-.15*focus
+  grip.setFromEuler(turn.set(pitch,yaw,-.12+.12*focus,'YXZ'))
+  wrist.set(-.112*width,.53*torso+arm*(-.19+.208*focus+.017*sway-.03*stride),
+    arm*(.184+.064*focus-.125*release-.085*hit))
+  support.set(0,0,.32).applyQuaternion(grip).add(wrist)
+  reach(r,0,wrist)
+  reach(r,1,support)
+}
+
+const rot=new T.Quaternion()
+// Clip envelopes return to the current gait, including for a cast that ends
+// mid-stride. Sample using replay time so a paused frame is reproducible.
 export function pose(r,p,kind,state){
   const {time:t=0,move=0,hit=0,fall=0,stun=false,phase=0,action=0,cast=false}=state
-  const sway=sin(t*2.35+phase),breath=sin(phase+t*3)
-  const female=p.female,stance=p.heavy?.16:female?.06:.115
-  const gait=t*15.708+phase, step=sin(gait)*move
-  const charged=kind==='magic'||kind==='staff'
-  const archery=kind==='bow'||kind==='gun'
-  const magic=cast||charged
-  const c=clamp(action),wind=sin(PI*clamp(c/.52)),strike=sin(PI*clamp((c-.27)/.73))
-  const pulse=sin(PI*c)
-  const twist=magic?.29:archery?.41:.81
-  const hover=[12,16,27,41,59,61,63].includes(p.skinId)
-  const lift=hover?.066+.039*sway:0
-  r.root.position.set(step*.028,lift+.032*move*(1-cos(2*gait))+.09*strike*Number(cast),0)
+  const id=p.hero
+  const {pelvis}=r.shape
+  const sway=sin(t*2.25+phase),breath=sin(phase+t*3.07)
+  const gait=state.gait??(t*5*PI+phase)
+  const step=sin(gait)*move
+  const c=clamp(action)
+  const wind=smooth(c/.235)*(1-smooth((c-.235)/.17))
+  const strike=smooth((c-.22)/.18)*(1-smooth((c-.445)/.555))
+  const pulse=smooth(c/.32)*(1-smooth((c-.46)/.54))
+  const recovery=sin(PI*smooth((c-.45)/.55))
+  const spell=cast?pulse:0
+  const shooting=longGun.has(id)
+  const caster=kind==='magic'||kind==='staff'
+  const rush=diving.has(id)?spell:0
+  const alternate=state.offHand&&(paired.has(id)||kind==='fist'||id===15)
+  const side=alternate?-1:1
+  const stance=p.heavy?.204:p.female?.095:.138
+  const hover=floating.has(id)
+  const bendForward=id===62?.42:[10,33,47,50].includes(id)?.19:0
+  const lift=hover?.079+.045*sway:0
+  const twist=shooting||kind==='gun'?.11:caster?.3:kind==='fist'?.38:.79
+  const yaw=shooting?-.72:p.female?-.17:.065
+  const tip=.02+move*.15+strike*(id===15?-.26:caster?.1:.19)-wind*.155-hit*.22+(stun?.26:0)
+  const drift=(.027*breath-step*.05+hit*.085+(stun?.13*sway:0))
+  r.root.position.set(step*.032,lift+spell*.06+rush*.12,0)
   r.root.rotation.set(-fall*1.21,0,fall*.47)
-  r.body.rotation.set(.02+move*.13+strike*.23-wind*.13-hit*.22+(stun?.26:0),
-    (female?-.145:.04)+sway*.026+step*.13+(wind-strike)*twist,
-    (female?.059:0)+.019*breath-step*.046+hit*.06+(stun?.12*sway:0),'YXZ')
-  r.body.position.y=.94+.01*breath-.03*wind-.015*move
-  r.head.rotation.set(-.055+.018*sway+hit*.12-strike*.07+(stun?.32:0),-.67*r.body.rotation.y+sin(t*1.58+phase)*.063,-r.body.rotation.z*.7)
-  r.back.rotation.set(.045+.045*sway+.27*move+.11*wind,.07*breath-.09*step,.08*sway)
+  r.body.rotation.set(tip+bendForward,yaw+sway*.03+step*(shooting?.06:.15)+side*(wind-strike)*twist,
+    (p.female?.052:0)+drift+side*(.065*recovery-.08*wind),'YXZ')
+  r.body.position.y=pelvis+.013*breath-.036*wind-.019*move-.026*hit
+  r.head.rotation.set(-.05-.65*bendForward+.027*sway+hit*.16-strike*.09+(stun?.34:0),
+    -.73*r.body.rotation.y+sin(t*1.58+phase)*.068,-r.body.rotation.z*.72)
+  r.back.rotation.set(.055+.044*sway+.34*move+.15*wind+.1*recovery,.078*breath-.09*step,.082*sway)
+  if(id===41)r.hair.rotation.set(0,0,t*15)
+  else r.hair.rotation.set(.056+.06*sin(t*2.25+phase-.9)+.19*move+.144*recovery,
+    .073*sway+.11*step+.18*side*(wind-recovery),.042*breath-.06*step)
+  let supportHeight=0
   for(let i=0;i<2;i++){
-    const s=i*2-1, lead=i===0, stride=step*s
-    const kneeBend=Math.max(0,-cos(gait)*s)*move*.64
-    const lean=female?.18:.135
-    r.legs[i].rotation.set(-lean*s-.43*stride-kneeBend*.54-(lead?.33:-.1)*strike-.07*wind,-s*.16,s*stance)
-    r.knees[i].rotation.x=.09+kneeBend+.23*wind+(lead?.25:0)*strike
-    let shoulder=lead?-.21:.04, elbow=lead?-.74:-.34, spread=s*(.29+stance), yaw=0
-    let wrist=-.16
-    if(archery){
-      shoulder=lead?-.77:-.53
-      elbow=lead?-.47:-1.03
-      yaw=lead?-.12:-.53
-      shoulder-=lead?.75*pulse:.13*pulse
-      elbow-=lead?-.46*pulse:wind*.93
-      spread+=s*(.19*wind+(lead?.24:0))
-      wrist=kind==='gun'?.035:0
-    }else if(magic){
-      const raised=lead||cast||kind==='magic'
-      shoulder=raised?-.28-.8*strike-.34*wind:.12
-      elbow=raised?-.9-.49*wind+.64*strike:-.43
-      spread=s*(raised?.47+.63*wind:.32)
-      wrist=kind==='staff'?.07-.58*strike:-.17-.54*pulse
-    }else if(kind==='fist'){
-      shoulder=lead?-.56:-.42
-      elbow=-1.44
-      if(lead){
-        shoulder+=.48*wind-1.04*strike
-        elbow+=1.41*strike
-      } else spread+=.24*strike
-      wrist=-1.05
-    }else{
-      if(lead){
-        shoulder+=.45*wind-1.35*strike
-        elbow+=.44*strike-.67*wind
-        spread-=.73*wind
-        yaw=-.42*wind+.75*strike
-        wrist=-.37-1.25*wind+.67*strike
-      }else{
-        spread+=.32*pulse
-        shoulder+=.26*strike-.28*wind
-        if(kind==='shield'){elbow=-.91;wrist=0}
-      }
+    const s=i*2-1, lead=i===(alternate?1:0), stride=step*s
+    const knee=hover?.06*move:Math.max(0,-cos(gait)*s)*move*.78
+    const lean=(shooting?.27:p.female?.155:.11)*(1-.74*move)
+    const strideAngle=hover?.13:robes.has(id)?.24:.455
+    const kick=lead&&id===15
+    r.legs[i].rotation.set(-lean*s-strideAngle*stride-knee*.56-(kick?1.69:lead?.29:.035)*strike-(kick?.92:.09)*wind-.38*rush,
+      -s*.16,s*(stance+.052*wind))
+    r.knees[i].rotation.x=.105+knee+(kick?1.24:.22)*wind+(lead&&!kick?.22:0)*strike+.61*rush
+    if(robes.has(id)){
+      r.legs[i].rotation.x*=.55
+      r.knees[i].rotation.x*=.45
     }
-    shoulder+=.032*sway+.36*stride+hit*.18
-    spread+=s*(.03*breath+.15*hit)
-    r.arms[i].rotation.set(shoulder,yaw,spread,'YZX')
+    const hip=r.legs[i].rotation.x,shin=hip+r.knees[i].rotation.x
+    supportHeight=Math.max(supportHeight,.415*cos(hip)+.525*cos(shin)+.11*Math.max(0,sin(shin)))
+    if(shooting)continue
+    let shoulder=lead?-.21:.04,elbow=lead?-.74:-.34,spread=s*(.29+stance),armYaw=0
+    let pitch=0,roll=s*.1
+    if(kind==='gun'&&!lead){
+      shoulder=.03-.41*pulse
+      elbow=-.52
+      pitch=.25
+    }else if(kind==='gun'||kind==='bow'){
+      shoulder=lead?-.77-.75*pulse:-.53-.13*pulse
+      elbow=lead?-.47+.46*pulse:-1.03-.93*wind
+      armYaw=lead?-.12:-.53
+      spread+=s*(.19*wind+(lead?.24:0))
+      pitch=.18-.2*pulse-.13*strike
+    }else if(caster){
+      const raised=lead||kind==='magic'
+      shoulder=raised?-.25-.96*strike-.36*wind:.12-1.21*spell
+      elbow=raised?-.91-.49*wind+.68*strike:-.43-.2*spell
+      spread=s*((raised?.47:.32)+.65*wind+.46*spell)
+      if(kind==='magic'){
+        spread+=s*.31*(1-pulse)
+        elbow-=.36*(1-pulse)
+      }
+      if(id===61||id===57||id===24){
+        const quiet=1-pulse
+        const lift=sin(phase+t*2.06+s*1.3)
+        shoulder+=quiet*((lead?.26:-.08)+lift*.1)
+        elbow+=quiet*(lead?.43:-.33)
+        spread+=s*quiet*((lead?.47:.2)+.13*lift)
+        armYaw=s*(.25*quiet+.3*wind-.32*strike)
+      }
+      pitch=kind==='staff'?.55*strike-.25*wind:-.13-.55*pulse
+      roll+=s*.11*spell
+      if(kind==='staff'&&lead)roll-=.29*pulse
+    }else if(kind==='fist'){
+      shoulder=lead?-.39+.64*wind-1.16*strike:-.3-.17*strike
+      elbow=lead?-1.34+1.27*strike:-1.21
+      spread+=s*(.27*wind-.29*strike)
+      pitch=-.08*wind+.07*strike
+      if(id===62){shoulder+=.38;elbow+=.62}
+    }else if(id===15){
+      shoulder+=s*.7*strike
+      spread+=s*.77*pulse
+    }else if(lead){
+      shoulder+=.51*wind-1.13*strike
+      elbow+=.51*strike-.65*wind
+      spread+=s*(.84*wind-.25*strike)
+      armYaw=-s*(.75*strike-.55*wind)
+      pitch=1.28*strike-.93*wind+.16*recovery
+      roll+=s*(.37*wind-.19*strike)
+    }else{
+      spread+=s*(.41*pulse+.25*spell)
+      shoulder+=.26*strike-.28*wind
+      if(kind==='shield'){elbow=-.91;shoulder-=.85*spell}
+      if(paired.has(id)){elbow=-.62;pitch=.2+.93*spell}
+    }
+    shoulder+=.039*sway+.37*stride+hit*.18
+    spread+=s*(.031*breath+.15*hit)
+    r.arms[i].rotation.set(shoulder,armYaw,spread,'YZX')
     r.elbows[i].rotation.set(elbow,0,0)
-    // Compensate the arm's orientation to keep a held weapon in the grip.
     const hand=r.hands[i]
     hand.quaternion.copy(r.arms[i].quaternion).multiply(r.elbows[i].quaternion).invert()
-    hand.quaternion.multiply(rot.setFromEuler(turn.set(wrist+.027*sway,archery?0:yaw,s*.1,'YXZ')))
+    hand.quaternion.multiply(rot.setFromEuler(turn.set(pitch+.027*sway,armYaw,roll,'YXZ')))
   }
+  if(!hover)r.root.position.y+=move*r.shape.leg*(supportHeight-.94)
+  if(shooting)aimGun(r,wind,strike,sway,step,hit,pulse)
 }
-const rot=new T.Quaternion(),turn=new T.Euler()

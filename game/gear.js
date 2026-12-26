@@ -52,29 +52,54 @@ function reforge(p,u,pick,recycle){
   u.items.length=0
 }
 
-// The selected bag item is consumed here only after the action succeeds.
-export function useConsumable(g,p,u,bagIndex,hooks){
-  const item=ITEMS[p.items[bagIndex]]
+// A preview must never spend an item, reserve a copy or advance the match RNG.
+// The copy hook checks space again when it actually recruits the new unit.
+export function canUseConsumable(p,u,id,canCopy){
+  const item=ITEMS[id]
   if(!item?.consumable||!u||!HEROES[u.id])return false
   const {cost,traits}=HEROES[u.id]
-  const chem=traits.includes(6)
+  switch(item.name){
+    case '金制装备拆卸器':
+    case '装备拆卸器':
+    case '装备重铸器':
+    case '装备重铸器（变废为宝）':return u.items.length>0
+    case '杰作升级':return u.items.some(i=>ITEMS[i].radiant!=null)
+    case '完美微光':return traits.includes(6)&&p.hp<(p.maxHp??100)
+    case '彩色点心':return u.mutation===57&&p.hp>3
+    case '次级微光复制器':
+    case '微光复制器':
+    case '次级英雄复制器':
+    case '微型英雄复制器':
+    case '英雄复制器':
+      if(item.name.includes('微光')&&!traits.includes(6))return false
+      if(item.name.startsWith('次级')&&cost>3)return false
+      if(item.name.startsWith('微型')&&cost>1)return false
+      return !canCopy||canCopy(p,u.id)
+    case '灌铅骰子':return !p.closed
+    case '训练假人':return true
+    default:return false
+  }
+}
+
+// The selected bag item is consumed here only after the action succeeds.
+export function useConsumable(g,p,u,bagIndex,hooks){
+  const id=p.items[bagIndex]
+  if(!canUseConsumable(p,u,id,hooks?.canCopy))return false
+  const item=ITEMS[id]
   let retain=false
   switch(item.name){
     case '金制装备拆卸器':
     case '装备拆卸器':
-      if(!u.items.length)return false
       p.items.push(...u.items.splice(0))
       retain=item.name==='金制装备拆卸器'
       break
     case '装备重铸器':
     case '装备重铸器（变废为宝）':
-      if(!u.items.length)return false
       retain=item.name!=='装备重铸器'&&u.items.some(i=>ITEMS[i].category==='普通成装')
       reforge(p,u,hooks.pick,retain)
       break
     case '杰作升级': {
       const eligible=u.items.filter(i=>ITEMS[i].radiant!=null)
-      if(!eligible.length)return false
       if(eligible.length===1) {
         u.items.splice(u.items.indexOf(eligible[0]),1)
         p.items.push(ITEMS[eligible[0]].radiant)
@@ -87,11 +112,9 @@ export function useConsumable(g,p,u,bagIndex,hooks){
       break
     }
     case '完美微光':
-      if(!chem||p.hp>=(p.maxHp??100))return false
       p.hp=Math.min(p.maxHp??100,p.hp+6)
       break
     case '彩色点心':
-      if(u.mutation!==57||p.hp<=3)return false
       u.snacks=(u.snacks||0)+1
       useSnack(p,u)
       break
@@ -100,9 +123,6 @@ export function useConsumable(g,p,u,bagIndex,hooks){
     case '次级英雄复制器':
     case '微型英雄复制器':
     case '英雄复制器':
-      if(item.name.includes('微光')&&!chem)return false
-      if(item.name.startsWith('次级')&&cost>3)return false
-      if(item.name.startsWith('微型')&&cost>1)return false
       if(!hooks.copy(u.id))return false
       break
     case '灌铅骰子':

@@ -1,30 +1,10 @@
 import * as THREE from 'three'
-import { group, ball, loft } from './mini.js'
-
-// Each row follows a row of the portrait atlas. Hair form, headpiece and facial
-// details are independent so they remain recognizable from behind on the board.
-const styles = [
-  'tail pin', 'half jasmine', 'silk coronet sage', 'tail kasa',
-  'knot band beard','silk dragon', 'tail quill','wild coal',
-  'half poppy','fire band','tail wing','silk phoenix',
-  'fish','wave shell','knot reef beard','wave tide',
-  'silk fin','mane dragon sage','wild crown','half jasmine',
-  'tail coronet goatee','wave empress','knot band beard','silk emperor mask',
-  'bob cat','short band patch','wave witch mask','silk wisp spirit',
-  'tail quill','mane demon spirit','silk fox','wild band',
-  'tail frost','bear','silk glacier','wave frost',
-  'wave deer','short leaf','half pin sage','half peony',
-  'oak','silk moth','tail bolt','bob bolt',
-  'wave halo','tail tempest','silk pin goatee','mane storm',
-  'bob goggle','machine','silk pin glasses','wild brass lens',
-  'wave diadem','dragon','silk night blind','bob jasmine',
-  'silk star sage','silk diadem','short plume','wave star',
-  'lion','half rabbit','mane yin','wave rainbow'
-].map(row=>row.split(' '))
+import { group, ball, box, loft, rod, tube } from './mini.js'
+import { armoredHead, animalHead, ear, goggles, hood, grin, riderHead } from './headpieces.js'
 
 const tau=Math.PI*2
 const sides=[-1,1]
-const white='#fffaf5', kohl='#211328', vermilion='#b91c3d'
+const white='#fffaf5', kohl='#211328'
 const hue = (color,to,t)=>'#'+new THREE.Color(color).lerp(new THREE.Color(to),t).getHexString()
 const unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)}
 const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a]
@@ -52,7 +32,9 @@ function atelier(root){
     return skin(color,points.map((v,i)=>{
       const before=points[i-1]||v, after=points[i+1]||v
       const tangent=unit(after.map((x,k)=>x-before[k]))
-      const wide=unit(cross(axis,tangent)), front=cross(tangent,wide)
+      const normal=cross(axis,tangent)
+      const wide=unit(Math.hypot(...normal)<.001?cross([0,1,0],tangent):normal)
+      const front=cross(tangent,wide)
       const r=Math.max(radii[i],.002)
       return Array.from({length:n},(_,j)=>v.map((x,k)=>x+r*(Math.cos(tau*j/n)*wide[k]+Math.sin(tau*j/n)*depth*front[k])))
     }))
@@ -75,376 +57,553 @@ function atelier(root){
       return [x+r*w*Math.sin(a),y+h*t,z+r*d*Math.cos(a)]
     })))
   }
-  return {skin,sweep,stroke,lock,bead,stone}
+  return {root,skin,sweep,stroke,lock,bead,stone}
 }
 
-function face(root,s,p,kind,ornament,feature){
-  const {female:f,heavy,id,gem,gold}=p
-  const spectral=feature==='spirit'
-  const porcelain=kind==='machine'
-  const tone=spectral?'#a087d6':porcelain?'#ffe4bf':p.skin
-  const brow=spectral?'#47326b':hue(p.hair,kohl,.55)
-  const jaw=(heavy?1.15:f?.966:1)*(1+.026*(id%4-1.5))
-  const rows=[[-1.22,.055,.06,.42],[-1.15,.31*jaw,.39,.24],[-.93,.59*jaw,.61,.11],
-    [-.68,.77*jaw,.766,.052],[-.42,.89,.882,0],[-.21,.925,.896,0],
-    [.08,.948,.87,0],[.34,.965,.9,-.02],[.65,.916,.833,-.04],[.93,.746,.706,-.055],
-    [1.11,.489,.442,-.08],[1.21,.06,.05,-.08]]
-  const exp=.78
-  function depth(x,j){
-    const [,rx,rz,cz]=rows[j]
-    return cz+rz*Math.max(.001,1-(Math.abs(x)/rx)**(2/exp))**(exp/2)
+// The numbers are the figure indices, independent of the old atlas slots.
+// Values in this file use the unscaled skull radius as the length unit.
+const size = {
+  0:.33, 7:.194, 10:.193, 11:.237, 12:.164, 22:.239, 23:.153, 26:.258,
+  28:.155, 33:.193, 34:.36, 36:.238, 41:.229, 45:.233, 47:.172, 49:.175,
+  50:.195, 55:.181, 58:.166, 62:.214
+}
+const irisByHero = {
+  1:'#6b3932', 2:'#724b27', 3:'#7b58de', 4:'#238be2', 5:'#4987ab', 6:'#c355ff', 7:'#3b9aff',
+  8:'#d49b2a', 9:'#ddab21', 10:'#ffaa19', 11:'#fc2998', 12:'#37749b', 13:'#e9ad30', 14:'#45547d',
+  15:'#33cfff', 16:'#be6328', 18:'#694734', 19:'#8c562f', 20:'#707e94', 21:'#5468ab', 22:'#f59e10',
+  23:'#5186a6', 24:'#ad1b33', 25:'#b9dc14', 27:'#656679', 29:'#ed102c', 30:'#9c993a', 31:'#2b70cb',
+  35:'#21c2eb', 37:'#b20120', 38:'#4774a8', 39:'#f6be15', 40:'#ac4916', 42:'#732e1f', 43:'#f61026',
+  44:'#625745', 46:'#80a0c4', 48:'#446097', 49:'#9923db', 50:'#ff8aff', 51:'#452115', 52:'#715442',
+  53:'#ff32b4', 54:'#477cb1', 56:'#dcb84a', 59:'#513339', 61:'#803921'
+}
+const tones = { 8:'#c59887', 11:'#aaa0bf', 22:'#b19bdd', 23:'#c6a197', 33:'#e2d6c8', 39:'#a37c96', 50:'#9b6699' }
+const shortFaces = new Set([7,11,22,49])
+const glint = '#fff8d5'
+function humanFace(s,p) {
+  const { hero:id, female, heavy, gold, hair, gem }=p
+  const round=shortFaces.has(id), broad=heavy&&!female
+  const tone=tones[id]??p.skin
+  const jaw=broad?1.18:round?1.015:[25,40,51,59].includes(id)?1.027:female?.924:1.05
+  const chin=round?-.95:female?-1.19:-1.245
+  const rows=[[chin,.14,.22,.395], [chin+.07,.33*jaw,.39,.3],[-.85,.636*jaw,.626,.146],
+    [-.65,.79*jaw,.762,.083],[-.44,.896,.877,.018],[-.24,.922,.902,0],
+    [.05,.932,.889,0],[.245,.965,.919,-.021],[.56,.951,.891,-.031],[.85,.847,.745,-.045],
+    [1.09,.61,.53,-.068],[1.213,.328,.304,-.071],[1.25,.04,.035,-.071]]
+  const exponent=broad?.71:.815
+  const curvePoint=v=>Math.sign(v)*Math.abs(v)**exponent
+  const depth=(x,[,rx,rz,cz])=>cz+rz*Math.max(.001,1-(Math.abs(x)/rx)**(2/exponent))**(exponent/2)
+  function surface(x,y,off=.025) {
+    const j=Math.max(1,rows.findIndex(r=>r[0]>=y))
+    const low=rows[j-1],high=rows[j]
+    const t=THREE.MathUtils.clamp((y-low[0])/(high[0]-low[0]),0,1)
+    return [x,y,depth(x,low)*(1-t)+depth(x,high)*t+off]
   }
-  function z(x,y){
-    const j=Math.max(1,rows.findIndex(r=>r[0]>=y)),lo=rows[j-1][0]
-    const t=Math.min(1,Math.max(0,(y-lo)/(rows[j][0]-lo)))
-    return depth(x,j-1)*(1-t)+depth(x,j)*t
-  }
-  const pow=v=>Math.sign(v)*Math.abs(v)**exp
-  s.skin(tone,rows.map(([y,rx,rz,cz])=>Array.from({length:20},(_,i)=>{
-    const a=i*tau/20
-    return [rx*pow(Math.sin(a)),y,cz+rz*pow(Math.cos(a))]
+  s.skin(tone,rows.map(([y,rx,rz,cz])=>Array.from({length:24},(_,i)=>{
+    const a=i*tau/24
+    return [rx*curvePoint(Math.sin(a)),y,cz+rz*curvePoint(Math.cos(a))]
   })))
-  // Nose bridge meets the brow and splits into a small modeled tip.
-  s.skin(tone,[[ -.605,.051,.021],[-.526,.108,.123],[-.44,.087,.125],[-.16,.067,.053],[.12,.09,.003]]
+  const nose=round?.84:broad?1.27:1
+  s.skin(tone,[[-.59,.041,0],[-.516,.126,.131],[-.452,.103,.172],[-.243,.069,.077],[.133,.109,0]]
     .map(([y,r,d])=>Array.from({length:9},(_,i)=>{
       const t=i/4-1
-      return [t*r,y,z(t*r,y)+d*(1-Math.abs(t)**1.2)-.011]
+      return surface(t*r*nose,y+(round?.057:0),d*nose*(1-Math.abs(t)**1.3)-.012)
     })),false)
-  const lip=f?'#982542':hue(kohl,'#872e29',.45)
-  if(f)s.bead('#e36470',0,-.792,z(0,-.792)+.012,.139,.032,.023)
-  const smile=[1,6,8,13,19,36,39,41,48,55,61].includes(id)
-  for(const d of sides){
-    const mouth=[d*(f?.171:.186),smile?-.724:-.76,z(.17,-.76)+.013]
-    s.stroke(lip,[0,-.756,z(0,-.756)+.026],[d*.052,-.748,.836],[d*.092,-.771,.834],mouth,f?.022:.016)
-    const ear=[16,36].includes(id)
-    s.bead(tone,d*.902,-.362,0,.14,.241,.123)
-    if(ear)s.lock(tone,[d*.8,-.3,0],[d*.98,-.58,.08],[d*1.19,-.12,.11],[d*1.51,.1,.02],.19)
-    if(f||id===5||id===44||id===29){
-      s.bead(gold,d*1.073,-.536,.5,.077)
-      s.stroke(gold,[d*1.073,-.536,.5],[d*1.114,-.706,.64],[d*1.138,-.933,.51],[d*1.131,-1.072,.501],.022)
-      s.stone(gem,d*1.131,-1.072,.501,.072,.178,.077)
+  if(id===10||id===11||id===22||id===39||id===50){
+    s.bead(id===11?'#714057':hue(tone,'#d14f62',.35),0,-.438,1.011,id===11?.1:.149,.081,.073)
+  }
+  const smiling=[2,4,22,25,31,49,53].includes(id)
+  const laughing=[2,22,49,50,53].includes(id)
+  const lipstick=({6:'#742244',11:'#463044',13:'#851a2d',35:'#b3164d',43:'#a20b26',53:'#780941',56:'#60112c',61:'#592134'})[id]
+  const lip=lipstick??(female?hue('#b01f38',tone,.22):hue(kohl,tone,.17))
+  const mouth=round?-.632:-.746
+  if (id===50)grin(s,.69,-.717,1.03,.36,.54,'#e8d4ad',true)
+  else if(laughing){
+    const width=id===2?.415:.334
+    const smile=(color,y,dy,off)=>s.skin(color,[-1,1].map(level=>Array.from({length:13},(_,i)=>{
+      const k=i/6-1
+      return surface(k*width,mouth+y+k*k*.077+level*dy*(1-k*k*.99),off)
+    })),false)
+    smile(lip,0,.105,.036)
+    smile('#341323',0,.082,.055)
+    smile(white,.023,.039,.057)
+  }else{
+    if(female&&id!==11){
+      s.bead(hue(lip,tone,.25),...surface(0,mouth-.038),.157,.047,.027)
+      s.bead(hue(lip,white,.6),...surface(-.025,mouth-.044,.056),.057,.008,.004)
     }
-    if(feature==='blind')continue
-    if(feature==='patch'&&d===-1){
-      s.bead(p.ink,-.44,-.187,.826,.282,.245,.097)
-      s.stroke(p.ink,[-.88,-.4,.29],[-.47,-.22,.88],[.02,.16,1.06],[.9,.42,.51],.055)
-      continue
-    }
-    const h=f?.158+.011*(id%3-1):heavy?.097:.114
-    const x0=.41+.012*(id%4),w=f?.266:.244
-    const yt=t=>-.196+(f?.021+.014*(id%3):.056)*t
-    const surface=(x,y,offset=.051)=>[d*x,y,z(x,y)+offset]
-    const iris=spectral?'#daafff':porcelain?'#ffaf31':hue(gem,kohl,.32)
-    // Convex almond eyes with flared outer lashes, separate irises and catchlights.
-    const eyeRows=[-1,0,1].map(level=>Array.from({length:9},(_,i)=>{
-      const t=i/4-1,x=x0+w*t,y=yt(t)+h*(level<0?.77:1)*level*(1-t*t)
-      return surface(x,y,.034+.021*(1-level*level))
-    }))
-    if(d<0)eyeRows.reverse()
-    s.skin(spectral?'#f3dfff':'#fff7f3',eyeRows,false)
-    const xc=x0-.035, yc=yt(-.09)
-    const eyeColor=spectral?'#ffbfff':iris
-    const irisPatch=(c,r,k,offset)=>s.skin(c,[.035,1].map(scale=>Array.from({length:10},(_,i)=>{
-      const a=-tau*i*d/10,x=xc+Math.cos(a)*r*scale,y=yc+Math.sin(a)*k*scale
-      return surface(x,y,offset)
-    })))
-    irisPatch(eyeColor,f?.13:.093,h*.908,.068)
-    if(!spectral)irisPatch(kohl,h*.451,h*.693,.075)
-    s.bead(white,d*xc-.041,yc+.052,z(xc,yc)+.094,.029,.033,.012)
-    const eye=(t,v,off)=>surface(x0+w*t,yt(t)+h*v,off)
-    s.stroke(kohl,eye(-1,.01,.063),eye(-.42,1.36,.098),eye(.53,1.27,.109),eye(1.21,.16,.046),f?.042:.034)
-    s.stroke(hue(kohl,tone,.23),eye(.02,-.73,.07),eye(.58,-.95,.066),eye(.75,-.58,.052),eye(1.02,.05,.054),.013)
-    if(f)s.stroke(kohl,eye(.53,.86,.08),eye(.83,.82,.089),eye(1.07,.61,.072),eye(1.23,.72,.062),.022)
-    const stern=f?.105+.017*(id%3):.042
-    s.stroke(brow,surface(.135,stern),surface(.305,f?.222:.142),surface(.595,.261),surface(.765,f?.12:.16),heavy?.074:f?.029:.052)
-    if(feature==='glasses'||(feature==='lens'&&d===1)||feature==='mask'&&(d===1||id===26)){
-      const lens=feature==='lens',ring=feature==='glasses'
-      if(lens)s.bead(gem,.44,-.14,.916,.181,.181,.09)
-      for(const side of sides){
-        const point=(t,k)=>surface(x0+.309*t,-.16+k*side,.126)
-        s.stroke(gold,point(-1,0),point(-.91,.319),point(.78,.36),point(1,0),ring?.022:.054)
-      }
-      if(!ring)s.stone(gold,d*.708,-.084,.806,.115,.336,.084)
+    for(const d of sides){
+      const height=id===11?-.086:smiling?.076:-.007
+      const w=(female?.196:.226)*(id===10?2.2:1)
+      s.stroke(lip,surface(0,mouth,.045),surface(d*.067,mouth+(female?.035:0),.047),
+        surface(d*w*.61,mouth-.017,.053),surface(d*w,mouth+height,.032),female?.041:.022)
     }
   }
-  if(feature==='blind'){
-    s.skin(p.dark,[-.435,.125].map(y=>Array.from({length:13},(_,i)=>{
-      const x=(i-6)*.157
-      return [x,y+.129*x*x,z(x,y)+.136]
-    })),false)
-    s.stone(gold,0,-.14,1.048,.144,.202,.027)
-    s.stone(gem,0,-.14,1.08,.068,.117,.023)
+
+  for(const d of sides){
+    if([10,22,39].includes(id))ear(s,d,id===22?2.00:1.86,id===22?.37:.753,tone,id===22?'#eb889d':'#713d61')
+    else if(id!==11)s.bead(tone,d*.919,-.309,.013,.139,.234,.128)
+    const bright=(id===46&&d===1)||(id===32&&d===-1)||id===50||id===11
+    const iris=bright&&id!==50&&id!==11?'#ff8205':irisByHero[id]??gem
+    const dark=hue(kohl,hair,.1)
+    const h=round?.197:[4,16,25,35,53].includes(id)?.151:female?.131:broad?.094:.108
+    const width=round?.316:female?.284:broad?.25:.271
+    const x0=round?.429:.407
+    const tilt=id===7?-.019:id===11?.126:round?.038:female?.062:.078
+    const point=(t,y,off)=>surface(d*(x0+width*t),-.196+tilt*t+h*y,off)
+    // Each eyelid, iris, lash and highlight follows the convex cheek surface.
+    function lid(color,height,off){
+      const eyeRows=[-1,0,1].map(k=>Array.from({length:11},(_,i)=>{
+        const t=i/5-1
+        return point(t,k*height*(k<0?.79:1)*(1-.999*t*t),off+.014*(1-k*k))
+      }))
+      s.skin(color,d<0?eyeRows.reverse():eyeRows,false)
+    }
+    const shadow=bright?'#441837':hue(tone,[6,43,53,56].includes(id)?'#4e123b':kohl,.42)
+    lid(shadow,1.29,.025)
+    lid(bright?iris:white,1,.048)
+    function irisPatch(c,r,k,off){
+      s.skin(c,[.025,1].map(scale=>Array.from({length:12},(_,i)=>{
+        const a=-tau*i*d/12,x=x0-.022+Math.cos(a)*r*scale,y=-.174+Math.sin(a)*h*k*scale
+        return surface(x*d,y,off)
+      })))
+    }
+    irisPatch(dark,h*.971,1.01,.07)
+    irisPatch(iris,h*.826,.87,.081)
+    if(bright&&id!==11)irisPatch('#ffec98',h*.506,.641,.091)
+    else irisPatch(kohl,h*.474,.714,.091)
+    s.bead(white,...surface(d*(x0-.022)-.044,-.132,.102),.031,.035,.014)
+    s.stroke(kohl,point(-1,0,.065),point(-.45,1.375,.104),point(.49,1.36,.12),point(female?1.30:1.05,.204,.048),female?.046:.032)
+    s.stroke(shadow,point(-.98,0,.052),point(-.41,-1.1,.061),point(.65,-1.025,.072),point(1,0,.049),.016)
+    if(female)s.stroke(kohl,point(.53,.87,.082),point(.84,.9,.079),point(1.074,.638,.081),point(1.24,.75,.061),.026)
+    const brow=id===7?.219:smiling?.164:round?.022:female?.067:.016
+    const browColor=hue(hair,kohl,[19,25,40,42].includes(id)?.94:.66)
+    s.stroke(browColor,surface(d*.105,brow),surface(d*.299,.13,.059),surface(d*.599,.328,.052),surface(d*.793,.158),broad?.092:female?.047:.075)
+    if([4,5,7,30,53].includes(id)){
+      for(let i=0;i<6;i++){
+        const x=d*(.325+(i*3%7)*.072)
+        const y=-.453-.098*Math.sin(i*1.8)
+        s.bead(hue('#8d3c2f',tone,.405),...surface(x,y,.01),.015,.013,.014)
+      }
+    }
+  }
+  faceMarks(s,p,surface)
+}
+function faceMarks(s,p,at){
+  const {hero:id,gold}=p
+  const line=(color,x,y,toX,toY,r=.021)=>{
+    const a=at(x,y),b=at((x+toX)*.5,(y+toY)*.5,.044),c=at(toX,toY)
+    s.stroke(color,a,b,b,c,r)
+  }
+  const scar=hue('#611b2d',p.skin,.24)
+  if([1,3,6,19,21,25,27,32,37,40,46,59].includes(id)){
+    const d=id===46||id===59?1:-1
+    line(scar,d*.461,-.341,d*.58,-.49,.028)
+    line(scar,d*.58,-.49,d*.63,-.729)
+    if([1,27,37,59].includes(id))line(scar,d*.51,-.576,d*.718,-.42,.028)
+    if(id===46)line(scar,.289,.15,.12,.76,.022)
+  }
+  if([7,30,31].includes(id)){
+    const patch=box(s.root,'#dcb492',...at(id===31?.572:-.572,-.54,.035),.269,.117,.049)
+    patch.rotation.set(.32,id===31?.51:-.51,id===31?.56:id===30?1.16:-.42,'YXZ')
+  }
+  if(id===12||id===48){
+    const ink='#5a3641'
+    line(ink,.46,-.41,.554,-.60)
+    line(ink,.554,-.60,.59,-.39)
+    line(ink,.634,-.382,.69,-.553)
+    line(ink,.439,-.413,.681,-.369,.016)
+    line(ink,.511,-.608,.724,-.548,.016)
+  }
+  if(id===14){
+    line('#4678b1',-.716,-.398,-.473,-.579,.031)
+    line('#4678b1',-.659,-.555,-.464,-.42,.031)
+  }
+  if(id===42||id===51||id===61){
+    const dye=id===42?'#f6eccf':id===51?'#42599b':gold
+    for(const d of sides){
+      line(dye,d*.366,.474,d*.017,.191,.045)
+      line(dye,d*.366,.474,d*.015,.508,.057)
+      if(id===42)line(dye,d*.157,.308,0,.024,.057)
+      else line(dye,d*.487,-.418,d*.674,-.594,.046)
+      if(id===61)line(gold,d*.672,-.586,d*.487,-.828,.031)
+    }
+    s.stone(dye,0,.128,.955,.074,.127,.037)
+  }
+  if(id===56){
+    for(const d of sides){
+      s.stone('#742339',...at(d*.497,-.52,.057),.072,.195,.024)
+      line('#862b44',d*.5,-.43,d*.53,-.896,.022)
+      s.stone('#742339',...at(d*.542,.179,.042),.061,.121,.022)
+    }
+  }
+  if(id===9||id===15){
+    for(const d of sides){
+      const ink=id===9?'#603143':'#968582'
+      line(ink,d*.81,-.368,d*.631,-.543)
+      line(ink,d*.773,-.491,d*.634,-.632)
+      if(id===15)line(ink,d*.625,-.53,d*.44,-.9,.018)
+    }
+  }
+  if(id===10||id===39){
+    const f=id===10?1:.54
+    for(const d of sides){
+      s.sweep('#ffe4a1',[d*.302,-.849,.847],[d*.451,-.893,.996],[d*.591,-.807,1.04],[d*(.33+.251*f),-.846+f*.521,1.05],[.087*f,.123*f,.102*f,.068*f,.04*f,.002],.82)
+    }
+  }
+  if(id===13)s.stone('#b42642',0,.301,.936,.094,.243,.057)
+  if(id===43)s.bead(kohl,...at(-.613,-.539),.025)
+}
+
+// Parting, hair volume and curl length are chosen from the two views of each
+// character. The hair bone only carries locks that extend past the nape.
+const lengths = { 3:4.2,4:4.05,5:1.27,6:5.31,7:1,13:4.62,15:1.15,16:4.58,18:1.72,
+  19:3.12,20:3.017,22:1.42,24:1.46,25:1.23,29:4.7,35:4.57,37:3.15,38:1.57,40:2.13,
+  43:1.415,54:4.11,56:3.44,59:1.74 }
+const swept = new Set([12,14,31,43,48,50,51,53,59])
+const flying = new Set([9,10,13,15,19,21,22,24,31,39,40,52])
+const closeCut = new Set([1,9,10,12,14,18,19,21,27,30,37,39,40,42,44,46,48,49,50,51,52,53,59,61])
+const brightStreaks = { 3:'#429dff',6:'#a448b1',13:'#ed284a',19:'#f6ce92',31:'#ffdf7b',35:'#3db1b2',
+  43:'#f42644',46:'#d4cfd9',48:'#fd528d',49:'#28b2fc',51:'#1654c0',53:'#2fb9ff' }
+
+function hair(s,flow,p) {
+  const {hero:id}=p
+  if([8,23,63].includes(id))return
+  const len=lengths[id]??.77
+  const short=closeCut.has(id), sideBang=swept.has(id)
+  const ink=id===11?'#498792':id===14?'#182e59':p.hair
+  const glint=brightStreaks[id]??hue(ink,'#fde4fe',.078)
+  const shade=hue(ink,kohl,.37)
+  const part=id===14?-1:1
+  const tousled=flying.has(id)
+  const wide=[13,19,22,40].includes(id)
+  // Curved hairline which drops behind the ears, exposing shaved sides.
+  const undercut=id===19||sideBang?hue(ink,kohl,.72):shade
+  // The hairline follows the jaw's superellipse to avoid exposed scalp when
+  // the head turns. Cropped sides stop just above the ear.
+  const contour=v=>Math.sign(v)*Math.abs(v)**.712
+  const cap=Array.from({length:10},(_,i)=>Array.from({length:24},(_,j)=>{
+    const angle=j*tau/24,c=Math.cos(angle)
+    const lower=(short?.756:.994)*c-(short?.243:.439)
+    const t=lower+(1.565-lower)*i/9
+    const width=(short?1.074:1.09)*Math.cos(t)
+    return [width*contour(Math.sin(angle)),.088+1.293*Math.sin(t),1.053*width*contour(c)-.048]
+  }))
+  s.skin(undercut,cap)
+  s.skin(undercut,[cap[0].map(([x,y,z])=>[x*.837,y+.052,z*.834]),cap[0]])
+  if(id===42){
+    for(let i=0;i<15;i++){
+      const angle=i*tau/15,lift=i%3===0?.66:1.19
+      const x=Math.cos(angle)*lift,z=Math.sin(angle)*lift
+      const end=[1.31*x-.16,2.155-lift*.917+.094*(i%4),z*1.058]
+      const color=i%4===0?shade:ink
+      s.sweep(color,[x*.24,.958,z*.126],[x*.44,1.563,z*.381],[x*1.172,1.88,z*.72],end,[.106,.169,.141,.132,.112,.094],1,[x,0,z])
+      s.bead(color,...end,.091)
+    }
+    return
+  }
+  if(id===61){
+    s.bead(shade,0,.39,-.873,1.113,1.309,.861)
+    for(let i=0;i<14;i++){
+      const a=tau*i/14
+      const x=Math.cos(a),y=Math.sin(a)
+      const w=i%2?.41:.359
+      s.bead(i%2?ink:shade,x*.926,.314+y*1.073,-.937,w,w,.671)
+      if(i%3===0)s.bead(p.gold,x*1.147,.309+y*1.212,-.811,.147,.133,.432)
+    }
+    return
+  }
+  if(id===11){
+    for(const d of sides){
+      s.lock(ink,[0,1.005,.024],[d*.83,1.1,.931],[d*.789,-.99,.853],[d*.43,-.761,.741],.312,.87)
+      s.lock(glint,[0,.99,.51],[d*.418,.623,1.08],[d*1.096,.262,.898],[d*1.253,.491,.592],.23,.72)
+    }
+    s.lock(ink,[.16,1.14,.118],[.17,.763,1.208],[-.305,.404,1.236],[-.147,-.274,.999],.31,.691)
+    return
+  }
+  if(id!==30&&id!==2){
+    for(const d of sides){
+      const long=len>2, outer=sideBang&&d===part
+      const roots=id===19?'#422b24':ink
+      const foreHeight=id===10?1.84:short?1.361:1.247
+      if(!outer){
+        s.lock(roots,[.15*part,foreHeight,.09],[d*.423,foreHeight+.128,.89],[d*.846,.73,1.029],[d*1.01,short?.33:-.081,.423],.322,.7)
+        if(!short){
+          s.lock(ink,[.154*part,1.217,.258],[d*.302,1.356,1.21],[d*1.131,.29,.895],[d*1.328,.358,.063],.241,.71)
+          s.stroke(glint,[.153*part,1.267,.47],[d*.262,1.348,1.267],[d*.969,.541,1.217],[d*1.241,.367,.176],.041)
+          s.lock(ink,[d*.622,.863,.561],[d*1.086,.429,.721],[d*.721,-.623,.656],[d*(long?1.277:1.015),long?-1.653:-.954,.687],.167,.74)
+        }
+      }
+      if(outer)continue
+      for(let i=0;i<4;i++){
+        const angle=.178+i*.417
+        const x=d*Math.sin(angle),z=-Math.cos(angle)
+        const spread=wide?1.867:tousled?1.46:short?1.041:1.27
+        const length=len*(1-.091*i)+(i%2)*.16
+        const tip=[x*spread-.157*length,-length,z*(long?2.02:1.329)-.273*i]
+        if(tousled&&!long)tip[1]+=.36+i*.137
+        const tail=long?flow:s
+        const color=i===1?shade:i===3&&[13,19,43].includes(id)?glint:ink
+        const base=[x*.34,1.18,z*.281]
+        const a=[x*(wide?2.032:short?.995:1.36),1.21,z*(wide?2.042:1.534)]
+        const b=[x*(short?1.018:1.321)+.047*length,-length*.787,z*1.41-.481]
+        tail.sweep(color,base,a,b,tip,[.121,.346,.421,.42,.41,.346,.251,.118,.002],wide?1.205:.859,[x,0,z])
+        if(i%2===1)tail.lock(glint,base,[a[0]*1.21,a[1]+.122,a[2]*1.213],[b[0]*1.21,b[1],b[2]*1.158],tip,.061,.55,[x,0,z])
+      }
+      if(tousled){
+        for(let i=0;i<3;i++){
+          const tipX=wide?1.965:1.616, rise=id===10?.728:.169
+          s.lock(i===1?glint:ink,[d*.291,.591,.087],[d*.751,.563,.427],[d*1.269,.4+i*.327,.458],[d*(tipX-.19*i),.461*i+rise,-.342],.244,.817)
+        }
+      }
+      if(long&&!short){
+        // Spiral locks around the cheek, then out beyond the shoulder. Keep
+        // the near end under the fringe throughout the hair bone's motion.
+        const loose=[3,4,6,13,16,35].includes(id)
+        const reach=loose?1.778:1.287
+        const tip=[d*reach-.462,-len*.758,-1.19]
+        const base=[d*.672,.702,.327]
+        const mid=[d*1.546,-.268,.437]
+        const lower=[d*(loose?.811:1.123),-len*.694,.539]
+        flow.sweep(ink,base,mid,lower,tip,[.061,.21,.227,.265,.209,.178,.119,.002],.617)
+        flow.lock(glint,base,[d*1.668,-.361,.582],[lower[0],lower[1],.727],tip,.056)
+        if(loose){
+          const arch=[d*1.136,.134,-.176]
+          flow.lock(ink,arch,[d*1.24,-.698,.043],[d*2.427,-.791,-.641],[d*2.111,-1.953,-.714],.168)
+        }
+      }
+    }
+  }
+  if(sideBang){
+    // Broad asymmetrical swept fringe. The other temple stays exposed.
+    const length=id===31?.412:id===50?.71:id===53?1.641:1.284
+    for(let i=0;i<5;i++){
+      const z=.024+.146*i
+      const tip=[-part*(1.824-i*.159),.682-i*.37*length,-.047+.218*i]
+      const start=[part*.329,1.066,z*.6], mid=[-part*.538,1.839,z+1.048], end=[-part*1.077,.342,z+.293]
+      s.sweep(i===1||id===51?glint:ink,start,mid,end,tip,[.145,.375,.333,.31,.208,.103,.002],.883)
+      if(i===4)s.lock(glint,start,[-part*.519,1.874,1.998],[-part*1.213,.326,1.197],tip,.055)
+    }
+  }else if([1,10,21,22,39,44,46,52].includes(id)){
+    for(let i=-2;i<=2;i++){
+      const x=i*.277
+      const end=id===10?[x*1.74,2.191-Math.abs(x),-.387]:[x*1.128-.51,1.637-x*x,-.743]
+      const spikeColor=id===46&&i<=0?glint:ink
+      s.lock(spikeColor,[x,.553,.869],[x-.182,1.173,1.24],[x-.303,1.478,.367],end,.236,1.033,[0,1,.42])
+    }
+    if(id!==10&&id!==46)s.lock(ink,[.36,1.137,.442],[.45,.97,1.224],[-.214,.661,1.065],[-.077,.31,.932],.139)
+  }
+  if([2,14,30,49].includes(id)){
+    const boss=id===49?-.71:id===14?-.86:0
+    const knot=id===30
+    s.bead(ink,boss,1.066,-.476,.501,.457,.526)
+    if(knot)s.bead(ink,0,1.337,-.779,.772,.541,.729)
+    for(let i=-2;i<=2;i++){
+      const x=i*.233
+      const color=i===-1?glint:ink
+      const tip=id===49?[x-2.743,-4.435+i*.452,-1.133+x]:id===14?[x-2.862,-.771+i*.537,-1.597]:knot?[x*1.7,1.094+i*.19,-1.383]:[x-1.636,1.356+i*.273,-1.317]
+      const base=[boss+x*.48,1.085,-.432]
+      const mid=[boss+x*.935-.1,knot?2.15:2.678,-1.396]
+      const end=[tip[0]-.766,tip[1]+(id===49?1.893:.67),-1.968]
+      if(id===49){
+        const sample=t=>curve(base,mid,end,tip,t)
+        flow.sweep(color,base,mid,sample(.432),sample(.663),[.144,.399,.486,.427,.394,.333,.218],.93)
+        flow.sweep(i%2?'#cb69ea':'#9258e4',sample(.562),sample(.818),[tip[0]+.81,tip[1]+.127,tip[2]],tip,[.151,.29,.342,.26,.21,.119,.002],.96)
+      }else flow.sweep(color,base,mid,end,tip,[.131,.367,.412,.377,.293,.167,.002],.971)
+    }
+  }
+  if(id===25){
+    for(const d of sides){
+      s.bead(ink,d*.986,1.077,-.401,.692,.749,.571)
+      for(let i=0;i<6;i++){
+        const a=i*.536
+        s.lock(i%2?ink:glint,[d*.693,.701,-.542],[d*1.182,1.332,.283],[d*(1.13+.933*Math.sin(a)),1.327+.664*Math.cos(a),-.229],[d*(.956+1.024*Math.sin(a)),1.167+1.038*Math.cos(a),-.682],.212,.923)
+      }
+    }
+  }
+  if(id===7||id===51||id===53){
+    const count=id===7?7:id===51?10:17
+    const tint=id===51?'#242039':ink
+    const band=id===51?p.gold:'#c63a7d'
+    for(const side of id===7?[-1]:sides){
+      for(let j=0;j<(id===51?2:1);j++){
+        const point=t=>[side*(.483+j*.361+.127*t+.437*Math.sin(t*.23)),-.467-t*.467,-.712-.951*Math.sin(t*.143)-t*.055-j*.286]
+        for(let i=0;i<count;i++){
+          const [x,y,z]=point(i)
+          const radius=(id===7?.26:.304)-.086*i/count
+          const part=flow.bead(i%2?tint:hue(tint,kohl,.18),0,0,0,radius,.449,radius*.951)
+          part.position.set(x,y,z)
+          part.rotation.z=i%2?-.57:.883
+          flow.lock(tint,[x-.166,y+.26,z],[x-.291,y+.115,z+.179],[x+.116,y-.147,z+.353],[x+.217,y-.254,z],.147,.973)
+        }
+        const [x,y,z]=point(count-.45)
+        rod(flow.root,band,[x,y+.175,z],[x,y-.123,z],.241,.207,10)
+        flow.lock(tint,[x,y,z],[x+.04,y-.786,z],[x+.63*side,y-.632,z],[x+.617*side,y-1.22,z+.082],.244,.917)
+      }
+    }
   }
 }
 
-function hair(root,s,p,kind,ornament,feature){
-  const {id,female:f,gold,gem}=p
-  const shade=p.hair, light=hue(shade,'#c7c2f4',.068), deep=hue(shade,'#0e1125',.42)
-  const odd=id%2 ? 1:-1, short=['short','bob','wild'].includes(kind)
-  const tied=['tail','knot','half'].includes(kind)
-  const main=d=>id===62?(d===1?white:'#252339'):shade
-  const lightAt=d=>id===62?main(d):light
-  // A hairline follows the temples and scoops down around the occiput.
-  s.skin(deep,Array.from({length:8},(_,i)=>Array.from({length:20},(_,j)=>{
-    const a=j*tau/20,c=Math.cos(a), lower=.94*c-.461
-    const t=lower+(1.56-lower)*i/7
-    return [1.106*Math.sin(a)*Math.cos(t),.12+1.283*Math.sin(t),1.159*c*Math.cos(t)-.07]
-  })))
-  const swing=odd*(.25+id%4*.12)
-  for(const d of sides){
-    const ink=main(d),gleam=lightAt(d)
-    const asym=d*odd*.15
-    // Split fringe. The two temple curls are swept clear of both pupils.
-    s.lock(ink,[.07*odd,1.24,.03],[d*.31,1.42,.64],[d*.74,1.06,.99],[d*1.06,.04,.41],.359,.64)
-    s.lock(ink,[.1*odd,1.23,.36],[d*.12,1.06,1.03],[d*.7,.68,1.12],[d*(.9-asym*.52),-.12,.57],.25,.61)
-    s.stroke(gleam,[.08*odd,1.24,.42],[d*.2,1.13,1.19],[d*.71,.83,1.24],[d*.86,.27,.75],.041)
-    const loose=kind==='wave'||kind==='silk'||kind==='mane'
-    s.lock(ink,[d*.812,.77,.31],[d*1.16,.12,.51],[d*.78,-1.13,.72],[d*(loose?1.37:.92),loose?-1.87:-1.11,.71],.187,.81)
-    if(f||loose)s.lock(gleam,[d*.887,.47,.48],[d*.987,-.02,.58],[d*.69,-.71,.83],[d*.84,-1.2,.72],.047)
-    // Directional locks on the back of the head. Their tips fan from the nape.
+function accessories(s,p){
+  const {hero:id,gold,gem,hair,ink}=p
+  const {root}=s
+  if([2,10,18,27,32,38,39].includes(id)){
+    const whiskers=id===18||id===2, long=id===10||id===32
+    const len=long?1.945:id===27?1.621:1.326
+    if(id!==18){
+      for(let i=-3;i<=3;i++){
+        const x=i*(long||id===27?.168:.104)
+        s.lock(i%2?hair:hue(hair,kohl,.287),[x,-.791,.668],[x*1.612,-1.081,.983],[x,-1.255,.806],[x*.841,-len+i*i*.042,.798],long?.273:.16,.961)
+      }
+    }
+    for(const d of sides){
+      if(id!==39&&id!==10)s.lock(hair,[0,-.663,.99],[d*.27,-.551,1.024],[d*.448,-.717,.877],[d*.694,id===2?-.586:-.936,.758],whiskers?.122:.094,.763)
+      if(id!==39&&id!==2)s.sweep(hair,[d*.879,-.123,.281],[d*.956,-.867,.437],[d*.647,-1.025,.731],[d*(whiskers?.238:.017),whiskers?-.766:-1.21,.871],[.081,.19,.224,.247,.157,.036],.733)
+    }
+    if(id===10){
+      s.bead(hair,0,-1.86,.812,.33,.438,.276)
+      loft(root,gold,[[-2.236,.243,.245,0,.79],[-2.031,.243,.245,0,.79]])
+      s.lock(hair,[0,-2.138,.797],[0,-2.38,.897],[.041,-2.524,.87],[0,-2.917,.893],.191)
+    }
+  }
+  if(id===5){
+    const cap=group(root,0,.488,0)
+    cap.rotation.z=.184
+    loft(cap,'#202039',[[.024,1.112,1.109],[.148,1.232,1.158]],20)
+    loft(cap,'#303468',[[.121,1.207,1.141],[.224,1.423,1.302,-.178],[.421,1.457,1.332,-.201],[.78,1.181,1.112,-.21],[.993,.378,.429,-.259]],20)
+    ball(cap,gold,.58,.474,1.124,.249,.267,.129)
+    ball(cap,'#6d4831',.58,.474,1.208,.192,.217,.082)
+    box(cap,'#ffe7a7',.58,.474,1.282,.184,.218,.052).rotation.z=.713
+  }
+  if(id===32||id===38){
+    const hat=group(root,0,.589,0)
+    hat.rotation.z=id===32?-.096:.219
+    const mat=id===32?'#262033':'#1b2550',edge=id===32?gold:'#3de0ff'
+    const radius=id===32?1.692:2.041
+    loft(hat,mat,[[0,radius,radius],[.091,radius,radius],[.16,1.111,1.124],[.952,.912,.936],[1.013,.721,.755]],20)
+    loft(hat,edge,[[-.047,radius*.995,radius*.995],[.016,radius,radius]],20)
+    loft(hat,gold,[[.15,1.14,1.149],[.362,1.077,1.091]],18)
+    if(id===32){
+      const rim=[]
+      for(let i=0;i<=14;i++){
+        const k=i/7-1
+        rim.push([1.947*k,1.178*(1-Math.abs(k)**1.3),1.331-.792*k*k])
+      }
+      s.skin(mat,[rim.map(([x,,z])=>[x,.561,z]),rim.map(([x,y,z])=>[x,y+.679,z])],false)
+      tube(root,gold,rim.map(([x,y,z])=>[x,y+.679,z]),.054)
+      s.stone(gold,0,1.214,1.362,.293,.424,.139)
+      s.stone('#ff8021',0,1.213,1.439,.207,.328,.122)
+    }
+  }
+  if(id===6){
+    for(let i=0;i<3;i++){
+      const a=i*.762
+      const x=-1.49*Math.cos(a),y=1.375*Math.sin(a)
+      s.stone(gold,x,y,-.832,.139,.467,.121)
+    }
+    tube(root,gold,Array.from({length:12},(_,i)=>[-1.47*Math.cos(i*.146),1.43*Math.sin(i*.146),-.82]),.076)
+  }
+  if(id===7||id===11){
+    const pin=group(root,-.719,.514,id===11?1.184:.862)
+    pin.rotation.z=id===7?.529:-.56
+    pin.rotation.y=-.51
+    const dye=id===7?'#f15793':gold
+    box(pin,dye,0,0,0,.173,.658,.086)
+    box(pin,dye,0,0,.011,.677,.179,.087)
+  }
+  if(id===16||id===49){
     for(let i=0;i<4;i++){
-      const angle=.18+i*.413
-      const x=d*Math.sin(angle),z=-Math.cos(angle)
-      const flame=kind==='fire'||kind==='wild'
-      const len=flame?.57+i*.101:short||kind==='knot'?1.23:kind==='tail'?1.05:3.07+(id%4)*.29-i*.268
-      const spread=flame?1.76:loose?1.34:1.13
-      const col=(i===2&&id!==62)?deep:ink
-      const flow=kind==='wave'||kind==='mane'?1.18:len>2?.62:.14
-      const tip=[x*spread+swing*flow*1.14,-len+(i%2)*.16,z*1.65-.49-(i%2)*.27]
-      s.sweep(col,[x*.28,1.21,z*.4],[x*1.56+.09*swing,1.06,z*1.52],[x*1.21-swing*flow,-len*.79,z*1.22-.34],tip,[.115,.308,.402,.416,.433,.338,.231,.105,0],.85,[x,0,z])
-      if(i%2)s.lock(gleam,[x*.26,1.18,z*.39],[x*1.6,1.07,z*1.75],[x*1.46-swing*flow,-len*.71,z*1.57-.36],tip,.056,.53,[x,0,z])
+      const a=-.387+i*.704
+      s.lock('#ffca4e',[-.937,.494,.528],[-1.126,.678,.708],[-.92-.622*Math.cos(a),.426+.624*Math.sin(a),.547],[-.953-.81*Math.cos(a),.439+.788*Math.sin(a),.38],.169,.653)
     }
-    if(kind==='fire'||kind==='wild'||kind==='mane'){
-      for(let i=0;i<3;i++)s.lock(i===1?gleam:ink,[d*.2,.78,.1],[d*.72,.72,.51],[d*1.13,.4+.24*i,.37],[d*(1.52-.12*i),.56*i+.08,-.2],.202)
+    s.stone(gold,-1.037,.534,.64,.121,.191,.092)
+  }
+  if(id===11){
+    hood(s,'#2a253e','#4e4660')
+    for(const d of sides){
+      const base=[d*.846,.483,-.234],tip=[d*2.281,-1.567,-.564]
+      s.sweep('#9683a2',base,[d*1.627,.395,-.229],[d*2.34,-.826,-.133],tip,[.211,.388,.481,.439,.271,.002],.657)
+      s.lock('#c887a3',[d*1.191,.197,-.239],[d*1.609,.151,.158],[d*2.117,-.783,.14],tip,.293)
     }
   }
-  if(kind==='wild'||kind==='bob'||kind==='short'||id%5===0){
-    const count=kind==='bob'?4:2
-    for(let i=0;i<count;i++){
-      const t=odd*(i/count-.51)
-      s.lock(i===1?light:shade,[t*.6,1.15,.4],[t+.16,1.14,1],[t,.55,1.16],[t-.16*odd,kind==='bob'?.108:-.09+.25*i,.922],kind==='bob'?.18:.136)
-    }
-  }else if(!['sage','blind'].includes(feature)){
-    s.lock(main(odd),[0,1.14,.4],[.16*odd,.89,1.17],[-.11*odd,.63,1.08],[-.026*odd,.228,.984],.109)
-  }
-  if(tied){
-    const bun=kind==='knot'||kind==='half'
-    const cx=kind==='half'?-.44*odd:0
-    ball(root,shade,cx,1.24,-.51,bun?.487:.33,bun?.48:.33,.423)
-    loft(root,gold,[[1.113,.427,.405,cx,-.48],[1.221,.476,.426,cx,-.48]],10)
-    s.stone(gem,cx,1.366,-.087,.154,.231,.181)
-    s.stroke(gold,[cx-.8,1.41,-.523],[cx-.38,1.54,-.518],[cx+.45,1.39,-.45],[cx+.88,1.27,-.462],.048)
-    if(kind==='tail'){
-      for(let i=-1;i<=1;i++){
-        const x=i*.21
-        s.lock(i?shade:light,[0,1.26,-.53],[x+.75*swing,2.03,-1.86],[x+swing,-.65,-1.72],[x+swing*2,-2.08+i*.37,-1.98+i*.23],.356,.87)
+  if([8,14,20,23].includes(id)){
+    const colour=({8:'#d0b8a0',14:'#202032',20:'#c79a4f',23:'#433b39'})[id]
+    const mask=[[-1.263,.521,.669,.391],[-1.011,.817,.902,.233],[-.621,.941,1.068,.126],[-.306,.964,1.08,.102]]
+    const sheet=mask.map(([y,w,r,z],i)=>Array.from({length:17},(_,j)=>{
+      const a=(j-8)*.202
+      return [w*Math.sin(a),y-.27*(i/3)*Math.abs(Math.sin(a)),z+Math.cos(a)*r]
+    }))
+    s.skin(colour,sheet,false)
+    tube(root,id===14?ink:gold,sheet[3],.038)
+    for(const d of sides){
+      if(id===20||id===23){
+        s.stroke(gold,[0,-.321,1.213],[d*.471,-.765,1.264],[d*.818,-.817,.712],[d*.79,-1.081,.396],.069)
+        s.stroke(ink,[d*.147,-.548,1.197],[d*.441,-.793,1.12],[d*.533,-.821,1.069],[d*.589,-.935,.913],.071)
       }
+      if(id===8)tube(root,'#ecd1b8',sheet[2].map(([x,y,z])=>[x,y+d*.245*x,z+.027]),.069)
+    }
+    if(id===23){
+      s.bead(gold,0,-.963,1.08,.447,.417,.277)
+      tube(root,'#b4e22d',[[0,-.965,1.183],[0,-1.352,1.569],[.633,-1.826,1.798],[.91,-2.111,1.474]],.218)
     }
   }
-  if(['wave','silk','half'].includes(kind)){
-    for(const d of sides){
-      s.sweep(main(d),[d*.786,.54,.12],[d*1.447,-.702,-.49],[d*.533,-2.479,.026],[d*1.276+swing,-2.851,-.947],[.06,.214,.234,.259,.223,.16,.086,.002],.689)
-      s.stroke(lightAt(d),[d*.842,.426,.183],[d*1.574,-.683,-.332],[d*.694,-2.376,.076],[d*1.276+swing,-2.851,-.894],.062)
-    }
-  }
-  const beard=feature==='glasses'?'sage':feature
-  if(['sage','beard','goatee'].includes(beard)){
-    const long=beard==='sage', thin=beard==='goatee'
-    const len=long?2.76:thin?1.43:1.72
-    for(let i=-2;i<=2;i++){
-      const x=i*.22
-      s.lock(i%2?shade:deep,[x,-.88,.563],[x*1.4,-1.08,.692],[x,-1.48,.892],[x*.81+.24*swing,-len+i*i*.099,1.094],thin?.136:.228,.94)
-    }
-    for(const d of sides){
-      s.lock(shade,[0,-.643,.866],[d*.32,-.59,.866],[d*.477,-.78,.769],[d*(long?.56:.657),long?-1.861:-.859,.633],thin?.052:.122)
-      if(!thin)s.lock(shade,[d*.808,-.362,.086],[d*.907,-.824,.32],[d*.48,-1.034,.71],[d*.338,-len+.24,1],.217)
-    }
-  }
-}
-
-function adorn(root,s,p,ornament){
-  const {id,gold,gem,light,primary}=p
-  function flower(x,y,z,scale,tint){
-    for(let i=0;i<6;i++){
-      const t=tau*i/6, dx=scale*Math.cos(t),dy=scale*Math.sin(t)
-      s.lock(tint,[x,y,z],[x+dx*.19,y+dy*.19,z],[x+dx*.83,y+dy*.83,z+.19],[x+dx,y+dy,z+.07],scale*.289)
-    }
-    s.bead(gold,x,y,z+.128,scale*.297)
-  }
-  const blossoms={jasmine:white,peony:'#ff73ab',shell:'#b3f8ff',poppy:'#de1d39',leaf:'#78ba3f',frost:'#d0f9ff'}
-  if(ornament==='pin')return
-  if(blossoms[ornament]){
-    const d=id%2===1?-1:1
-    flower(d*.872,.753,.804,.458,blossoms[ornament])
-    s.stone(gem,d*.976,.393,.61,.082,.19,.09)
-    s.lock(gold,[d*.84,.713,.489],[d*1.19,.7,.21],[d*1.428,1.224,.068],[d*1.42,1.291,-.461],.141)
-    if(ornament==='peony'||ornament==='frost')flower(d*.671,1.099,.596,.252,white)
-    return
-  }
-  if(ornament==='kasa'||ornament==='witch'){
-    const witch=ornament==='witch'
-    const hat=group(root,0,0,0)
-    hat.rotation.z=witch?-.16:.126
-    const base=witch?'#48246b':'#344339'
-    loft(hat,base,witch?[[.691,1.817,1.79],[.86,1.26,1.31],[.93,1.057,.96],[1.387,.73,.8],[1.97,.38,.414,.21],[2.28,.167,.192,.577],[2.121,.01,.01,1.031]]:
-     [[.573,1.965,1.973],[.68,1.97,1.97],[1.149,1.303,1.259],[1.547,.47,.47],[1.625,.123,.154]],16)
-    const rim=witch?1.824:1.971,y=witch?.692:.643
-    loft(hat,gold,[[y,rim,rim],[y+.052,rim+.01,rim+.01]],16)
-    loft(hat,gold,[[1.151,witch?.936:1.294,witch?.947:1.294],[1.25,witch?.868:1.095,witch?.87:1.098]],16)
-    if(witch)flower(-.71,1,.74,.347,'#c778ee')
-    return
-  }
-  if(ornament==='goggle'){
-    for(const d of sides){
-      s.bead(gold,d*.478,.856,.93,.433,.356,.182)
-      s.bead('#292332',d*.478,.856,1.049,.362,.281,.126)
-      s.bead('#b9e4f8',d*.478-.088,.953,1.175,.102,.051,.018)
-    }
-    return
-  }
-  const animal=['rabbit','cat','fox'].includes(ornament)
-  const antler=['dragon','deer','demon'].includes(ornament)
-  const feather=['quill','phoenix','wing','rainbow','tempest','moth','plume','fin','tide','reef'].includes(ornament)
-  const crown=['crown','diadem','coronet','empress','emperor','glacier','storm','star','yin','bolt','halo','night','wisp','brass'].includes(ornament)
-  const colors=['#f15059','#f2bb39','#3ee9b1','#58e2ff','#9b80fa']
+  if([22,25,31].includes(id))goggles(s,.834,1.033,id===31?'#1a75cd':'#523558',id===31?.342:.437)
+  if(id===49)goggles(s,-.156,1.012,null,.423,'#9a60ec')
   for(const d of sides){
-    if(animal){
-      const long=ornament==='rabbit', x=long?1.046:1.208, height=long?2.34:1.717
-      const c=ornament==='cat'?'#3d234a':white
-      s.sweep(c,[d*.657,.746,-.2],[d*.846,1.193,-.12],[d*.909,height-.34,.012],[d*x,height,-.069],[.233,.381,.312,.225,.128,.002],.669)
-      s.lock('#ee8ba3',[d*.702,1,.06],[d*.767,1.259,.126],[d*.945,height-.3,.11],[d*x,height-.083,-.024],.184)
-    }
-    if(antler){
-      const demonic=ornament==='demon'
-      const horn=demonic?'#412654':ornament==='deer'?'#c78339':gold
-      s.sweep(horn,[d*.691,.704,.21],[d*1.089,1.301,-.04],[d*1.56,1.203,-.165],[d*(demonic?1.083:1.773),1.973,-.419],[.246,.189,.153,.114,.085,0],1)
-      s.sweep(demonic?gold:horn,[d*1.144,1.184,-.059],[d*.998,1.542,.178],[d*.887,1.685,.163],[d*.934,1.796,.21],[.137,.079,.067,0],1)
-      if(ornament==='deer'){
-        s.lock(horn,[d*1.262,1.263,-.233],[d*1.378,1.182,-.743],[d*1.799,1.404,-.721],[d*1.872,1.691,-.632],.083)
-        flower(d*.91,.773,.34,.233,white)
+    if([2,3,6,14,16,20,21,25,31,40,43,48,51,59,61].includes(id)){
+      s.bead(gold,d*.995,-.538,.217,.082)
+      if([2,14,21,25,31,48,51,59].includes(id)){
+        const r=id===51?.22:id===14?.169:.103
+        tube(root,gold,Array.from({length:13},(_,i)=>[d*(.993+r*Math.cos(i*tau/12)),-.49-r*1.42+r*1.464*Math.sin(i*tau/12),.215]),.03)
+      }else{
+        s.stone(gold,d*1.011,-.828,.276,.108,.289,.084)
+        if([3,6,43].includes(id))s.stone(gem,d*1.011,-.828,.333,.078,.187,.056)
       }
     }
-    if(feather&&(ornament!=='quill'||d===-1)){
-      const count=ornament==='rainbow'?5:3
-      for(let i=0;i<count;i++){
-        const col=ornament==='rainbow'?colors[i]:[light,gold,primary][i]
-        const h=ornament==='phoenix'||ornament==='rainbow'?1.93:.994
-        const yy=h-i*.439
-        s.lock(col,[d*.781,.606,.676],[d*1.235,.445,.732],[d*1.23,yy+.121,.146],[d*(1.764+i*.039),yy+.093,-.46],.158)
-      }
+    if(id===9||id===35){
+      const fins=id===9?1.69:2.176
+      const rays=Array.from({length:4},(_,i)=>[d*(fins-.24*Math.sin(i*1.1)),-.204+(id===9?.313:.515)*(1.5-i),-.293])
+      const base=rays.map(([,y])=>[d*.869,y*.442,.249])
+      s.skin(id===9?'#d9a06d':'#ed95ac',[base,rays],false)
+      for(const [i,tip] of rays.entries())s.lock(id===9?'#eec28f':'#d6f5ff',base[i],[d*1.249,-.168,.228],[tip[0]*.892,tip[1],0],tip,.058)
     }
-    if(crown||antler||feather){
-      s.stroke(gold,[0,.42,.939],[d*.364,.584,1.036],[d*.811,.58,1.058],[d*1.064,1.122,.301],.066)
-      if(crown){
-        const h=ornament==='emperor'||ornament==='storm'||ornament==='glacier'?1.984:1.4+.071*(id%3)
-        s.lock(gold,[d*.073,.59,1],[d*.094,1.022,1.133],[d*.716,.992,.899],[d*.873,h,.179],.137)
-        s.lock(ornament==='glacier'?light:gold,[d*.51,.654,.921],[d*.805,1.074,.711],[d*1.115,.984,.35],[d*1.279,h-.34,.04],.104)
-        if(id%2)s.stone(gem,d*.453,.996,1.016,.107,.181,.13)
-      }
+    if(id===21)ear(s,d,1.53,1.56,'#293e71','#d78087')
+    if([2,4,29,35,61].includes(id)){
+      const band=id===4?'#3c2653':gold, start=id===2?.406:id===61?.701:id===4?1.198:.449
+      s.sweep(band,[0,start,1.064],[d*.46,start+.168,1.041],[d*1.087,start+.241,.994],[d*1.134,.401,-.44],[.111,.137,.154,.162,.152,.123],.723)
+      s.stone(gold,d*.552,start+.15,1.059,.168,.197,.074)
+    }
+    if(id===29||id===35||id===56){
+      const rise=id===56?2.122:1.873
+      const width=id===56?2.142:1.952
+      s.sweep(gold,[d*.74,.427,.414],[d*1.427,.981,.084],[d*width,.656,-.336],[d*(id===29?1.448:width),rise,-.659],[.101,.266,.27,.214,.139,.062,.001],.887)
+      s.lock(gold,[d*.71,.584,.482],[d*1.304,1.047,.663],[d*.803,1.176,.489],[d*.571,rise,.094],.173)
+      if(id===56)s.lock(gold,[d*1.12,.835,.221],[d*.773,1.688,.05],[d*.028,1.015,.274],[d*.264,2.16,-.259],.131)
     }
   }
-  if(!animal){
-    if(crown){
-      const rise=(id%3)*.153
-      s.stone(gold,0,.893+rise,.951,.182,.39+rise,.212)
-      for(const d of sides){
-        s.lock(gold,[0,.527,1.105],[d*.517,.98,1.314],[d*.85,.843,1.051],[d*1.12,1.388,.606],.095)
-        s.stone(id%2?gem:light,d*.596,.973,1.06,.053,.116,.082)
-      }
-    }
-    s.stone(gold,0,.556,1.018,.187,.277,.137)
-    s.stone(gem,0,.571,1.132,.113,.194,.103)
-  }
-  if(ornament==='yin'){
-    s.bead(gold,0,1.306,1.114,.37,.37,.088)
-    s.bead(kohl,0,1.306,1.149,.329,.329,.109)
-    s.bead(white,0,1.432,1.212,.17,.194,.072)
-    s.bead(white,.04,1.13,1.247,.05)
-    s.bead(kohl,0,1.46,1.28,.052)
+  if([2,29,35].includes(id)){
+    s.stone(gold,0,.631,1.124,.318,.418,.126)
+    s.stone(id===35?'#126bdb':id===29?'#eb174d':glint,0,.659,1.22,.169,.242,.082)
   }
 }
 
-function creature(root,s,p,kind){
-  const {gold,gem}=p
-  const bear=kind==='bear',lion=kind==='lion',dragon=kind==='dragon',fish=kind==='fish',tree=kind==='oak'
-  const base=fish?'#58c6fb':bear?'#dcf2ff':lion?'#f0cca0':tree?'#8b6632':'#632d24'
-  const snout=fish?'#effaff':bear?'#f2f6ff':lion?'#ffe1ae':tree?'#543825':'#d58d39'
-  ball(root,base,0,.014,-.014,1.207,1.238,1.145)
-  if(tree){
-    for(let i=-2;i<=2;i++){
-      const x=i*.328
-      s.lock(i%2?'#614020':'#ab7f48',[x,.959,.511],[x,.112,1.22],[x*.722,-1.461,1.179],[x*.71,-1.951+.184*i*i,1.113],.296)
-    }
-  }else{
-    if(fish){
-      s.bead(snout,0,-.342,.382,1.113,.861,.856)
-      s.bead('#792448',0,-.416,1.197,.223,.186,.083)
-      s.bead('#fd919a',0,-.522,1.253,.145,.085,.043)
-    }else{
-      for(const d of sides)s.bead(snout,d*.241,-.435,1.037,.467,.492,dragon?.799:.58)
-      s.bead('#2e1a1c',0,-.224,dragon?1.758:1.537,.296,.185,.134)
-      s.stroke('#432228',[-.386,-.724,1.529],[-.17,-.739,1.63],[.162,-.74,1.63],[.386,-.724,1.529],.038)
-    }
-  }
-  if(lion||dragon||tree){
-    const count=16
-    for(let i=0;i<count;i++){
-      const a=tau*i/count, x=Math.cos(a),y=Math.sin(a), length=1.695+.21*(i%2)
-      const col=tree?['#496421','#775123','#719b25'][i%3]:dragon?[gold,'#4a2619','#b76e17'][i%3]:['#981a23','#731129','#e34228'][i%3]
-      s.lock(col,[x*.771,y*.771,.361],[x*1.616,y*1.616,.364],[x*1.426+y*.26,y*1.445-x*.22,-.672],[x*length,y*length,-1.13],.388,1.064)
-    }
-  }
-  for(const d of sides){
-    const x=d*(fish?.522:.562)
-    if(bear||lion){
-      s.bead(base,d*.826,.898,-.077,.448,.5,.224)
-      s.bead('#996f6b',d*.849,.908,.053,.277,.322,.122)
-    }
-    const y=fish?.109:.096
-    if(fish){
-      s.bead('#16305e',x,y,1.048,.283,.364,.154)
-      s.bead('#275cb8',x,y-.062,1.126,.219,.254,.095)
-      s.bead(white,x-.076,y+.134,1.191,.089)
-      for(let i=0;i<3;i++)s.lock(i===1?gold:'#83eafe',[d*.838,-.247,-.137],[d*1.559,-.114,.069],[d*1.687,1.161-.52*i,-.447],[d*1.852,1.159-.637*i,-.633],.275)
-      continue
-    }
-    const brow=tree?'#4f3122':dragon?gold:lion?'#a72d24':'#fffdf6'
-    const iris=tree?'#a8f53b':dragon?'#ff674b':lion?'#ffb325':'#8edbff'
-    s.bead(kohl,x,y,tree?1.21:1,.274,.173,.133)
-    s.bead(iris,x,y,tree?1.294:1.078,.151,.123,.085)
-    if(!tree)s.bead(kohl,x,y,1.159,.049,.088,.026)
-    s.lock(brow,[d*.151,.157,1.213],[d*.476,.172,1.234],[d*.901,.398,1.099],[d*1.218,.546,.367],.164,.91)
-    s.lock(brow,[d*.696,-.061,.962],[d*1.154,-.347,.769],[d*1.065,-.451,.532],[d*1.451,-.663,.032],.211,.931)
-    if(dragon){
-      s.lock(gold,[d*.468,-.265,1.499],[d*1.06,-.256,1.491],[d*1.534,.134,1.112],[d*1.734,.31,.604],.065)
-      s.stone(white,d*.459,-.728,1.583,.11,.258,.113)
-    }
-  }
-  if(dragon||tree)adorn(root,s,p,tree?'deer':'dragon')
-  if(lion)adorn(root,s,p,'emperor')
-  if(fish)s.lock(gold,[0,.854,.081],[0,1.235,.309],[0,1.746,-.047],[0,1.65,-.996],.145,1.2)
-}
-
-export function sculptHead(r,p){
+export function sculptHead(r,p) {
   const root=group(r.head)
-  root.scale.setScalar(.16)
-  const [kind,ornament,feature]=styles[p.id]
+  root.scale.setScalar(size[p.hero]??.156)
   const s=atelier(root)
-  if(['fish','bear','oak','lion','dragon'].includes(kind)){
-    creature(root,s,p,kind)
-    return
+  if(p.hero===36){
+    const rider=group(r.back,0,.831,-.02)
+    rider.scale.setScalar(.128)
+    riderHead(atelier(rider))
   }
-  face(root,s,p,kind,ornament,feature)
-  if(kind==='machine'){
-    ball(root,p.dark,0,.319,-.317,1.102,1.159,1.036)
-    for(const d of sides){
-      s.bead(p.gold,d*1,.026,-.023,.278,.569,.505)
-      s.bead(p.dark,d*1.109,.026,.026,.211,.389,.398)
-      for(let i=0;i<5;i++)s.lock(i%2?p.dark:p.gold,[d*.56,.827,.312],[d*.963,.769,.525],[d*1.317,-.755,.473-i*.274],[d*1.287,-1.521+i*.052,.503-i*.306],.151)
-    }
-    adorn(root,s,p,'diadem')
-  }else{
-    hair(root,s,p,kind,ornament,feature)
-    adorn(root,s,p,ornament)
-  }
+  if(armoredHead(s,p)||animalHead(s,p))return
+  humanFace(s,p)
+  const trailing=group(r.hair??r.head)
+  trailing.scale.copy(root.scale)
+  const cropped=[5,32,38].includes(p.hero)
+  if(cropped){
+    const cap=group(root,0,-.15,-.043)
+    cap.scale.set(1,.792,1)
+    hair(atelier(cap),atelier(trailing),p)
+  }else hair(s,atelier(trailing),p)
+  accessories(s,p)
 }

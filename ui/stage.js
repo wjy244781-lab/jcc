@@ -30,7 +30,8 @@ class Stage{
   resize(){
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight
     if(!(w*h))return
-    const ratio=this.renderer?Math.max(1,Math.min(2,window.devicePixelRatio||1,Math.sqrt(2200000/(w*h)))):1
+    const quality=this.studio?1.45:w<220&&h<220?2:1
+    const ratio=this.renderer?Math.max(1,Math.min(2,Math.max(quality,window.devicePixelRatio||1),Math.sqrt(2200000/(w*h)))):1
     if(this.width===w&&this.height===h&&this.ratio===ratio)return
     this.width=w; this.height=h; this.ratio=ratio
     if(this.renderer){
@@ -67,8 +68,8 @@ class Stage{
     f.dispose()
     this.actors.delete(key)
   }
-  clear(){
-    for(const [key,actor] of this.actors)this.remove(key,actor)
+  clear(keepWarm=false){
+    if(!keepWarm)for(const [key,actor] of this.actors)this.remove(key,actor)
     this.canvas.remove()
     this.renderer?.renderLists.dispose()
     // A round transition reattaches immediately. After closing a modal or
@@ -76,6 +77,7 @@ class Stage{
     clearTimeout(this.reclaim)
     this.reclaim=setTimeout(()=>{
       if(this.canvas.isConnected)return
+      if(keepWarm)for(const [key,actor] of this.actors)this.remove(key,actor)
       this.width=this.height=0
       if(this.renderer){
         this.renderer.setDrawingBufferSize(1,1,1)
@@ -91,3 +93,5 @@ let board,viewer,preview
 export const battleStage=()=>board??=new Stage()
 export const exhibitStage=()=>viewer??=new Stage(true)
 export const previewStage=()=>preview??=new Stage()
+const spirits=[]
+export const spiritStage=side=>spirits[side]??=new Stage()

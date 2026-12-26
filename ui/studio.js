@@ -18,7 +18,7 @@ export class Studio {
     this.shade=new T.ShaderMaterial({
       uniforms:{bones:{value:null}},
       vertexShader:`
-        uniform mat4 bones[14];
+        uniform mat4 bones[15];
         attribute float joint;
         void main(){
           gl_Position=projectionMatrix*modelViewMatrix*bones[int(joint)]*vec4(position,1.);
