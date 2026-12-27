@@ -119,7 +119,7 @@ void main(){
   float skin=finish(62.),hair=finish(124.),eye=finish(35.);
   float leather=finish(94.),glow=finish(255.);
   float metal=.91*finish(188.);
-  float rough=.76-.21*skin-.40*hair-.58*eye-.25*leather-.48*metal;
+  float rough=.76-.21*skin-.24*hair-.58*eye-.25*leather-.48*metal;
   float ao=1.,sun=1.;
   vec3 strand=vec3(0.,1.,0.);
   #ifdef EXHIBIT
@@ -139,18 +139,20 @@ void main(){
   float wrap=.14+.29*skin;
   float key=sat((ndl+wrap)/(1.+wrap));
   vec3 fill=mix(vec3(.27,.20,.265),vec3(.48,.59,.86),n.y*.5+.5);
-  fill+=skin*vec3(.116,.06,.025)+face*vec3(.08,.071,.06);
+  fill+=skin*vec3(.105,.052,.014)+face*vec3(.045,.036,.028);
   vec3 diffuse=fill*ao+vec3(1.04,.96,.88)*key*mix(.11+.27*skin,1.,sun)*mix(.64,1.,ao);
   diffuse+=skin*vec3(.15,.036,.017)*ao*(1.-key*sun);
   vec3 color=base*diffuse*(1.-metal)*(1.-.085*skin);
   // Broad tinted highlights for hide and fabric. An elongated second lobe
   // follows the local V coordinate running along each painted lock.
   float gloss=pow(ndh,2./max(.011,rough*rough));
-  float spec=.012+.038*leather+.013*skin+.21*eye;
-  color+=spec*vec3(1.,.91,.87)*gloss*sun*ao*(1.-metal);
+  float spec=.012+.038*leather+.009*skin+.069*eye;
+  color+=spec*vec3(1.,.91,.87)*gloss*sun*ao*(1.-metal)*mix(1.,.43,eye);
   float along=dot(strand,h);
-  float silk=exp(-along*along*3.4/max(.04,rough*rough))*smoothstep(.15,.96,ndh);
-  color+=hair*(vec3(.042,.132,.26)+base*.39)*silk*(.18+.82*sun)*ao;
+  float drift=along+.14*ndh;
+  float silk=exp(-drift*drift*7.8/max(.04,rough*rough))*smoothstep(.2,.96,ndh);
+  float sheen=exp(-41.*(along-.29)*(along-.29))*smoothstep(.04,.76,ndh);
+  color+=hair*(vec3(.013,.054,.122)+base*.47)*(silk+.34*sheen)*(.12+.88*sun)*ao;
   vec3 r=reflect(-v,n);
   float strip=1.-smoothstep(.035,.13+rough*.31,abs(r.y+.1));
   vec3 reflection=mix(vec3(.19,.125,.18),vec3(.92,1.08,1.4),smoothstep(-.12,.55,r.y));
@@ -159,7 +161,7 @@ void main(){
   float blue=smoothstep(.22,1.,-n.x+.35*n.y-.44*n.z);
   float violet=smoothstep(.28,1.,n.x+.43*n.y-.52*n.z);
   color+=(vec3(.055,.25,.52)*blue+vec3(.23,.104,.39)*violet)
-    *ao*(.55+.62*metal+.48*hair+.52*rim)*(1.-.49*skin);
+    *ao*(.55+.62*metal+.28*hair+.52*rim)*(1.-.49*skin);
   color*=.79+.21*smoothstep(-.06,1.18,altitude);
   color+=glow*base*1.5;
   color+=linearPaint(accent)*(rim*(highlight*.67+charge*.81)+charge*.087)

@@ -3,12 +3,12 @@ import {hareId,poseHare,sculptHare} from './spirit.js'
 import * as T from 'three'
 import {createRig,palette,pose} from './rig.js'
 import {atlasChart,cleanTopology,applySculpt} from './jinx-surface.js'
-import {deform,eyelidPose,gazePose} from './deform.js'
+import {deform,eyelidPose,gazePose,smirkPose} from './deform.js'
 import {sculptBody} from './sculpt.js'
 import {sculptHead} from './heads.js'
 import {equipModel} from './arsenal.js'
 import {jinxMaps,jinxFragment} from './jinx-material.js'
-import {jinxHead} from './jinx-head.js'
+import {jinxHead,expressionAt} from './jinx-head.js'
 import {jinxBody} from './jinx-body.js'
 import {jinxLegs} from './jinx-legs.js'
 import {jinxLauncher} from './jinx-launcher.js'
@@ -76,7 +76,8 @@ export function modelData(id,source=false) {
   }
   const xyz=new Float32Array(3*n),orient=new Int16Array(3*n),joints=new Uint8Array(n)
   const flex=new Float32Array(n),lids=[]
-  const jinx=id===53?{gaze:new Float32Array(n),uv:new Float32Array(2*n),weapon:new Uint8Array(n),chain:new Float32Array(n)}:null
+  const jinx=id===53?{gaze:new Float32Array(n),expression:new Float32Array(n),
+    uv:new Float32Array(2*n),weapon:new Uint8Array(n),chain:new Float32Array(n)}:null
   const sole={heel:0,toe:0}
   let lidTop=-Infinity,lidBottom=Infinity
   const rgb=new Uint8Array(4*n),tri=n>65535?new Uint32Array(count):new Uint16Array(count)
@@ -103,6 +104,7 @@ export function modelData(id,source=false) {
       if(jinx){
         chart(i,jinx.uv,vi)
         jinx.gaze[vi]=gaze??0
+        if(joint===2&&finish!==124)jinx.expression[vi]=expressionAt(vec)
         jinx.weapon[vi]=Number(!!weapon)
         if(joint===14)flex[vi]=.064*T.MathUtils.smoothstep(-vec.y,.025,.19)
         if(joint===4||joint===9)flex[vi]=T.MathUtils.smoothstep(-vec.y,.24,.35)
@@ -150,7 +152,11 @@ export function modelData(id,source=false) {
   }
   const geo=new T.BufferGeometry()
   const lidLine=lidBottom*.58+lidTop*.42
-  for(const i of lids)flex[i]=(lidLine-xyz[i*3+1])*.94
+  for(const i of lids){
+    const x=Math.abs(xyz[i*3])
+    const line=jinx?.0007+.109*(x-.018)-.0031*Math.sin(Math.PI*(x-.018)/.046):lidLine
+    flex[i]=(line-xyz[i*3+1])*(jinx?.99:.94)
+  }
   if(jinx)for(const [key,array] of Object.entries(jinx)){
     geo.setAttribute(key,new T.BufferAttribute(array,key==='uv'?2:1))
   }
@@ -307,7 +313,7 @@ export class Figurine {
       uniforms:{
         ...(id===53?{...jinxMaps(studio),braidMatrices:{value:this.rig.braids.matrices}}:{}),
         bones:{value:this.rig.bones.map(b=>b.matrixWorld)},
-        blink:{value:0},gazeOffset:{value:0},
+        blink:{value:0},gazeOffset:{value:0},smirk:{value:0},
         breeze:{value:new T.Vector2()},
         accent:{value:new T.Color(p.gem).convertLinearToSRGB()},
         highlight:{value:0},flash:{value:0},charge:{value:0},muted:{value:0}
@@ -339,7 +345,10 @@ export class Figurine {
     if(rig.braids)updateBraids(rig.braids)
     const u=mesh.material.uniforms
     u.blink.value=state.time?eyelidPose(state.time,state.phase??0):0
-    if(p.hero===53)u.gazeOffset.value=gazePose(state.time??0,state.phase??0)*(1-(action||0))
+    if(p.hero===53){
+      u.gazeOffset.value=gazePose(state.time??0,state.phase??0)*(1-(action||0))
+      u.smirk.value=smirkPose(state.time??0,state.phase??0,action||0,cast)
+    }
     u.breeze.value.set((state.time??0)*3.3+(state.phase??0),.042+.069*(state.move??0)+.083*(action?Math.sin(Math.PI*action):0))
     u.flash.value=hit||0
     u.highlight.value=selected?1:0
@@ -354,6 +363,15 @@ export class Figurine {
     if(p.hero===53&&mesh.material.defines.EXHIBIT)mesh.position.z=0
     mesh.rotation.set(tilt,heading,0)
     mesh.scale.setScalar(size*(1-fall*.92))
+    if(p.hero===53&&state.faceFocus){
+      // Move the orbit pivot to the posed head. A fixed screen offset would
+      // lose the face on profile views, especially during the walking loop.
+      const anchor=this.faceAnchor??=new T.Vector3()
+      anchor.set(-.018,-.033,.012).applyMatrix4(rig.head.matrixWorld)
+        .applyQuaternion(mesh.quaternion).multiplyScalar(-mesh.scale.x)
+      anchor.z=0
+      mesh.position.lerp(anchor,state.faceFocus)
+    }
     mesh.visible=fall<1
   }
   dispose(){

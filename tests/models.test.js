@@ -37,6 +37,12 @@ test('金克丝的角色、独立鲨鱼炮与游戏网格共用贴图、骨骼�
       assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, '贴图坐标越界 ' + i)
     }
     assert.deepEqual(doc.animations.map(a => a.name).sort(), ['attack', 'cast', 'idle', 'walk'])
+    assert.deepEqual(doc.meshes.find(m => m.extras?.targetNames)?.extras.targetNames, ['Blink', 'Gaze', 'Smirk'])
+    assert.ok(geo.attributes.expression.array.some(x => x > .003))
+    actor.set({ ...idle, action: .4, cast: true }, 1024, 768)
+    assert.ok(actor.mesh.material.uniforms.smirk.value > .95)
+    actor.set(idle, 1024, 768)
+    assert.ok(actor.mesh.material.uniforms.smirk.value < .33)
     assert.deepEqual(doc.skins[0].joints.map(i => doc.nodes[i].name), actor.rig.bones.map(b => b.name))
     assert.deepEqual(actor.rig.braids.chains.map(chain => chain.length), [9, 9])
   } finally {

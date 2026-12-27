@@ -12,19 +12,20 @@ const fibre=new T.MeshBasicMaterial({color:0xffffff})
 function lock(parent,points,radius,shade,segments,sides,flatness=.83,first=0){
   const path=new T.CatmullRomCurve3(points)
   const frame=path.computeFrenetFrames(segments,false)
+  const stride=sides+1
   const vertices=[],colours=[],indices=[]
   for(let j=0;j<=segments;j++){
     const t=j/segments,center=path.getPointAt(t),size=radius(t)
     const along=frame.normals[j],across=frame.binormals[j]
-    for(let i=0;i<sides;i++){
+    for(let i=0;i<=sides;i++){
       const a=i*PI*2/sides
       const v=center.clone().addScaledVector(along,cos(a)*size).addScaledVector(across,sin(a)*size*flatness)
       vertices.push(v.x,v.y,v.z)
-      const value=shade*(.72+.146*sin(3*a+.5*t)+.16*cos(5*a+1.7*t)+.07*cos(a*11)+.096*t)
+      const value=shade*(.7+.17*sin(3*a+.5*t)+.16*cos(5*a+1.7*t)+.09*cos(a*11)+.096*t)
       colours.push(.016+.079*value,.088+.329*value,.235+.526*value)
-      if(j){
-        const k=j*sides+i,q=j*sides+(i+1)%sides
-        indices.push(k-sides,q-sides,k,q-sides,q,k)
+      if(j&&i<sides){
+        const k=j*stride+i,q=k+1
+        indices.push(k-stride,q-stride,k,q-stride,q,k)
       }
     }
   }
@@ -32,14 +33,21 @@ function lock(parent,points,radius,shade,segments,sides,flatness=.83,first=0){
   if(first){
     const chain=new Float32Array(vertices.length/3)
     for(let j=0;j<=segments;j++)
-      chain.fill(first+Math.min(7.999,j*8/segments),j*sides,(j+1)*sides)
+      chain.fill(first+Math.min(7.999,j*8/segments),j*stride,(j+1)*stride)
     geo.setAttribute('chain',new T.BufferAttribute(chain,1))
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('tint',new T.Float32BufferAttribute(colours,3))
-  patchUV(geo,sides)
+  patchUV(geo,stride)
   geo.setIndex(indices)
   geo.computeVertexNormals()
+  const n=geo.attributes.normal,edge=new T.Vector3(),other=new T.Vector3()
+  for(let j=0;j<=segments;j++){
+    const a=j*stride,b=a+sides
+    edge.fromBufferAttribute(n,a).add(other.fromBufferAttribute(n,b)).normalize()
+    n.setXYZ(a,edge.x,edge.y,edge.z)
+    n.setXYZ(b,edge.x,edge.y,edge.z)
+  }
   const o=new T.Mesh(geo,fibre)
   o.userData.finish=124
   parent.add(o)
@@ -108,7 +116,7 @@ export function jinxBraids(r){
         const size=.034*(1-.41*t+.042*sin(16*t))*Math.min(1,.44+t*10)
         return center.clone().addScaledVector(across,size*sin(a)).addScaledVector(outward,.69*size*sin(2*a))
       })
-      lock(parent,strand,t=>.025*(1-.376*t+.044*cos(t*16)),1.02+i*.084,90,8,.83,first)
+      lock(parent,strand,t=>.025*(1-.376*t+.044*cos(t*16)),1.02+i*.084,126,8,.83,first)
     }
     const base=path.getPoint(1)
     const tail=group(parent)
@@ -141,6 +149,13 @@ export function updateBraids(braids){
     b.matrix.multiplyMatrices(b.joint.matrixWorld,b.inverse)
 }
 
+// Round the first contact over a small interval while keeping the minimum
+// clearance. This is a smooth approximation to max(depth, 0).
+function deflection(depth,margin){
+  const overlap=Math.max(0,margin-Math.abs(depth))
+  return Math.max(depth,0)+overlap*overlap/(4*margin)
+}
+
 // Absolute time gives identical poses on replay and on random-access scrubs.
 // Work in actor space so that the floor still constrains a falling character.
 export function poseBraids(r,clip,action){
@@ -159,6 +174,7 @@ export function poseBraids(r,clip,action){
     capsule(r.arms[i],r.elbows[i],.103)
     capsule(r.elbows[i],r.hands[i],.096)
     capsule(r.legs[i],r.knees[i],.122)
+    capsule(r.knees[i],r.feet[i],i?.202:.175)
   }
   const origin=point(r.tips),frame=new T.Quaternion().setFromRotationMatrix(r.tips.matrixWorld)
   const start=new T.Vector3(),end=new T.Vector3(),delta=new T.Vector3(),rest=new T.Vector3()
@@ -171,12 +187,12 @@ export function poseBraids(r,clip,action){
       const t=i/8,lag=t*(1.54+.23*side),beat=gait-1.6*lag+.39*side
       const wave=time*2.34+phase+.54*side-lag
       const elapsed=Math.max(0,action-.32-.19*t)
-      const recoil=sin(16*elapsed)*Math.exp(-5*elapsed)*sin(PI*action)
+      const recoil=sin(16*elapsed)*Math.exp(-5*elapsed)*sin(PI*action)*T.MathUtils.smoothstep(elapsed,0,.08)
       const gain=.24+.76*t
       rotation.setFromEuler(angles.set(
         gain*(.046*sin(wave)+.139*move*cos(beat)+(.37+.21*spell)*recoil-.13*hit),
         gain*side*(.079*cos(wave)+.11*move*sin(beat)+.19*recoil),
-        gain*(.086*sin(wave+.61)+.15*move*sin(beat)+side*.225*recoil)
+        gain*(.078*sin(wave+.61)+.15*move*sin(beat)+side*.225*recoil+(index?.114:0))
       )).premultiply(frame)
       // The last joint steers the loose curls beyond the ribbon.
       if(i===8)rest.set(.043*side,-.35,.051)
@@ -188,12 +204,18 @@ export function poseBraids(r,clip,action){
           delta.subVectors(end,a)
           delta.addScaledVector(axis,-T.MathUtils.clamp(delta.dot(axis)/len,0,1))
           const d=delta.lengthSq()
-          if(d<radius*radius&&d>1e-12)end.addScaledVector(delta,radius/Math.sqrt(d)-1)
+          // Begin deflecting just before contact so a grazing strand changes
+          // course gradually. Subsequent passes only correct penetration.
+          if(d<(radius+.03)**2&&d>1e-12){
+            const distance=Math.sqrt(d),depth=radius-distance
+            const push=pass?Math.max(0,depth-.012):deflection(depth,.03)
+            end.addScaledVector(delta,push/distance)
+          }
         }
         end.sub(start).setLength(length).add(start)
-        const floor=i===8?.063:.067
-        if(end.y<floor){
-          const dy=Math.min(length,floor-start.y)
+        const lift=pass?Math.max(0,.064-end.y):deflection(.064-end.y,.044)
+        if(lift>0){
+          const dy=Math.min(length,end.y+lift-start.y)
           end.sub(start).setY(0).setLength(Math.sqrt(Math.max(0,length*length-dy*dy))).setY(dy).add(start)
         }
       }

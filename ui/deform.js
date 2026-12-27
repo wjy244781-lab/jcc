@@ -5,6 +5,8 @@ import {jointCount} from './rig.js'
 export const deform = `
   #ifdef JINX
     uniform mat4 bones[40];
+    attribute float expression;
+    uniform float smirk;
   #else
     uniform mat4 bones[${jointCount}];
   #endif
@@ -50,6 +52,9 @@ export const deform = `
     if(joint==2.){
       p.y+=flex*blink;
       p.x+=gazeOffset*gaze;
+      #ifdef JINX
+        p.y+=expression*smirk;
+      #endif
     }
     if(joint==18. && flex>0.){
       float t=breeze.x+3.41*p.y+p.x;
@@ -70,6 +75,15 @@ export function gazePose(time,phase){
   const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
   return .85*(smooth((t-1.74)/.094)-smooth((t-2.55)/.16))
     -.7*(smooth((t-4.86)/.12)-smooth((t-5.4)/.079))
+}
+
+// One-sided lip lift with an answering movement in the brow. Anticipation
+// leads the shot and the expression softens before the gun reaches rest.
+export function smirkPose(time,phase,action=0,cast=false){
+  const glance=.16*(1-Math.cos(2.34*time+phase))
+  const u=Math.max(0,Math.min(1,action))
+  const wind=Math.sin(Math.PI*Math.min(1,u*1.26))**2
+  return glance*(1-wind)+(cast?1:.79)*wind
 }
 
 export function eyelidPose(time,phase) {

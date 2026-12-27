@@ -66,7 +66,8 @@ export function footwork(r,p,clip){
   const push=clip.melee?side*(strike*.116-wind*.086):.021*strike
   const walk=move*(floating||fixed?0:1)
   const halfStep=robe?.116:mechanical.has(id)?.206:.295
-  const stride=halfStep*walk*cos(gait)
+  // Flatten the speed of the planted boot through the middle of the stride.
+  const stride=halfStep*walk*(id===53?.946*cos(gait)+.054*cos(3*gait):cos(gait))
   const stand=1-walk
   const drift=(p.female?.051:.033)*weight
   const lean=stand*(drift+.01*sway)-walk*.049*sin(gait)+kickPower*.099*side+
@@ -87,11 +88,20 @@ export function footwork(r,p,clip){
     const roll=walk*swing*swing*.49*s*cos(gait)
     // A claw or armoured toe travels a much larger arc than a short boot.
     // Lift the ankle by the swept distance of the lower end of the sole.
-    const edge=roll>0?p.sole?.toe:p.sole?.heel
-    const dy=(.113+lift)*leg+(edge??0)*sin(roll)
+    // Jinx already clears the toe throughout swing. Switching sole edges
+    // at mid-swing would introduce a kink in the ankle and knee arcs.
+    const edge=id===53?0:roll>0?p.sole?.toe:p.sole?.heel
+    // Small clearance between baked rotation samples while the feet turn.
+    const clearance=id===53?.00027*walk+.00011*clip.pulse:0
+    const dy=(.113+lift)*leg+(edge??0)*sin(roll)+clearance
     const hipRise=id===53?.038*stand*s:0
     const safeHeight=dy+Math.sqrt(Math.max(.1,(.826*leg)**2-dx*dx-dz*dz))-hipRise
-    height=Math.min(height,safeHeight)
+    // Ease into the extension limit to avoid snapping a knee straight as
+    // the weight transfers to the other foot under the raised launcher.
+    if(id===53){
+      const margin=.038,overlap=Math.max(0,margin-Math.abs(height-safeHeight))
+      height=Math.min(height,safeHeight)-overlap*overlap/(4*margin)
+    }else height=Math.min(height,safeHeight)
     const target=ankles[i]
     target.set(dx,dy,dz)
     target.yaw=yaw

@@ -26,7 +26,7 @@ export function openModel(initial,art=false){
       <span class="orbit-hint">拖动旋转　·　上下调整视角</span>
     </div>
     <div class="gallery-art"></div>
-    <div class="model-zoom">${button('plus','放大','plus')}${button('minus','缩小','minus')}${button('reset','恢复视角','roll')}</div>
+    <div class="model-zoom">${button('plus','放大','plus')}${button('minus','缩小','minus')}${button('reset','恢复视角','roll')}${button('closeup','面部特写','eye')}</div>
     <div class="bio"><div class="story"></div>
       <div class="perform">${Object.entries(actions).map(([k,v])=>`<button data-view="${k}">${v}</button>`).join('')}</div>
       <button data-view="spin">${icon('roll')} 自动旋转</button>
@@ -41,6 +41,8 @@ export function openModel(initial,art=false){
   let roster=HEROES.map(h=>h.id)
   let id,frame=0,angle,tilt,zoom,spin=false,hold=null,mode='idle',start=0,last=0,dirty=false
   let blend=null,combatView=0
+  const closeup=select('[data-view=closeup]')
+  function limit(){return id===53?5.35:1.85}
   function switchAction(next){
     const actor=stage.actors.get(0)
     const now=performance.now()
@@ -49,6 +51,7 @@ export function openModel(initial,art=false){
       blend={pose,start:now,from:combatView}
     }
     mode=next
+    if(id===53&&zoom>2.55&&(mode==='attack'||mode==='skill'))zoom=1
     start=now
     art=false
   }
@@ -75,11 +78,13 @@ export function openModel(initial,art=false){
     const spell=preview({id,mode,elapsed,w,h,x,y,angle:heading,size:scale*zoom})
     const action=spell?.action??(mode==='attack'?Math.min(1,elapsed%1.7/.97):0)
     if(view.style.getPropertyValue('--foot')!==y+'px')view.style.setProperty('--foot',y+'px')
+    const focus=id===53?clamp((zoom-1.45)/2.1,0,1):0
     stage.draw([{id,key:0,x,y,size:scale*zoom,heading,tilt,action,blend:blend?.pose,mix,
+      faceFocus:focus*focus*(3-2*focus),
       offHand:mode==='attack'&&Math.floor(elapsed/1.7)%2===1,phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:!!spell,castTint:spell?.ink}])
     const current=stage.actors.get(0)
     spell?.paint(current)
-    if(id===53&&!current.loadingMaps){
+    if(id===53&&current&&!current.loadingMaps){
       current.loadingMaps=true
       const maps=Object.values(current.mesh.material.uniforms)
         .map(u=>u.value?.userData?.ready).filter(Boolean)
@@ -114,7 +119,11 @@ export function openModel(initial,art=false){
     select('[data-view=spin]').setAttribute('aria-pressed',String(spin))
     for(const el of root.querySelectorAll('.perform button'))el.setAttribute('aria-pressed',!art&&el.dataset.view===mode?'true':'false')
     select('.orbit-hint').hidden=zoom>1.02
-    select('[data-view=plus]').disabled=zoom>=(id===53?2.55:1.85)
+    closeup.hidden=id!==53
+    closeup.setAttribute('aria-pressed',String(zoom>=3.55))
+    closeup.title=zoom>=3.55?'全身视角':'面部特写'
+    closeup.setAttribute('aria-label',closeup.title)
+    select('[data-view=plus]').disabled=zoom>=limit()
     select('[data-view=minus]').disabled=zoom<=.66
     paint(performance.now())
     schedule()
@@ -134,7 +143,7 @@ export function openModel(initial,art=false){
     if(tilt===(id===53?.054:.115))tilt=next===53?.054:.115
     if(!spin&&angle===startingAngle(id))angle=startingAngle(next)
     id=next
-    if(id!==53)zoom=Math.min(zoom,1.85)
+    if(id!==53)zoom=zoom>2.55?1:Math.min(zoom,1.85)
     const hero=HEROES[id],style=palette(id)
     select('.gallery-art').innerHTML=fullArt(id)+portrait(id)
     select('.gallery-art').style.setProperty('--border',rarity[hero.cost-1])
@@ -153,14 +162,15 @@ export function openModel(initial,art=false){
     active.setAttribute('aria-current','true')
     centerHero()
     start=performance.now()
-    paint(start)
+    controls()
   }
   function centerHero(){
     const active=select('[aria-current]'),reel=select('.reel')
     reel.scrollLeft=active.offsetLeft+(active.offsetWidth-reel.clientWidth)/2
   }
   function magnify(step){
-    zoom=clamp(zoom+step,.66,id===53?2.55:1.85)
+    const rate=id===53?Math.max(1,zoom*.92):1
+    zoom=clamp(zoom+step*rate,.66,limit())
     controls()
   }
   select('.filter-cost').addEventListener('change',e=>{
@@ -193,6 +203,12 @@ export function openModel(initial,art=false){
     }
     if(k==='prev'||k==='next')return step(k==='prev'?-1:1)
     if(k==='reset')return reset()
+    if(k==='closeup'&&id===53){
+      if(zoom>=3.55)return reset()
+      if(mode==='attack'||mode==='skill')switchAction('idle')
+      angle=0;tilt=.054;zoom=limit();spin=false
+      return controls()
+    }
     if(k==='plus'||k==='minus')return magnify(k==='plus'?.17:-.17)
     if(k==='spin')spin=!spin
     if(k in actions)switchAction(k)

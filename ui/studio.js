@@ -37,7 +37,7 @@ export class Studio {
     this.center=new T.Vector3()
     this.sun=new T.Vector3(-.6,.85,.75).normalize()
     this.shade=new T.ShaderMaterial({
-      uniforms:{bones:{value:null},blink:{value:0},gazeOffset:{value:0},breeze:{value:null}},
+      uniforms:{bones:{value:null},blink:{value:0},gazeOffset:{value:0},smirk:{value:0},breeze:{value:null}},
       vertexShader:`
         ${deform}
         void main(){
@@ -69,6 +69,7 @@ export class Studio {
     this.shade.uniforms.bones.value=mesh.material.uniforms.bones.value
     this.shade.uniforms.blink.value=mesh.material.uniforms.blink.value
     this.shade.uniforms.gazeOffset.value=mesh.material.uniforms.gazeOffset.value
+    this.shade.uniforms.smirk.value=mesh.material.uniforms.smirk.value
     this.shade.uniforms.breeze.value=mesh.material.uniforms.breeze.value
     this.scale.set(size/stage.width,size/stage.height,(stage.camera.far-stage.camera.near)/size)
     this.fx.visible=false

@@ -30,7 +30,7 @@ export function patchUV(geometry,columns){
 // Parametric patches retain their (u,v). Small hard-surface fittings with no
 // authored chart use an oblique projection along their two longest axes.
 export function atlasChart(geometry,finish){
-  const [left,right]=geometry.userData.inkRegion??(finish===62?[.86,.99]:[.025,.975])
+  const [left,right]=geometry.userData.inkRegion??(finish===62?[.86,.99]:finish===255?[.84,.99]:[.025,.975])
   const slot=finishes.indexOf(finish)
   const {uv,position}=geometry.attributes
   let axes,extent,min
@@ -47,6 +47,11 @@ export function atlasChart(geometry,finish){
   return (i,dest,at)=>{
     const u=uv?uv.getX(i):project(i,0)
     const v=uv?uv.getY(i):project(i,1)
+    if(geometry.userData.portrait){
+      dest[2*at]=.505+.39*u
+      dest[2*at+1]=.754+.242*v
+      return
+    }
     dest[2*at]=((slot%2)+left+(right-left)*u)*.5
     dest[2*at+1]=(Math.floor(slot/2)+.04+.92*v)*.25
   }

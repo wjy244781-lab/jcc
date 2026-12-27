@@ -88,8 +88,8 @@ function bake(slot){
       case 2:{ // Shared curved coordinate keeps the fine fibres inside the locks.
         const t=x+4*sin(v+.6*sin(2*u))+1.3*sin(3*v+sin(3*u))+1.5*lock(x,y)
         const bundle=lock(t,y),hair=strand(t,y)
-        z=.43*bundle+.14*hair+.066*sin(59*t*tau/width+2*bundle)+.012*f
-        rough=.36-.054*bundle-.038*hair+.012*f
+        z=.65*bundle+.24*hair+.137*sin(37*t*tau/width+2*bundle)+.012*f
+        rough=.525-.059*bundle-.083*hair+.014*f
         break
       }
       case 3:{
@@ -101,7 +101,7 @@ function bake(slot){
       }
       case 4: // Nearly smooth corneal surface.
         z=.036*a+.009*b+.003*f
-        rough=.14+.012*a+.006*b
+        rough=.25+.012*a+.006*b
         break
       case 5:{
         const seam=creases((x+2*b+.65*f)/16,(y+2*a+.7*f)/16)
@@ -169,5 +169,14 @@ function png(name,pixels){
   writeFileSync(new URL('../assets/jinx-'+name+'.png',import.meta.url),data)
 }
 for(let slot=0;slot<8;slot++)bake(slot)
+// Reserve most of the final island for the face; the luminous inserts
+// sample only the last 16% of it. Fine skin grain under the makeup.
+for(let y=0;y<512;y++)for(let x=0;x<826;x++){
+  const source=3*(y*size+x+1024),target=source+1536*size*3
+  orm[target]=orm[source]
+  orm[target+1]=Math.max(0,orm[source+1]-12)
+  orm[target+2]=0
+  for(let i=0;i<3;i++)normal[target+i]=normal[source+i]
+}
 png('normal',normal)
 png('orm',orm)

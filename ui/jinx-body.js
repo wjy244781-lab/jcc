@@ -1,5 +1,6 @@
+import {Vector3} from 'three'
 import {box,group,poly} from './mini.js'
-import {ball,tube,loft,rivet} from './jinx-detail.js'
+import {ball,tube,rivet} from './jinx-detail.js'
 import {patchUV} from './jinx-surface.js'
 
 const {sin,cos,PI,abs,exp,asin}=Math
@@ -84,8 +85,8 @@ function bodice(node,skin){
     [.32,.144,.107,-.002],[.36,.15,.114,.002],[.41,.156,.119,.005],
     [.46,.159,.112,.002],[.51,.171,.1,0],[.55,.202,.091,-.004],
     [.575,.198,.082,-.006],[.597,.165,.073,-.008],[.614,.107,.066,-.009],
-    [.635,.073,.061,-.01],[.66,.061,.058,-.004],[.71,.056,.055,.002],
-    [.756,.056,.054,.009],[.807,.062,.058,.013]
+    [.635,.073,.061,-.01],[.66,.061,.058,-.004],[.708,.055,.055,.002],
+    [.737,.058,.056,.009],[.76,.066,.064,.014],[.807,.069,.067,.011]
   ])
   function torso(a,y,d=0){
     const [w,r,z]=shape(y),s=sin(a),c=cos(a),x=s*w
@@ -93,16 +94,26 @@ function bodice(node,skin){
       +.005*bump((abs(x)-.04)/.035)*bump((y-.217)/.111)
       -.005*bump(x/.009)*bump((y-.143)/.014)
       +.004*bump((y-.563-.145*abs(x))/.012)*bump((abs(x)-.09)/.077)
-    const tendon=.0035*bump((y-.645)/.079)*bump((abs(x)-.032-(y-.65)*.19)/.012)
+    const tendon=.0051*bump((y-.682)/.095)*bump((abs(x)-.030-(y-.65)*.22)/.013)
     const back=.009*bump((abs(x)-.082)/.053)*bump((y-.523)/.076)
       -.004*bump(x/.011)*bump((y-.504)/.13)
     return [(w+d)*s,y,z+(r+d)*c+(front+tendon)*Math.max(c,0)+back*Math.min(c,0)]
   }
-  const body=tattooSkin(node,skin,32,44,-.03,.807,torso,[.34,.65])
+  const body=tattooSkin(node,skin,36,58,-.03,.807,torso,[.34,.65])
   tint(body,(x,y,z)=>.44*bump((y-.285)/.037)+.41*bump((y-.64)/.015)
-    +.28*bump((y-.721)/.042)+.3*bump((y-.076)/.023)
+    +.38*bump((y-.711)/.014)+1.14*bump((y-.75)/.033)+.3*bump((y-.076)/.023)
+    +.28*bump((y-.708)/.084)*bump((abs(x)-.023-(y-.65)*.19)/.012)
     +.19*bump((y-.545)/.036)*bump((abs(x)-.12)/.052)
     +.13*bump((y-.21)/.08)*bump(x/.015)*Math.max(z,0)*10)
+  // Warm reflected light under the chin fades into the choker shadow.
+  const {position,tint:paint}=body.geometry.attributes
+  for(let i=0;i<position.count;i++){
+    const y=position.getY(i),x=position.getX(i)
+    const shadow=bump((y-.746)/.041)
+    const relief=shadow*bump((x+.022-(y-.714)*.22)/.011)
+    paint.setXYZ(i,paint.getX(i)*(1-.135*shadow+.055*relief),
+      paint.getY(i)*(1+.078*relief),paint.getZ(i)*(1-.195*shadow+.046*relief))
+  }
   ball(node,0xc58d88,0,.143,.089,.0035,.008,.0026).userData.finish=62
   for(const [a,b] of [[.643,.657],[.665,.702]]){
     band(node,black,torso,a,b,.005)
@@ -112,22 +123,22 @@ function bodice(node,skin){
     ball(node,brass,s*.051,.649,.033,.005)
     // Shoulder strap returns over the trapezius to the back panel.
     const path=[[.49,.112,.111],[.512,.111,.099],[.541,.108,.081],
-      [.561,.105,.074],[.595,.098,.058],[.616,.094,.027],[.624,.093,-.009],
-      [.616,.094,-.046],[.594,.102,-.075],[.556,.113,-.09],[.5,.123,-.085],[.43,.13,-.079]]
+      [.561,.105,.074],[.595,.098,.058],[.619,.094,.033],[.626,.093,-.009],
+      [.617,.094,-.05],[.594,.102,-.075],[.556,.113,-.09],[.5,.123,-.085],[.43,.13,-.079]]
     const strap=profile(path.map((p,i)=>[i,...p]))
     function ribbon(u,v,d=0){
       const t=v*(path.length-1),[y,x,z]=strap(t)
       const [y0,,z0]=strap(t-.01),[y1,,z1]=strap(t+.01),angle=Math.atan2(z1-z0,y1-y0)
       const spread=(u-.5)*.039
       const lateral=s*(x+spread)
-      if(t<=4 || t>=8){
+      if(t<=4.01 || t>=7.99){
         const depth=.005+d+.007*Math.max(0,Math.min(1,(.58-y)*35))
         const a=asin(lateral/(shape(y)[0]+depth))
-        return torso(t<=4?a:PI-a,y,depth)
+        return torso(t<=4.01?a:PI-a,y,depth)
       }
       return [lateral,y-sin(angle)*(d-.38*spread),z+cos(angle)*(d-.46*spread)]
     }
-    grid(node,black,4,24,ribbon,false,s<0)
+    grid(node,black,5,44,ribbon,false,s<0)
     for(const v of [0,1]){
       tube(node,trim,Array.from({length:7},(_,j)=>ribbon(j/6,v)),.0022)
     }
@@ -204,7 +215,7 @@ function arm(r,i,skin){
       +.0023*bump((y+.168)/.068)*cos(3*a+.66)
     return [(w+d+ridge)*sin(a)-.014*s*bump((y-.037)/.064),y,z+(l+d+ridge)*cos(a)]
   }
-  const limb=i?grid(node,skin,16,31,(u,t)=>surface(u*tau,.063-.653*(1-t)**1.38),true)
+  const limb=i?grid(node,skin,16,31,(u,t)=>surface(u*tau,.063-.561*(1-t)**1.38),true)
     :tattooSkin(node,skin,20,43,-.59,.063,surface,[.01,.32])
   tint(limb,(x,y)=>.32*bump((y-end)/.036)+.24*bump((y+.413)/.024)
     +.37*bump((s*x+.043)/.037)*bump((y+.063)/.085))
@@ -212,6 +223,13 @@ function arm(r,i,skin){
     const [x,,z]=surface(a,end+y,d)
     return [x,y,z]
   }
+  // The primary wrist pivot is at the centre of the handle. Stop the
+  // sleeve behind it and round off the lining inside both glove openings.
+  const cuff=i?-.207:-.29
+  grid(elbow,black,20,4,(u,v)=>{
+    const [x,y,z]=fore(u*tau,cuff,i ? .007 : .004)
+    return [x*cos(v*PI/2),y-.012*sin(v*PI/2),z*cos(v*PI/2)]
+  },true,true)
   if(!i){
     band(elbow,leather,fore,-.294,-.122,.006)
     band(elbow,black,fore,-.152,-.118,.009)
@@ -229,68 +247,135 @@ function arm(r,i,skin){
     grid(node,0x673049,18,12,(u,t)=>surface(u*tau,-.369+.127*t,.005+.001*sin(PI*t*7)),true)
     band(node,0x913661,surface,-.281,-.247,.007)
     edge(node,rose,surface,-.252,.005)
-    band(elbow,0x852655,fore,-.237,-.039,.008)
+    band(elbow,0x852655,fore,-.188,-.039,.008)
     for(let j=0;j<8;j++){
-      grid(elbow,j%2?0x9e336a:0x6c2048,2,6,(u,t)=>fore((j+u*.49)*tau/8+.18*t,-.233+.19*t,.009))
+      grid(elbow,j%2?0x9e336a:0x6c2048,2,6,(u,t)=>fore((j+u*.49)*tau/8+.18*t,-.184+.141*t,.009))
     }
-    for(const y of [-.243,-.063]){
+    for(const y of [-.185,-.063]){
       band(elbow,0xb54a80,fore,y,y+.02,.012)
       edge(elbow,0x5d203d,fore,y,.011,.002)
     }
-    band(elbow,black,fore,-.29,-.235,.009)
-    band(elbow,leather,fore,-.274,-.25,.013)
+    band(elbow,black,fore,cuff,-.176,.009)
+    band(elbow,leather,fore,-.197,-.181,.013)
   }
 }
 
-function hand(node,grip,skin){
-  function finger(points,r,glove=false){
-    const tip=points.at(-1)
-    // Taper towards the fingertip, retaining volume over both knuckles.
-    const digit=tube(node,skin,points,r,9)
-    const {position,normal}=digit.geometry.attributes
-    const length=digit.geometry.parameters.tubularSegments
-    for(let j=0;j<position.count;j++){
-      const t=Math.floor(j/(digit.geometry.parameters.radialSegments+1))/length
-      const delta=r*(.087*bump((t-.56)/.1)+.044*bump((t-.81)/.07)-.18*t*t)
-      position.setXYZ(j,position.getX(j)+delta*normal.getX(j),
-        position.getY(j)+delta*normal.getY(j),position.getZ(j)+delta*normal.getZ(j))
-    }
-    digit.geometry.computeVertexNormals()
-    tint(digit,(x,y,z)=>.34*bump(Math.hypot(x-tip[0],y-tip[1],z-tip[2])/.018))
-    ball(node,0xeab2ac,...tip,r*.826).userData.finish=62
-    if(points.length===6){
-      const [x,y,z]=tip
-      if(grip)ball(node,0xab5680,x-r*.52,y,z+r*.5,r*.21,r*.56,r*.8).rotation.y=.51
-      else ball(node,0x864366,x-r*.76,y-r*.38,z,r*.77,r*.21,r*.54).rotation.z=-.59
-    }
-    if(glove){
-      tube(node,black,points.slice(0,3),r*1.12,9)
-      ball(node,leather,...points[1],r*1.17)
-    }
+// Finger paths are expressed in millimetres. Hold the cross-sections in the
+// plane of flexion so that the nail and glove edge rotate with the phalanges.
+function digit(node,skin,path,r,axis,edge){
+  const curve=profile(path.map((point,i)=>[i,...point]))
+  const tip=path.length-1
+  const section=t=>{
+    const k=Math.min(tip,t),p=new Vector3(...curve(k))
+    const along=new Vector3(...curve(k+.01)).sub(new Vector3(...curve(k-.01))).normalize()
+    const back=new Vector3().crossVectors(axis,along).normalize()
+    const side=new Vector3().crossVectors(along,back)
+    const size=r*(1-.159*k/tip+.108*bump((k-2.95)/.43)+.068*bump((k-4.85)/.36)
+      -.045*bump((k-3.53)/.23)-.03*bump((k-5.29)/.15))
+    if(t>tip)p.addScaledVector(along,size*sin((t-tip)*PI/2))
+    const radius=size*(t>tip?cos((t-tip)*PI/2):1)
+    return (angle,d=0)=>p.clone().addScaledVector(side,sin(angle)*(.91*radius+d))
+      .addScaledVector(back,cos(angle)*(radius+d)).toArray()
   }
+  function strip(color,rows){
+    const rings=rows.map(([t,d])=>[section(t),d])
+    return grid(node,color,10,rings.length-1,(u,v)=>{
+      const [ring,d]=rings[Math.round(v*(rings.length-1))]
+      return ring(tau*u,d)
+    },true)
+  }
+  // A slight warm flush at each joint and a rolled leather edge. Start the
+  // skin underneath that edge, keeping it fully covered over the knuckle.
+  const rows=[edge-.24,edge,(edge+2.7)*.5,2.7,2.98,3.1,3.15,3.21,3.53,3.89,4.35,4.85,
+    4.95,5,5.06,5.29,5.59,tip,tip+.35,tip+.68,tip+1].map(t=>[t,0])
+  const skinMesh=strip(skin,rows)
+  tint(skinMesh,(_,y,z,i)=>{
+    const t=rows[Math.floor(i/10)][0]
+    const crease=(t===3.15||t===5) ? .64*Math.max(0,cos(i*tau/10))**2 : 0
+    return crease+.5*bump((t-3)/.46)+.39*bump((t-4.8)/.38)
+      +.43*bump((t-tip-.4)/.75)+.55*bump((t-edge)/.18)
+  })
+  strip(black,[[0,1],[.5,1.3],[1,1.9],[1.4,1.6],[(1.4+edge-.1)*.5,1.4],[edge-.1,1]])
+  strip(trim,[[edge-.16,1],[edge-.11,1.6],[edge,1.4],[edge+.04,-.6]])
+  // Domed polish follows the actual dorsal surface, including the rounded
+  // fingertip. Narrow both shoulders as they meet the cuticle.
+  const nail=grid(node,0x903f62,6,6,(u,v)=>{
+    const w=2*u-1
+    const t=tip-.55+.96*v+.14*w*w*(1-2*v)
+    return section(t)(w*(.52+.16*sin(PI*v)),.51+.32*(1-w*w)*sin(PI*v))
+  })
+  tint(nail,(_,y,z,i)=>.55*bump((i%7-3)/3)*bump(Math.floor(i/7)/1.2))
+  nail.userData.finish=35
+}
+
+function hand(node,grip,skin){
+  node.scale.setScalar(.001)
   if(grip){
-    ball(node,black,.035,0,-.008,.022,.052,.048)
-    ball(node,leather,.022,.013,-.034,.029,.037,.023)
-    for(let i=0;i<4;i++){
-      const y=.035-i*.023,r=.0118-i*.00054
-      finger([[.038,y,-.002],[.038,y,.023],[.02,y,.037],[0,y,.039],
-        [-.022,y-.002,.029],[-.033,y-.004,.009]],r,true)
+    // Form a crescent around the handle. The wrist leans back under the
+    // thumb, while the knuckle line rises towards the index finger.
+    const cover=profile([[-44,37,37,-.47],[-40,29.8,49,-.46],[-33,29.5,55,-.41],
+      [-19,29.5,58,-.42],[4,29.5,57,-.34],[26,29.5,55,-.29],[38,30,52,-.25],[45,37,37,-.24]])
+    function palm(u,y,d=0){
+      const [inner,outer,tilt]=cover(y),a=tau*u
+      const angle=tilt+1.09*sin(a)*Math.min(1,(outer-inner)/14)
+      const radius=(outer+inner)/2+((outer-inner)/2+d)*cos(a)
+      return [radius*cos(angle),y,radius*sin(angle)]
     }
-    finger([[.021,.021,-.033],[.003,.029,-.038],[-.02,.029,-.032],[-.037,.022,-.018],[-.04,.015,.007]],.014)
+    grid(node,black,20,15,(u,v)=>palm(u,-44+89*v),true,true)
+    // Sloped heel meets the cuff behind the grip without sending the
+    // forearm down through the cylinder.
+    const heel=profile([[-78,0,0,0,-20],[-69,29,26,0,-20],[-60,34,30,1,-18],
+      [-48,35,31,5,-13],[-38,30,27,8,-8],[-35,0,0,10,-4]])
+    grid(node,black,20,10,(u,v)=>{
+      const z=-35-43*v,[w,h,x,y]=heel(z)
+      return [x+w*sin(tau*u),y+h*cos(tau*u),z]
+    },true)
+    for(const side of [-1,1]){
+      const seam=Array.from({length:7},(_,j)=>{
+        const z=-64+4*j,[w,h,x,y]=heel(z),a=.5-.081*j
+        return [x+side*(w+.34)*cos(a),y-h*sin(a),z]
+      })
+      tube(node,trim,seam,.93)
+    }
+    // Pair the finger seams with a curved return over the wrist.
+    for(const y of [-31,-10,12,33]){
+      tube(node,trim,Array.from({length:7},(_,i)=>palm(-.137+i*.047,y-3+i,.55)),1.06)
+    }
+    tube(node,trim,Array.from({length:12},(_,i)=>palm(-.137,-34+i*5.8,.6)),1.22)
+    for(let i=0;i<4;i++){
+      const y=[33,10.7,-10.5,-30.2][i],r=[11.1,11.3,10.5,9.5][i]
+      const curl=[.015,.129,.078,-.104][i],slope=[3,1,-1,-2][i]
+      const path=[-.17,.36,.85,1.33,1.87,2.32,2.77].map((a,j)=>{
+        a+=curl*j/6
+        const radius=[43.5,43,41,39.9,39.1,39,38.65][j]-.55*i
+        return [radius*cos(a),y+slope*sin(j*.63)-.48*j,radius*sin(a)]
+      })
+      digit(node,skin,path,r,new Vector3(0,1,0),1.89-.062*i)
+    }
+    digit(node,skin,[[28,1,-39],[15,7,-45],[0,12,-44],[-15,19,-40],
+      [-29,23,-31],[-37,21,-21],[-39,13,-10]],12.5,new Vector3(0,-1,0),2.45)
   }else{
-    loft(node,black,[[-.098,.015,.034,.004],[-.082,.023,.047,.001],
-      [-.054,.027,.046],[-.019,.032,.038],[.014,.033,.038]],20)
-    for(let i=0;i<4;i++){
-      const z=.032-i*.022,y=-.081+.003*i,l=[.077,.084,.08,.066][i]
-      finger([[-.005,-.047,z*.91],[-.005,y,z],[-.002,y-.023,z*1.05],
-        [.005+i*.002,y-l*.59,z*1.03],[.017+i*.005,y-l*.85,z],[.031+i*.005,y-l+.003*i,z*.97]],.0108-i*.00046,true)
-      tube(node,trim,[[-.024,-.025,z*.42],[-.025,-.05,z*.73],[-.018,y,z]],.0015)
+    const palm=profile([[-98,0,0,-2],[-94,13,35,-3],[-91,17,38,-3],[-78,21,39,-4],
+      [-58,24,39,-4],[-26,30,38,0],[3,32,36,0],[17,24,27,0],[23,0,0,0]])
+    function back(a,y,d=0){
+      const [w,l,x]=palm(y)
+      return [x+(w+d)*sin(a),y,(l+d)*cos(a)-6*bump((y+84)/37)]
     }
-    ball(node,leather,.012,-.048,.026,.02,.033,.022)
-    finger([[.012,-.036,.023],[.021,-.057,.039],[.031,-.082,.043],
-      [.04,-.097,.036],[.045,-.105,.026]],.0127,true)
-    band(node,leather,(a,y,d)=>[(.027+d)*sin(a),y,(.036+d)*cos(a)],-.032,-.011,.004,20)
-    buckle(group(node,0,-.021,.043),.024,.017,.004)
+    grid(node,black,20,21,(u,v)=>back(tau*u,-98+121*v),true)
+    // The foregrip hinge overhangs the index finger. Stagger the four
+    // pads along the usable grip and account for the curl at full draw.
+    for(let i=0;i<4;i++){
+      const z=[21.5,3.1,-15,-32][i],r=[9.7,9.9,9.5,8.7][i]
+      const length=[.5,1.75,1,.7][i],curl=[0,2,-1.5,-8][i]
+      const path=[[-4,-63,z*.91],[-3,-89,z],[-.6,-110,z],[8-i,-129,z],
+        [14-i*1.3,-150,z],[23-i*1.7,-165-length,z],[38+curl,-175-length,z+[1.7,0,-.5,-1.7][i]]]
+      digit(node,skin,path,r,new Vector3(0,0,-1),1.92-.055*i)
+      tube(node,trim,Array.from({length:8},(_,j)=>back(-PI/2+(z+5)*(.013+.0017*j),-28-j*8,.55)),1)
+    }
+    digit(node,skin,[[9,-29,14],[19,-46,16],[32,-60,16],[46,-69,16],
+      [56,-78,15],[62,-90,14],[65,-104,12]],11.4,new Vector3(0,0,1),2.52)
+    band(node,leather,back,-33,-12,4,20,1.5)
+    buckle(group(node,0,-22,43),24,17,4)
   }
 }
 

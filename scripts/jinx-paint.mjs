@@ -135,6 +135,53 @@ for(let y=0;y<512;y++)for(let x=0;x<1024;x++){
   pixels.set([255-patina,255-patina,255-round(patina*.82)],k)
 }
 
+// Portrait island. Freckles, translucent broken colour and the flush under
+// the eye sit directly in the head UVs. The same island is used by Cycles,
+// the skinned GLB and the WebGL viewer, including side views.
+for(let y=1536;y<2048;y++)for(let x=1024;x<1850;x++){
+  const u=((x+.5)/size-.505)/.39,v=((y+.5)/size-.754)/.242
+  const t=2*u-1,a=PI*t*(.3+.7*t*t),k=2*v-1
+  const h=2.5+138.5*(.7*k+.3*k**3),side=abs(a)
+  const wash=Math.exp(-(((side-.72)/.28)**2+((h+20)/21)**2))
+  const strokes=sin(x*.11+y*.27+2*cos(x*.14))+sin(x*.8+1.51*y)+.7*sin(x*.04-y*.19)
+  const brush=max(0,round(3.1+1.05*strokes+5*(random()-.5)))
+  const tone=round(wash*(8+1.3*strokes))
+  // Alar shade is painted in the sculpt's coordinates. This avoids a
+  // floating lip around the nostril at grazing angles or during a smirk.
+  const mm=abs(98.5*sin(a)),f=min(1,max(0,(mm-4.4)/10))
+  const line=h+26.55-1.21*f-1.46*sin(PI*f)
+  const d=((mm-9.23)/4.48)**2+(line/(2.66-.7*f))**2
+  const cavity=side<.24?1/(1+Math.exp(min(40,(d-1)*5.25))):0
+  const shadow=side<.24?.095*Math.exp(-d*.38):0
+  pixels.set([255-brush-round(129*cavity+155*shadow),
+    255-brush-tone-round(165*cavity+210*shadow),
+    255-brush-round(.77*tone+154*cavity+204*shadow)],3*(y*size+x))
+}
+for(const direction of [-1,1])for(let j=0;j<68;j++){
+  const t=.29+.226*random(),x=size*(.505+.195*(1+direction*t))
+  const y=size*(.754+.242*(.5+(-24+15*random()+28*(t-.39))/195))
+  const r=.58+2.0*random()**2, density=(.21+.47*random())*(j<28?1:.51)
+  for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++){
+    const d=Math.exp(-((a*a+b*b*1.5)/(r*r)))
+    const at=3*(round(y+b)*size+round(x+a))
+    for(const c of [0,1,2])pixels[at+c]=round(pixels[at+c]*(1-d*density*(c===0?.62:1)))
+  }
+}
+
+// Broken, tapering strokes in lock space. Warping a common angular coordinate
+// keeps the three paint scales flowing together on the moving braids.
+for(let y=0;y<512;y++)for(let x=0;x<1024;x++){
+  const v=y/512,u=(x-25.6)/972.8
+  const a=2*PI*u,t=2*PI*v
+  const s=a+.053*sin(5*a+.85*t)+.023*cos(8*a-2*t)+.012*sin(t*1.5)
+  const ribbon=.5+.5*cos(12*s+.6*sin(3*t+8*s))
+  const fine=sin(s*54+1.3*sin(t+11*s))*.5+.5
+  const thread=sin(119*s+sin(37*s+2*t))*.5+.5
+  const depth=round(7+45*ribbon**4+34*fine**5+24*thread**4+16*(.5+.5*cos(22*s-t)))
+  const k=3*((512+y)*size+x)
+  pixels.set([255-round(.72*depth),255-depth,255-round(.77*depth)],k)
+}
+
 // RGB PNG with an explicit sRGB rendering intent, including Node 20 support.
 function chunk(type,data){
   const out=Buffer.alloc(data.length+12)

@@ -62,6 +62,8 @@
 .plinth:after{inset:10%;mask:none;background:none;border:1px solid #daba77}
 .orbit-hint{position:absolute;bottom:-.28em;width:100%;text-align:center;font-size:.79em;letter-spacing:.12em;color:#adc6c5;pointer-events:none}
 .model-zoom{position:absolute;top:36%;left:4%;display:grid;gap:.8em}
+.model-zoom [data-view=closeup][hidden]{display:none}
+.model-zoom .ib[data-view=closeup][aria-pressed=true]{background:#e9ce96;color:#102132;border-color:#f2dfb6}
 .showcase .ib{font-size:1.18em;border:1px solid #efcf8c7a;background:#001923a8;border-radius:50%;color:var(--gold)}
 .showcase .bio{position:absolute;left:63%;width:31%;top:14%;height:68%;display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto}
 .model-name{gap:1.2em}

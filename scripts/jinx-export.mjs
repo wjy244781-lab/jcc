@@ -91,7 +91,7 @@ function materials({json,view}){
   }
 }
 
-// Keep shape keys on the small eye mesh only. Each primitive gets compact local
+// Keep shape keys on the moving facial areas only. Each primitive gets compact local
 // indices so importers never need to duplicate a whole multi-material body.
 function partition(){
   if(!a.weapon)throw Error('modelData(53) requires a weapon attribute to separate Fishbones')
@@ -100,7 +100,7 @@ function partition(){
     const i=indices[t]
     const weapon=a.weapon.getX(i)>0
     if(weapon&&![grip,hinge].includes(a.joint.getX(i)))throw Error('Unexpected launcher parent')
-    const eye=a.joint.getX(i)===2&&[i,indices[t+1],indices[t+2]].some(v=>a.flex.getX(v)||a.gaze?.getX(v))
+    const eye=a.joint.getX(i)===2&&[i,indices[t+1],indices[t+2]].some(v=>a.flex.getX(v)||a.gaze.getX(v)||a.expression.getX(v))
     const part=a.joint.getX(i)===hinge?'Folding grip':weapon?'Fishbones':eye?'Eyelids and eyes':'Jinx'
     const key=a.paint.array[i*4+3]
     if(!groups.has(part))groups.set(part,new Map())
@@ -174,6 +174,7 @@ function primitive(doc,material,triangles,weapon,targets){
     if(deltas.length){
       v.set(0,f,0).applyMatrix3(normalMatrix[j]).toArray(deltas[0],k*3)
       if(deltas[1])v.set(a.gaze.getX(i),0,0).applyMatrix3(normalMatrix[j]).toArray(deltas[1],k*3)
+      if(deltas[2])v.set(0,a.expression.getX(i),0).applyMatrix3(normalMatrix[j]).toArray(deltas[2],k*3)
     }
   }
   const attributes={POSITION:accessor(pos,'VEC3',true),NORMAL:accessor(norm,'VEC3'),
@@ -194,17 +195,21 @@ function primitive(doc,material,triangles,weapon,targets){
 }
 
 function sample(name,duration,targets){
-  const steps=Math.ceil(duration*48)
+  const steps=Math.ceil(duration*(name==='idle'?48:96))
   const frames=[]
   for(let i=0;i<=steps;i++){
     const t=i/steps,time=t*duration,walk=name==='walk'
     const action=name==='attack'||name==='cast'?t:0
-    pose(rig,p,type,{time,move:walk?1:0,gait:walk?t*2*Math.PI:0,action,cast:name==='cast'})
+    // Keep constant gait speed through the loop seam. Only the slow
+    // breathing and loose hair clocks have a period longer than a step.
+    const poseTime=walk?time-duration*T.MathUtils.smoothstep(t,0,1):time
+    pose(rig,p,type,{time:poseTime,move:walk?1:0,gait:walk?t*2*Math.PI:0,action,cast:name==='cast'})
     const weights=[face.eyelidPose(time,0)]
     if(targets.length>1)weights.push(face.gazePose(time,0)*(1-action))
+    if(targets.length>2)weights.push(face.smirkPose(poseTime,0,action,name==='cast'))
     // Long hair, breathing, and gaze have independent periods. Ease them into
     // the first pose over the last part of the cycle for a seamless repeat.
-    const close=T.MathUtils.smoothstep(t,walk?.73:.87,1)
+    const close=walk?0:T.MathUtils.smoothstep(t,.87,1)
     const bones=rig.bones.map((b,k)=>{
       const position=b.position.clone(),rotation=b.quaternion.clone().normalize()
       if(close){
@@ -259,7 +264,7 @@ function animation({json,accessor},{name,frames},eye){
 function build(standalone,groups){
   const doc=document(standalone?'Fishbones':'Jinx'),{json}=doc
   const material=materials(doc)
-  const keys=a.gaze?['Blink','Gaze']:['Blink']
+  const keys=['Blink','Gaze','Smirk']
   const clips=standalone?[]:[['idle',2*Math.PI/2.34],['walk',2/3.88],['attack',.8],['cast',1.2]]
     .map(([name,duration])=>sample(name,duration,keys))
   const first=clips[0]?.frames[0]

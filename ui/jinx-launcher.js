@@ -183,5 +183,5 @@ export function jinxLauncher(hand,hinge){
   handle.scale.setScalar(.001)
   rod(handle,dark,[0,-42,320],[0,45,320],19,22,14)
   metal(rod(grip,steel,[-24,46,310],[24,46,310],15,15,14))
-  for(const y of [-45,37])metal(rod(handle,gold,[0,y,320],[0,y+8,320],24,24,14))
+  for(const y of [-45,37])metal(rod(handle,gold,[0,y,320],[0,y+8,320],y<0?19:24,y<0?19:24,14))
 }
