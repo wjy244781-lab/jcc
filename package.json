@@ -1,6 +1,6 @@
 {
   "name": "yunhai-yijing",
-  "version": "1.8.7",
+  "version": "1.9.0",
   "private": true,
   "description": "云海弈境 · 单机八人自走棋",
   "type": "module",
@@ -12,6 +12,7 @@
     "test:browser": "node tests/browser.mjs",
     "resources": "node scripts/import-resources.mjs && node scripts/import-gear.mjs && node scripts/verify-season.mjs",
     "test:resources": "node tests/resources.mjs",
+    "test:atelier": "node tests/atelier.mjs",
     "test:equipment": "node tests/equipment.mjs",
     "test:effects": "node tests/effects.mjs",
     "test:mythic": "node tests/mythic.mjs",

@@ -29,7 +29,7 @@ export function patchUV(geometry,columns){
 
 // Parametric patches retain their (u,v). Small hard-surface fittings with no
 // authored chart use an oblique projection along their two longest axes.
-export function atlasChart(geometry,finish){
+export function atlasChart(geometry,finish,bounded=false){
   const [left,right]=geometry.userData.inkRegion??(finish===62?[.86,.99]:finish===255?[.84,.99]:[.025,.975])
   const slot=finishes.indexOf(finish)
   const {uv,position}=geometry.attributes
@@ -45,8 +45,12 @@ export function atlasChart(geometry,finish){
     return (position.getComponent(vertex,axis)-min[axis])/Math.max(1e-6,extent[axis])
   }
   return (i,dest,at)=>{
-    const u=uv?uv.getX(i):project(i,0)
-    const v=uv?uv.getY(i):project(i,1)
+    let u=uv?uv.getX(i):project(i,0)
+    let v=uv?uv.getY(i):project(i,1)
+    if(bounded){
+      // Sphere poles can extend beyond the unwrap. Keep the atlas gutter intact.
+      u=Math.max(0,Math.min(u,1)); v=Math.max(0,Math.min(v,1))
+    }
     if(geometry.userData.portrait){
       dest[2*at]=.505+.39*u
       dest[2*at+1]=.754+.242*v

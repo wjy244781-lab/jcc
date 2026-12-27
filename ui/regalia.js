@@ -1,3 +1,4 @@
+import {weave} from './tailoring-surface.js'
 import {box,group,loft,rod,tube} from './mini.js'
 import {patch,sides,facet,band,clasp,leather,brass,tau} from './cuts.js'
 
@@ -54,9 +55,14 @@ export function mantle(back,p){
     const z=.096*edge+.155*edge*twist-.179*t-(ripple?.58:.391)*twist+fold+d
     return [width*x,y,width*z]
   }
-  const n=folds*6
-  patch(g,cloth,n,10,(u,t)=>cape(u,t))
-  patch(g,lining,n,10,(u,t)=>cape(u,t,.012))
+  const n=folds*(p.detail===false?4:6)
+  const tone=(u,t)=>.82+.107*t+.095*sin(u*tau*folds+.66*sin(t*5+u*4))
+  weave(g,cloth,n,10,cape,0,tone)
+  weave(g,lining,n,10,(u,t)=>cape(u,t,.012),0,tone)
+  if(p.detail!==false){
+    weave(g,lining,n,2,(u,t)=>cape(u,1,.012*t))
+    for(const side of [0,1])weave(g,lining,2,10,(u,t)=>cape(side,t,.012*u))
+  }
   for(const sign of sides){
     const edge=sign===1?1:0
     patch(g,torn?p.dark:gold,2,10,(u,t)=>cape(edge-sign*.021*u,t,.018))
@@ -267,7 +273,7 @@ export function sleeves(upper,forearm,p,s){
     for(let j=0;j<2;j++){
       biasBand(upper,gold,-.077-.049*j,.082,.086,.019).rotation.z=s*.233
     }
-    if([6,24,56,57,60,61].includes(id)){
+    if([6,24,56,57,60].includes(id)){
       sash(forearm,silk,id===6?light:gold,(u,t,d)=>{
         const w=.109+.104*sin(PI*t)
         return [s*(.053+.138*t+w*(u-.5)*cos(4*t)+d),
@@ -297,7 +303,8 @@ export function tassets(hem,p){
         const h=.107-j*.113-.026*u-t*(.144+tip)
         return [sin(a)*r,h,cos(a)*(r*.77+.024)]
       }
-      patch(hem,plated?enamel:dark,8,4,(u,t)=>panel(u,t,0))
+      weave(hem,plated?enamel:dark,8,4,(u,t)=>panel(u,t,0),plated?188:0)
+      if(plated&&p.detail!==false)weave(hem,ink,8,2,(u,t)=>panel(u,1,-.019*t),188)
       patch(hem,plated?gold:leather,8,1,(u,t)=>panel(u,.903+.097*t,.006))
       for(const edge of [0,1]){
         patch(hem,plated?gold:ink,1,4,(u,t)=>panel(edge+(1-edge*2)*.056*u,t,.004))
@@ -369,7 +376,7 @@ export function greaves(thigh,shin,p,s){
     stud.rotation.y=s*.729
     box(stud,trim,0,0,0,.057,.053,.017)
     box(stud,ink,0,0,.011,.039,.036,.012)
-    facet(shin,leather,[0,-.044,.092],[s*.021,-.124,.086],.057,.014)
+    if(![7,10,12,22,25,47,49].includes(id))facet(shin,leather,[0,-.044,.092],[s*.021,-.124,.086],.057,.014)
     if([3,14,21,25,30,42,48,51].includes(id)){
       const fold=(u,t,d)=>{
         const a=tau*u
@@ -449,14 +456,15 @@ export function pauldron(shell,p,s){
     const r=.049+.116*sin(t*1.51)+d
     return [s*(.042+r*cos(a)),.148-.181*t-.039*t*t*cos(a*3),r*sin(a)]
   }
-  patch(shell,enamel,18,5,(u,t)=>cap(u,t,0))
+  weave(shell,enamel,18,p.detail===false?5:8,(u,t)=>cap(u,t,0),188)
+  weave(shell,gold,18,2,(u,t)=>cap(u,1,-.018*t),188)
   patch(shell,gold,18,1,(u,t)=>cap(u,.891+.109*t,.006))
   const border=spikes?dark:gold
   for(let j=0;j<5;j++){
     const u=(j+.55)/5.1
     facet(shell,j===2?light:border,cap(u,.014,.004),cap(u,.92,.011),.016,.021,[s*cos(PI*(u-.5)),.28,sin(PI*(u-.5))])
   }
-  if(!spikes){
+  if(!spikes&&id!==44&&id!==27){
     for(let j=0;j<3;j++){
       const start=[s*.064,-.123+.024*j,.156]
       const tip=[s*(.213+.032*j),.008+.073*j,.098]

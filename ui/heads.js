@@ -1,10 +1,14 @@
+import {respirator} from './portrait-armor.js'
+import {parting,combLengths} from './portrait-hair.js'
+import {patchUV} from './jinx-surface.js'
+import {portrait} from './portrait-face.js'
 import * as THREE from 'three'
 import { group, ball, box, loft, rod, tube } from './mini.js'
-import { armoredHead, animalHead, ear, goggles, hood, grin, riderHead } from './headpieces.js'
+import { armoredHead, animalHead, ear, goggles, hood, riderHead } from './headpieces.js'
 
 const tau=Math.PI*2
 const sides=[-1,1]
-const white='#fffaf5', kohl='#211328'
+const kohl='#211328'
 const hue = (color,to,t)=>'#'+new THREE.Color(color).lerp(new THREE.Color(to),t).getHexString()
 const unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)}
 const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a]
@@ -12,7 +16,22 @@ const curve=(a,b,c,d,t)=>a.map((v,i)=>v*(1-t)**3+3*b[i]*t*(1-t)**2+3*c[i]*t*t*(1
 
 // Surface rings have positive winding when advancing upward. The layered
 // strands each have their own gently curved spine and elliptical section.
-function atelier(root){
+function atelier(root,p,hair=false){
+  const detail=p.detail!==false
+  const mats=new Map()
+  const luminous=new Set([p.gem,'#d5ffff','#95ffff','#9bfbff','#beffff','#41baff','#00d2f2','#ff181b','#b2fd13'])
+  const metal=new Set([p.gold,'#d7a855','#928f90','#414249','#ede6de','#9e6b37'])
+  function paint(part,finish,fn){
+    const g=part.geometry,base=part.material.color.clone().convertLinearToSRGB().toArray()
+    const count=g.attributes.position.count,tint=new Float32Array(count*3)
+    for(let i=0;i<count;i++){
+      const [value,sheen=0]=fn(i)
+      for(let ch=0;ch<3;ch++)tint[3*i+ch]=Math.max(0,Math.min(1,base[ch]*value+sheen))
+    }
+    g.setAttribute('tint',new THREE.BufferAttribute(tint,3))
+    part.userData.finish=finish
+    return part
+  }
   function skin(color,rows,loop=true){
     const n=rows[0].length,indices=[]
     for(let i=0;i<rows.length-1;i++)for(let j=0;j<n-(loop?0:1);j++){
@@ -21,43 +40,90 @@ function atelier(root){
     }
     const geom=new THREE.BufferGeometry()
     geom.setAttribute('position',new THREE.Float32BufferAttribute(rows.flat(2),3))
+    if(detail)patchUV(geom,n)
     geom.setIndex(indices)
     geom.computeVertexNormals()
-    const part=new THREE.Mesh(geom,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}))
+    if(!mats.has(color))mats.set(color,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}))
+    const part=new THREE.Mesh(geom,mats.get(color))
+    if(metal.has(color))part.userData.finish=188
+    if(luminous.has(color))part.userData.finish=255
     root.add(part)
     return part
   }
   function sweep(color,a,b,c,d,radii,depth=.62,axis=[0,0,1],n=6){
+    // Subdivide the curve itself, keeping the original section radii.
+    // Transport the previous normal past inflection points to avoid twists.
+    const strand=hair||color===p.hair
+    const quality=detail&&p.hero!==51
+    const fine=quality&&n>4&&Math.max(...radii)>.063
+    if(fine){
+      n=strand?10:9
+      const samples=radii
+      radii=Array.from({length:2*samples.length-1},(_,i)=>i%2?
+        (samples[(i-1)/2]+samples[(i+1)/2])*.5:samples[i/2])
+    }else if(!detail&&n===6)n=5
     const points=radii.map((_,i)=>curve(a,b,c,d,i/(radii.length-1)))
-    return skin(color,points.map((v,i)=>{
+    let previous
+    const seed=a[0]*2.17+b[2]+c[1]*1.89
+    const shape=skin(color,points.map((v,i)=>{
       const before=points[i-1]||v, after=points[i+1]||v
       const tangent=unit(after.map((x,k)=>x-before[k]))
-      const normal=cross(axis,tangent)
-      const wide=unit(Math.hypot(...normal)<.001?cross([0,1,0],tangent):normal)
+      const normal=cross(previous??axis,tangent)
+      const wide=unit(Math.hypot(...normal)<.001?cross(Math.abs(tangent[1])>.93?[1,0,0]:[0,1,0],tangent):normal)
       const front=cross(tangent,wide)
+      previous=front
       const r=Math.max(radii[i],.002)
-      return Array.from({length:n},(_,j)=>v.map((x,k)=>x+r*(Math.cos(tau*j/n)*wide[k]+Math.sin(tau*j/n)*depth*front[k])))
+      return Array.from({length:n},(_,j)=>{
+        const t=i/(radii.length-1),a=tau*j/n
+        const theta=a+(strand?.37*Math.sin(3*t+seed):0)
+        const flute=strand?1+.061*Math.cos(a*4+seed+t*2):1
+        return v.map((x,k)=>x+r*flute*(Math.cos(theta)*wide[k]+Math.sin(theta)*depth*front[k]))
+      })
     }))
+
+    if(strand)return paint(shape,124,i=>{
+      const v=Math.floor(i/n)/(radii.length-1),a=tau*(i%n)/n
+      const fibre=.5+.5*Math.cos(4*a+seed+v*2)
+      const crest=Math.exp(-((v-.421-.115*Math.sin(a+seed))**2)/.028)
+      return [.678+.238*Math.sin(Math.PI*v)+.177*fibre+crest*.17,.124*crest*fibre+.029*v]
+    })
+    if(fine)return paint(shape,shape.userData.finish??0,i=>{
+      const t=Math.floor(i/n)/(radii.length-1)
+      return [.779+.246*Math.sin(2.33*t),.042*t]
+    })
+    return shape
   }
   function lock(color,a,b,c,d,w,depth=.55,axis=[0,0,1]){
-    sweep(color,a,b,c,d,[w*.24,w*.87,w,w*.83,w*.44,0],depth,axis)
+    return sweep(color,a,b,c,d,[w*.24,w*.87,w,w*.83,w*.44,0],depth,axis)
   }
   function stroke(color,a,b,c,d,w){
-    sweep(color,a,b,c,d,[w*.26,w,w,w*.79,w*.14],.84,[0,0,1],4)
+    return sweep(color,a,b,c,d,[w*.26,w,w,w*.79,w*.14],.84,[0,0,1],4)
   }
   function bead(color,x,y,z,w,h=w,d=w){
-    return skin(color,[-1.55,-.72,0,.72,1.55].map(t=>Array.from({length:8},(_,i)=>{
-      const a=i*tau/8
+    const fine=detail&&w>.074&&p.hero!==51
+    const n=fine?14:8,m=fine?8:4
+    const shape=skin(color,Array.from({length:m+1},(_,k)=>Array.from({length:n},(_,i)=>{
+      const a=i*tau/n,t=3.115*(k/m-.5)
       return [x+w*Math.sin(a)*Math.cos(t),y+h*Math.sin(t),z+d*Math.cos(a)*Math.cos(t)]
     })))
+    if(!fine)return shape
+    return paint(shape,hair?124:shape.userData.finish??(color===p.skin?62:0),i=>{
+      const t=Math.floor(i/n)/m,a=tau*(i%n)/n
+      const gleam=Math.exp(-((t-.63)**2)*29)*Math.max(0,Math.cos(a+.4))**4
+      return [.659+.34*t+.114*Math.sin(Math.PI*t),gleam*(shape.userData.finish===255?.414:.093)]
+    })
   }
   function stone(color,x,y,z,w,h,d){
-    return skin(color,[-.99,-.12,.25,.99].map((t,j)=>Array.from({length:5},(_,i)=>{
+    const shape=skin(color,[-.99,-.12,.25,.99].map((t,j)=>Array.from({length:5},(_,i)=>{
       const a=i*tau/5,r=j===0||j===3?.03:1
       return [x+r*w*Math.sin(a),y+h*t,z+r*d*Math.cos(a)]
     })))
+    return paint(shape,shape.userData.finish??(color===p.gold?188:0),i=>{
+      const t=Math.floor(i/5),edge=(i%5===4&&t===2)
+      return [[.64,.92,1.12,.863][t],edge?.37:.018]
+    })
   }
-  return {root,skin,sweep,stroke,lock,bead,stone}
+  return {root,skin,sweep,stroke,lock,bead,stone,paint,detail}
 }
 
 // The numbers are the figure indices, independent of the old atlas slots.
@@ -77,155 +143,17 @@ const irisByHero = {
   53:'#ff32b4', 54:'#477cb1', 56:'#dcb84a', 59:'#513339', 61:'#803921'
 }
 const tones = { 8:'#c59887', 11:'#aaa0bf', 22:'#b19bdd', 23:'#c6a197', 33:'#e2d6c8', 39:'#a37c96', 50:'#9b6699' }
-const shortFaces = new Set([7,11,22,49])
-const glint = '#fff8d5'
-function humanFace(s,p) {
-  const { hero:id, female, heavy, gold, hair, gem }=p
-  const round=shortFaces.has(id), broad=heavy&&!female
-  const tone=tones[id]??p.skin
-  const jaw=broad?1.098:round?1.015:[25,40,51,59].includes(id)?1.027:female?.924:1.05
-  const youthful=[4,5,7,12,25,31,49,53].includes(id)
-  const angular=[1,9,15,24,37,43,46,56,59].includes(id)
-  const chin=round?-1.034:youthful?-1.105:female?-1.17:-1.245
-  const rows=[[chin,.14,.22,.395],[chin+.063,(broad?.386:.305)*jaw,.414,.29],
-    [(chin-.85)*.5,(angular&&!broad?.408:broad?.513:.487)*jaw,.55,.212],[-.85,.636*jaw,.626,.146],
-    [-.65,.79*jaw,.762,.083],[-.44,.896,.877,.018],[-.24,.922,.902,0],
-    [.05,.932,.889,0],[.245,.965,.919,-.021],[.56,.951,.891,-.031],[.85,.847,.745,-.045],
-    [1.09,.61,.53,-.068],[1.213,.328,.304,-.071],[1.25,.04,.035,-.071]]
-  const exponent=broad?.739:angular?.772:youthful?.901:.835
-  const curvePoint=v=>Math.sign(v)*Math.abs(v)**exponent
-  const depth=(x,[,rx,rz,cz])=>cz+rz*Math.max(.001,1-(Math.abs(x)/rx)**(2/exponent))**(exponent/2)
-  function surface(x,y,off=.025) {
-    const j=Math.max(1,rows.findIndex(r=>r[0]>=y))
-    const low=rows[j-1],high=rows[j]
-    const t=THREE.MathUtils.clamp((y-low[0])/(high[0]-low[0]),0,1)
-    return [x,y,depth(x,low)*(1-t)+depth(x,high)*t+off]
-  }
-  s.skin(tone,rows.map(([y,rx,rz,cz])=>Array.from({length:36},(_,i)=>{
-    const a=i*tau/36
-    return [rx*curvePoint(Math.sin(a)),y,cz+rz*curvePoint(Math.cos(a))]
-  })))
-  const nose=round?.78:broad?1.24:youthful?.86:angular?1.06:.96
-  const tip=round?-.396:youthful?-.421:-.467
-  // Smooth bridge, projected tip, and two separately rounded alar wings.
-  const bridge=[[tip-.127,.105,0],[tip-.084,.158,.071],[tip-.042,.154,.14],
-    [tip,.144,.167],[tip+.065,.116,.137],[-.235,.108,.067],[-.079,.142,.026],[.117,.18,0]]
-  s.skin(tone,bridge.map(([y,r,z],j)=>Array.from({length:13},(_,i)=>{
-    const t=i/6-1
-    const wing=j>0&&j<4?.055*Math.exp(-((Math.abs(t)-.69)**2)/.043):0
-    return surface(t*r*nose,y+(j<4?.033*t*t:0),nose*(z*(1-t*t)**3+wing)-.008)
-  })),false)
-  for(const d of sides){
-    const nostril=hue(tone,'#4d1927',.68)
-    s.stroke(nostril,surface(d*.032*nose,tip-.076,.074*nose),
-      surface(d*.05*nose,tip-.052,.112*nose),surface(d*.097*nose,tip-.049,.071*nose),
-      surface(d*.12*nose,tip-.053,.043*nose),broad?.017:.012)
-  }
-  if(id===10||id===11||id===22||id===39||id===50){
-    s.bead(id===11?'#714057':hue(tone,'#d14f62',.35),0,-.438,1.011,id===11?.1:.149,.081,.073)
-  }
-  const smiling=[2,4,22,25,31,49,53].includes(id)
-  const laughing=[2,22,49,50,53].includes(id)
-  const lipstick=({6:'#742244',11:'#463044',13:'#851a2d',35:'#b3164d',43:'#a20b26',53:'#780941',56:'#60112c',61:'#592134'})[id]
-  const lip=lipstick??(female?hue('#b01f38',tone,.22):hue(kohl,tone,.17))
-  const mouth=round?-.632:youthful?-.682:-.724
-  if (id===50)grin(s,.69,-.717,1.03,.36,.54,'#e8d4ad',true)
-  else {
-    const bold=[6,13,35,43,53,56,61].includes(id)
-    const w=id===2?.441:id===10?.47:laughing?.329:broad?.298:smiling?.255:.234
-    const fullness=bold?.081:female?.06:.036
-    const curl=laughing?.098:smiling?.044:id===11?-.069:angular?-.039:-.018
-    const slant=({2:.016,12:-.019,21:.025,31:.054,38:.042,48:.024,53:-.041,59:-.027})[id]??0
-    function band(color,lower,upper,z){
-      s.skin(color,[lower,upper].map(edge=>Array.from({length:17},(_,i)=>{
-        const t=i/8-1, taper=1-.998*t*t
-        const y=mouth+curl*t*t+slant*t
-        return surface(t*w,y+edge(t)*taper,z*(.53+.47*taper))
-      })),false)
-    }
-    const opening=laughing?.076:.011
-    band(lip,()=>.002,t=>opening+fullness*(.71+.44*Math.sin(Math.abs(t)*6)),.042)
-    band(hue(lip,tone,female?.21:.57),()=>-opening-fullness,()=>.008,.046)
-    band('#381628',()=>-opening,()=>opening,.055)
-    if(laughing)band(white,()=>-.024,()=>.059,.066)
-    if(female&&id!==11){
-      const y=mouth-opening-fullness*.46
-      s.stroke(hue(lip,white,.54),surface(-.09,y,.063),surface(-.066,y-.01,.073),
-        surface(.016,y-.008,.072),surface(.053,y,.063),.009)
-    }
-  }
-
-  for(const d of sides){
-    if([10,22,39].includes(id))ear(s,d,id===22?2.00:1.86,id===22?.37:.753,tone,id===22?'#eb889d':'#713d61')
-    else if(id!==11)s.bead(tone,d*.919,-.309,.013,.139,.234,.128)
-    const eyeStart=s.root.children.length
-    const bright=(id===46&&d===1)||(id===32&&d===-1)||id===50||id===11
-    const iris=bright&&id!==50&&id!==11?'#ff8205':irisByHero[id]??gem
-    const dark=hue(kohl,hair,.06)
-    const fierce=[1,8,9,10,12,18,27,30,37,44,46,48,52,54,59].includes(id)
-    const h=round?.197:id===53?.178:youthful?.158:fierce?.102:angular?.11:female?.133:.115
-    const width=round?.316:female?.284:broad?.25:.271
-    const x0=round?.429:.407
-    const tilt=id===7?-.033:id===11?.126:fierce?.064:round||youthful?.019:angular?.059:.037
-    const point=(t,y,off)=>surface(d*(x0+width*t),-.196+tilt*t+h*y,off)
-    // Each eyelid, iris, lash and highlight follows the convex cheek surface.
-    function lid(color,height,off){
-      const eyeRows=[-1,0,1].map(k=>Array.from({length:11},(_,i)=>{
-        const t=i/5-1
-        return point(t,k*height*(k<0?.79:1)*(1-.999*t*t),off+.014*(1-k*k))
-      }))
-      s.skin(color,d<0?eyeRows.reverse():eyeRows,false)
-    }
-    const smoky=[3,6,11,13,15,29,35,43,49,53,56].includes(id)
-    const shadow=bright?'#441837':hue(tone,id===53?'#771151':smoky?'#4e123b':kohl,smoky?.67:.35)
-    if(id===53||id===49||id===6){
-      lid(id===53?'#ad357d':id===6?'#83426e':'#8844cc',1.68,.016)
-      s.stroke(kohl,point(.728,-.347,.062),point(1.004,-.364,.062),
-        point(1.048,-.442,.068),point(1.157,-.636,.06),.022)
-    }
-    lid(shadow,smoky?1.46:1.24,.025)
-    lid(bright?iris:white,1,.048)
-    function irisPatch(c,r,k,off){
-      s.skin(c,[.025,1].map(scale=>Array.from({length:12},(_,i)=>{
-        const a=-tau*i*d/12,x=x0-.022+Math.cos(a)*r*scale
-        const t=(x-x0)/width
-        const y=-.196+tilt*t+h*THREE.MathUtils.clamp(.085+Math.sin(a)*k*scale,-.77*(1-t*t),.98*(1-t*t))
-        return surface(x*d,y,off)
-      })))
-    }
-    irisPatch(dark,h*.933,1.02,.07)
-    irisPatch(iris,h*.789,.836,.081)
-    if(bright&&id!==11)irisPatch('#ffec98',h*.506,.641,.091)
-    else irisPatch(kohl,h*.453,.613,.091)
-    s.bead(hue(iris,white,.47),...surface(d*(x0-.022)+.038,-.196-.46*h,.102),.021,.014,.009)
-    s.bead(white,...surface(d*(x0-.022)-.044,-.132,.102),.031,.035,.014)
-    s.stroke(kohl,point(-1,0,.065),point(-.45,1.375,.104),point(.49,1.36,.12),point(female?1.30:1.05,.204,.048),female?.046:.032)
-    s.stroke(shadow,point(-.98,0,.052),point(-.41,-1.1,.061),point(.65,-1.025,.072),point(1,0,.049),.016)
-    if(female)s.stroke(kohl,point(.53,.87,.082),point(.84,.9,.079),point(1.074,.638,.081),point(1.24,.75,.061),.026)
-    for(let i=eyeStart;i<s.root.children.length;i++)s.root.children[i].userData.eyelid=true
-    const raised=[2,12,21,25,31,38,48,53,59].includes(id)&&d===1
-    const brow=id===7?.219:smiling?.132:round?.022:fierce?-.026:female?.074:.016
-    const browColor=hue(hair,kohl,[19,25,40,42].includes(id)?.94:.66)
-    const arch=raised?.325:fierce?.149:smiling?.248:.196
-    const thick=broad?.095:female?.052:.077
-    s.sweep(browColor,surface(d*.119,brow,.045),surface(d*.336,arch*.65,.066),
-      surface(d*.532,arch+.072,.074),surface(d*.804,raised?.131:smiling?.071:.086,.033),
-      [thick*.49,thick,thick*.98,thick*.72,thick*.4,.002],.49)
-    if([4,5,7,30,53].includes(id)){
-      for(let i=0;i<6;i++){
-        const x=d*(.325+(i*3%7)*.072)
-        const y=-.453-.098*Math.sin(i*1.8)
-        s.bead(hue('#8d3c2f',tone,.405),...surface(x,y,.01),.015,.013,.014)
-      }
-    }
-  }
-  faceMarks(s,p,surface)
-}
+const glint='#fff8d5'
 function faceMarks(s,p,at){
   const {hero:id,gold}=p
   const line=(color,x,y,toX,toY,r=.021)=>{
-    const a=at(x,y),b=at((x+toX)*.5,(y+toY)*.5,.044),c=at(toX,toY)
-    s.stroke(color,a,b,b,c,r)
+    const count=s.detail?9:4
+    const dx=toX-x,dy=toY-y,m=Math.hypot(dx,dy)
+    const rows=[-1,0,1].map(k=>Array.from({length:count},(_,j)=>{
+      const t=j/(count-1),w=r*(.31+.689*Math.sin(Math.PI*t))*k
+      return at(x+t*dx-dy*w/m,y+t*dy+dx*w/m,.013+.004*(1-Math.abs(k)))
+    }))
+    s.skin(color,rows,false)
   }
   const scar=hue('#611b2d',p.skin,.24)
   if([1,8,18,27,32,37,40,46,52].includes(id)){
@@ -238,7 +166,18 @@ function faceMarks(s,p,at){
       }
     }
   }
-  if([1,3,6,19,21,25,27,32,37,40,46,59].includes(id)){
+  if(id===8||id===23){
+    const scar=hue(p.skin,'#582537',.376)
+    const d=id===8?-1:1
+    line(scar,d*.267,.369,d*.454,.674,.013)
+    line(scar,d*.451,.643,d*.596,.834,.011)
+    line(scar,d*.386,.539,d*.594,.548,.012)
+    for(const sign of sides){
+      line(scar,sign*.085,.277,sign*.301,.327,.012)
+      line(scar,sign*.359,.064,sign*.526,.125,.01)
+    }
+  }
+  if([1,19,25,32,37,46,59].includes(id)){
     const d=id===46||id===59?1:-1
     line(scar,d*.461,-.341,d*.58,-.49,.028)
     line(scar,d*.58,-.49,d*.63,-.729)
@@ -246,31 +185,51 @@ function faceMarks(s,p,at){
     if(id===46)line(scar,.289,.15,.12,.76,.022)
   }
   if([7,30,31].includes(id)){
-    const patch=box(s.root,'#dcb492',...at(id===31?.572:-.572,-.54,.035),.269,.117,.049)
-    patch.rotation.set(.32,id===31?.51:-.51,id===31?.56:id===30?1.16:-.42,'YXZ')
+    const x=id===31?.534:-.534,angle=id===31?.46:id===30?1.19:-.47
+    const point=(u,v,z)=>at(x+u*Math.cos(angle)-v*Math.sin(angle),-.466+u*Math.sin(angle)+v*Math.cos(angle),z)
+    for(const [color,r,z] of [['#bf906d',.127,.021],['#e6ba93',.12,.027],['#d3a581',.046,.031]]){
+      s.skin(color,[-1,0,1].map(v=>Array.from({length:9},(_,i)=>point((i/4-1)*(r-.009*Math.abs(v)),v*.051,z))),false)
+    }
+    if(s.detail)for(const u of [-.091,.091])for(const v of [-.022,.022])s.bead('#915f52',...point(u,v,.035),.007)
   }
   if(id===12||id===48){
     const ink='#5a3641'
-    line(ink,.46,-.41,.554,-.60)
-    line(ink,.554,-.60,.59,-.39)
-    line(ink,.634,-.382,.69,-.553)
-    line(ink,.439,-.413,.681,-.369,.016)
-    line(ink,.511,-.608,.724,-.548,.016)
+    line(ink,.422,-.314,.514,-.482,.016)
+    line(ink,.514,-.482,.549,-.287,.013)
+    line(ink,.586,-.277,.639,-.452,.016)
+    line(ink,.404,-.317,.614,-.269,.009)
+    line(ink,.479,-.491,.666,-.448,.009)
   }
   if(id===14){
     line('#4678b1',-.716,-.398,-.473,-.579,.031)
     line('#4678b1',-.659,-.555,-.464,-.42,.031)
   }
+  if(id===39){
+    for(const d of sides)for(let i=0;i<3;i++){
+      const x=.398+.083*i
+      line('#e9b439',d*x,-.322-.028*i,d*(x+.102),-.394-.042*i,.026)
+    }
+  }
   if(id===42||id===51||id===61){
     const dye=id===42?'#f6eccf':id===51?'#42599b':gold
     for(const d of sides){
+      if(id===61){
+        line(gold,d*.087,.403,d*.009,.304,.023)
+        line(gold,d*.009,.304,d*.087,.222,.021)
+        line(gold,d*.401,-.332,d*.688,-.436,.031)
+        line(gold,d*.688,-.436,d*.539,-.595,.016)
+        line(gold,d*.539,-.595,d*.661,-.526,.018)
+        line(gold,d*.661,-.526,d*.483,-.751,.018)
+        for(let i=0;i<3;i++)s.bead('#fff0a3',...at(d*(.458+.054*i),-.304-.019*i),.016)
+        continue
+      }
       line(dye,d*.366,.474,d*.017,.191,.045)
       line(dye,d*.366,.474,d*.015,.508,.057)
       if(id===42)line(dye,d*.157,.308,0,.024,.057)
       else line(dye,d*.487,-.418,d*.674,-.594,.046)
-      if(id===61)line(gold,d*.672,-.586,d*.487,-.828,.031)
+
     }
-    s.stone(dye,0,.128,.955,.074,.127,.037)
+    if(id!==61)s.stone(dye,0,.128,.955,.074,.127,.037)
   }
   if(id===56){
     for(const d of sides){
@@ -293,7 +252,14 @@ function faceMarks(s,p,at){
       s.sweep('#ffe4a1',[d*.302,-.849,.847],[d*.451,-.893,.996],[d*.591,-.807,1.04],[d*(.33+.251*f),-.846+f*.521,1.05],[.087*f,.123*f,.102*f,.068*f,.04*f,.002],.82)
     }
   }
-  if(id===13)s.stone('#b42642',0,.301,.936,.094,.243,.057)
+  if(id===13){
+    for(const d of sides){
+      line('#68352c',d*.707,-.243,d*.568,-.407,.023)
+      line('#68352c',d*.568,-.407,d*.411,-.477,.019)
+      line('#68352c',d*.639,-.341,d*.743,-.59,.016)
+    }
+    s.stone('#7e272d',0,.313,.936,.079,.179,.049)
+  }
   if(id===43)s.bead(kohl,...at(-.613,-.539),.025)
 }
 
@@ -313,7 +279,7 @@ function hair(s,flow,p) {
   if([8,23,63].includes(id))return
   const len=lengths[id]??.77
   const short=closeCut.has(id), sideBang=swept.has(id)
-  const ink=id===11?'#498792':id===14?'#182e59':p.hair
+  const ink=id===11?'#498792':id===14?'#182e59':id===12?'#a81d53':id===48?'#de236b':p.hair
   const glint=brightStreaks[id]??hue(ink,'#fde4fe',.078)
   const shade=hue(ink,kohl,.37)
   const part=id===14?-1:1
@@ -324,27 +290,89 @@ function hair(s,flow,p) {
   // The hairline follows the jaw's superellipse to avoid exposed scalp when
   // the head turns. Cropped sides stop just above the ear.
   const contour=v=>Math.sign(v)*Math.abs(v)**.712
-  const cap=Array.from({length:10},(_,i)=>Array.from({length:24},(_,j)=>{
-    const angle=j*tau/24,c=Math.cos(angle)
-    const lower=(short?.756:.994)*c-(short?.243:.439)
+  const count=s.detail?56:24
+  const cap=Array.from({length:10},(_,i)=>Array.from({length:count},(_,j)=>{
+    const angle=j*tau/count,c=Math.cos(angle)
+    const lower=(short?.629:.947)*c-(short?.236:.438)+(id===52?.105:id===7?.218:0)
+      +.032*Math.cos(6*angle+id)+.018*Math.cos(13*angle)
     const t=lower+(1.565-lower)*i/9
     const width=(short?1.074:1.09)*Math.cos(t)
     return [width*contour(Math.sin(angle)),.088+1.293*Math.sin(t),1.053*width*contour(c)-.048]
   }))
-  s.skin(undercut,cap)
-  s.skin(undercut,[cap[0].map(([x,y,z])=>[x*.837,y+.052,z*.834]),cap[0]])
+  const crop=id===42?'#473331':id===19?'#523426':undercut
+  s.paint(s.skin(crop,cap),124,i=>{
+    const u=tau*(i%count)/count,v=Math.floor(i/count)/9
+    return [.798+.207*Math.sin(v*3)+.121*Math.cos(21*u-4*v),.063*v]
+  })
+  s.skin(crop,[cap[0].map(([x,y,z])=>[x*.837,y+.052,z*.834]),cap[0]])
+  parting(s,p,ink,shade,glint)
+  if(id===5){
+    // A tucked copper bob. Keep the side part just below the tilted beret.
+    for(const d of sides){
+      for(let i=0;i<8;i++){
+        const k=i/7,x=.79+.37*k
+        const y=.717-.372*k
+        s.lock(i%3===0?shade:ink,[d*x*.76,y,.71-k*.61],
+          [d*(x+.303),y+.147,.583-k*.73],[d*(x-.049),-.649-k*.481,.816-k*1.59],
+          [d*(1.317+.233*Math.sin(i*2)),-.267-.476*k,.571-k*1.431],.185,.96)
+      }
+    }
+    for(let i=0;i<5;i++){
+      const t=i/4
+      s.lock(i===3?shade:ink,[.438,.617+.11*t,.818],[-.091,.732+.062*t,1.152],
+        [-.687,.392+.21*t,1.092],[-1.28,.101+.406*t,.522],.122,.843)
+    }
+    return
+  }
+  if(id===44||id===52||id===1){
+    const jayce=id===52,commander=id===1
+    for(const d of sides)for(let i=0;i<7;i++){
+      const k=i/6
+      const base=[d*(.504+k*.349),.67-.381*k,.569-.516*k]
+      const tip=[d*(.851+.341*Math.sin(Math.PI*k)),.892-1.52*k,-.639-.356*k]
+      s.lock(i%3===0?shade:ink,base,[d*1.024,.911-.624*k,.734-.452*k],
+        [d*(1.345-.11*k),1.044-1.377*k,-.346],tip,.185,.96,[d,.234,.72])
+    }
+    for(let i=-6;i<=6;i++){
+      const k=i/6,h=1-k*k
+      const x=k*.814+.043*Math.sin(i*3.56)
+      const base=[x,(jayce?.57:.451)+.06*h+.088*Math.sin(i*2.55),.716-.462*k*k]
+      const crest=[x*1.172-.064,1.238+.353*h+.118*Math.sin(i*1.76),.353]
+      const tip=jayce?[x+.467,1.224-.342*k*k+.147*Math.cos(i),-.937]:
+        commander?[x-.611,1.229-.416*k*k,-.796]:[x-.292,.423+.091*Math.sin(2*i)-.295*k*k,.992-.396*k*k]
+      if(jayce||commander){
+        s.sweep(i%4===0?shade:ink,base,[x*1.31-.29,.943+.188*h,1.201-.487*k*k],crest,tip,
+          [.093,.193,.217,.249,.207,.161,.106,.002],.897)
+      }else s.lock(i%3===0?shade:ink,[x*.86,.852,-.217],crest,[x*1.211+.294,1.109,1.13-.317*k*k],tip,.2,.862)
+    }
+    if(!jayce&&!commander)for(let i=-3;i<=3;i++){
+      const k=i/3,x=.741*k
+      s.lock(i%2?ink:shade,[x,.921,.236],[x-.151,1.571-k*k*.251,.662],
+        [x+.173,1.049,1.139-.211*k*k],[x+.182,.326+.138*Math.sin(i*1.81),.94-.218*k*k],.139,.846)
+    }
+    if(jayce){
+      s.lock(ink,[-.539,1.261,.341],[-.422,1.627,1.087],[-1.023,.688,1.356],[-.516,.507,.821],.17,.946)
+      s.lock(shade,[.103,.971,.636],[.764,1.021,1.27],[.359,.678,1.107],[.571,.381,.816],.104)
+    }
+    return
+  }
   if(id===42){
     for(let i=0;i<15;i++){
       const angle=i*tau/15,lift=i%3===0?.66:1.19
       const x=Math.cos(angle)*lift,z=Math.sin(angle)*lift
-      const end=[1.31*x-.16,2.155-lift*.917+.094*(i%4),z*1.058]
+      const end=[1.31*x-.16,1.969-lift*.848+.094*(i%4),z*1.058]
       const color=i%4===0?shade:ink
-      s.sweep(color,[x*.24,.958,z*.126],[x*.44,1.563,z*.381],[x*1.172,1.88,z*.72],end,[.106,.169,.141,.132,.112,.094],1,[x,0,z])
+      s.sweep(color,[x*.26,.934,z*.126],[x*.44,1.563,z*.381],[x*1.172,1.88,z*.72],end,[.106,.169,.141,.132,.112,.094],1,[x,0,z])
       s.bead(color,...end,.091)
-      const start=[x*.24,.958,z*.126]
+      const start=[x*.26,.934,z*.126]
       const curl=t=>curve(start,[x*.44,1.563,z*.381],[x*1.172,1.88,z*.72],end,t)
       if(i%3===1)rod(s.root,p.gold,curl(.62),curl(.704),.147,.148,9)
       s.stroke('#bcb6b4',start,[x*.44,1.614,z*.491],[x*1.172,1.956,z*.72],end,.021)
+    }
+    for(let i=-4;i<=4;i++){
+      const x=i*.168,h=.93-.15*x*x
+      s.sweep(i%3===0?shade:ink,[x*.63,h+.146,.061],[x*1.23,1.348,.539],
+        [x*1.662,.806,.937],[x*1.837,.648-.335*x*x,.593],[.102,.16,.143,.119,.109,.078],1)
     }
     return
   }
@@ -394,7 +422,7 @@ function hair(s,flow,p) {
       }
     }
   }
-  const feathered=[3,4,5,6,13,15,16,19,20,22,24,29,35,54,56].includes(id)
+  const feathered=[3,4,6,13,15,16,19,20,22,24,29,35,54,56].includes(id)
   if(feathered){
     // The leading edge follows the brow while the outer layer turns away
     // from the face. A few narrower locks carry the highlight past the curl.
@@ -404,12 +432,12 @@ function hair(s,flow,p) {
           [.124,.204,.224,.199,.131,.028],.866)
       }
     }
-    const wave=[4,5,13,15,19,22,24].includes(id)
+    const wave=[4,13,15,19,22,24].includes(id)
     const sweptBack=[15,19].includes(id)
     const split=({3:.31,4:-.226,5:.54,15:.23,16:-.207,19:.366,20:.279,24:.348,54:-.13})[id]??.022
     for(const d of sides){
       const flare=id===15?2.051:id===24?1.49:wave?1.89:1.422
-      const lift=id===15?.179:id===19?.547:id===5?-.417:.084
+      const lift=id===15?.179:id===19?.547:.084
       for(let i=0;i<5;i++){
         const low=i*.108
         const start=[split-d*.019*i,1.133-low*.73,.471+low*.83]
@@ -466,7 +494,7 @@ function hair(s,flow,p) {
       const roots=id===19?'#422b24':ink
       const foreHeight=id===10?1.84:short?1.361:1.247
       if(!outer){
-        if(id!==37&&id!==40)s.lock(roots,[.15*part,foreHeight,.09],[d*.423,foreHeight+.128,.89],[d*.846,.73,1.029],[d*1.01,short?.33:-.081,.423],.322,.7)
+        if(![9,18,27,37,40,46].includes(id))s.lock(roots,[.15*part,foreHeight,.09],[d*.423,foreHeight+.128,.89],[d*.846,.73,1.029],[d*1.01,short?.33:-.081,.423],.322,.7)
         if(!short&&!feathered){
           s.lock(ink,[.154*part,1.217,.258],[d*.302,1.356,1.21],[d*1.131,.29,.895],[d*1.328,.358,.063],.241,.71)
           s.stroke(glint,[.153*part,1.267,.47],[d*.262,1.348,1.267],[d*.969,.541,1.217],[d*1.241,.367,.176],.041)
@@ -484,12 +512,14 @@ function hair(s,flow,p) {
         const tail=long?flow:s
         const color=i===1?shade:i===3&&[13,19,43].includes(id)?glint:ink
         const base=[x*.34,1.18,z*.281]
-        const a=[x*(wide?2.032:short?.995:1.36),1.21,z*(wide?2.042:1.534)]
-        const b=[x*(short?1.018:1.321)+.047*length,-length*.787,z*1.41-.481]
+        const drift=long?.57*Math.sin(i*1.49+id*.817+d):0
+        tip[0]+=drift
+        const a=[x*(wide?2.032:short?.995:1.36)-drift*.66,1.21,z*(wide?2.042:1.534)]
+        const b=[x*(short?1.018:1.321)+.047*length+drift*.617,-length*.787,z*1.41-.481]
         tail.sweep(color,base,a,b,tip,[.121,.346,.421,.42,.41,.346,.251,.118,.002],wide?1.205:.859,[x,0,z])
         if(i%2===1)tail.lock(glint,base,[a[0]*1.21,a[1]+.122,a[2]*1.213],[b[0]*1.21,b[1],b[2]*1.158],tip,.061,.55,[x,0,z])
       }
-      if(tousled){
+      if(tousled&&id!==9){
         for(let i=0;i<3;i++){
           const tipX=wide?1.965:1.616, rise=id===10?.728:.169
           s.lock(i===1?glint:ink,[d*.291,.591,.087],[d*.751,.563,.427],[d*1.269,.4+i*.327,.458],[d*(tipX-.19*i),.461*i+rise,-.342],.244,.817)
@@ -500,12 +530,13 @@ function hair(s,flow,p) {
         // the near end under the fringe throughout the hair bone's motion.
         const loose=[3,4,6,13,16,35].includes(id)
         const reach=loose?1.778:1.287
-        const tip=[d*reach-.462,-len*.758,-1.19]
+        const breeze=.674*Math.sin(id*.72)
+        const tip=[d*reach-.462+breeze,-len*.758,-1.19]
         for(let j=0;j<3;j++){
           const start=[d*(.782+j*.103),.896-j*.176,.617-j*.154]
-          const a=[d*(1.317+.196*j),.054-j*.348,.846-j*.114]
+          const a=[d*(1.437+.196*j)-breeze*.365,.054-j*.348,.846-j*.114]
           const b=[d*(.784+j*.298),-len*(.671-.053*j),.459-j*.232]
-          const end=[d*(reach+j*.372)-.37,-len*(.812-.141*j),-.776+j*.152]
+          const end=[d*(reach+j*.372)-.37+breeze,-len*(.812-.141*j),-.776+j*.152]
           flow.sweep(j===1?shade:ink,start,a,b,end,[.049,.137,.139,.118,.097,.082,.052,.027,.002],.828)
           flow.stroke(glint,start,[a[0],a[1],a[2]+.192],[b[0],b[1],b[2]+.113],end,.024)
         }
@@ -522,13 +553,13 @@ function hair(s,flow,p) {
     }
   }
   if(sideBang){
-    const length=id===31?.412:id===50?.71:id===53?1.641:1.284
+    const length=id===31?.412:id===50?.71:id===12?.923:id===48?1.531:id===53?1.641:1.284
     for(let i=0;i<4;i++){
       s.sweep(i===2?glint:ink,[part*.92,.19+i*.153,.323],[part*.807,.681+i*.132,.762],
         [part*.41,1.632,.86],[-part*.713,1.34+i*.107,.264],[.027,.082,.108,.151,.166,.128,.022],.708)
     }
     for(let i=0;i<5;i++){
-      const tip=[-part*(1.909-i*.231),1.193-.29*i-length*.512,.116+.198*i]
+      const tip=[-part*(1.909-i*.231),1.193-.29*i-length*.512+(id===12?.328:0),.116+.198*i]
       const start=[part*.303,1.033,.653]
       const a=[-part*.229,2.016,1.414+i*.092],b=[-part*1.177,.956-i*.216,1.012+i*.105]
       s.lock(i===2?shade:ink,start,a,b,tip,.136,.914)
@@ -542,7 +573,7 @@ function hair(s,flow,p) {
       s.sweep(i===1||id===51?glint:ink,start,mid,end,tip,[.145,.375,.333,.31,.208,.103,.002],.883)
       if(i===4)s.lock(glint,start,[-part*.519,1.874,1.998],[-part*1.213,.326,1.197],tip,.055)
     }
-  }else if([1,10,21,22,39,44,46,52].includes(id)){
+  }else if([10,21,22,39,46].includes(id)){
     for(let i=-2;i<=2;i++){
       const x=i*.277
       const end=id===10?[x*1.74,2.191-Math.abs(x),-.387]:[x*1.128-.51,1.637-x*x,-.743]
@@ -579,7 +610,7 @@ function hair(s,flow,p) {
       }
     }
   }
-  if([2,18,27,30,53].includes(id)){
+  if([2,30,53].includes(id)){
     for(const d of sides){
       for(let i=0;i<5;i++){
         const y=i*.13
@@ -587,11 +618,9 @@ function hair(s,flow,p) {
         const b=[d*(.739+i*.116),1.36-y,.684]
         const c=[d*(.963+i*.079),1.148-y,-.47]
         const tip=[d*(1.134-i*.118),.67-y,-1.093]
-        if(id===2||id===30||id===53){
-          c[0]*=.55
-          tip[0]*=.254
-          tip[1]+=id===53?.076:1.056
-        }
+        c[0]*=.55
+        tip[0]*=.254
+        tip[1]+=id===53?.076:1.056
         const color=id===53?hue(ink,kohl,.44):i%2===0?ink:shade
         s.sweep(color,a,b,c,tip,[.028,.098,.142,.164,.152,.146,.128,.074,.002],.871,[d,.15,.36])
         s.stroke(id===53?ink:glint,a,[b[0]+d*.156,b[1]+.053,b[2]+.088],
@@ -599,21 +628,16 @@ function hair(s,flow,p) {
       }
     }
   }
-  if([1,7,18,21,22,25,27,31,44,46,49,52,53].includes(id)){
+  if([7,21,22,25,31,49,53].includes(id)){
     // Offset the forelock across the hairline, varying the direction and
     // projection of the tips for smooth, windblown and closely cropped cuts.
-    const lift=id===22?.416:id===7?-.172:id===27?.263:id===52?.211:.092
-    const direction=[1,18,27,46].includes(id)?1:-1
-    const cropped=[7,30,44,52].includes(id)
+    const lift=id===22?.416:id===7?-.172:.092
+    const direction=-1
+    const cropped=id===7
     for(let i=0;i<6;i++){
       const x=direction*(i*.123-.462)
       const dy=i*.057
       const tip=[direction*(cropped?.512:1.175)+x*.41,.567+lift+dy+.118*Math.sin(i*2.4),-.251+dy]
-      if([18,27,46].includes(id)){
-        tip[0]*=id===27?.79:.639
-        tip[1]+=.192
-        tip[2]-=.732
-      }
       if(cropped&&i<3){
         tip[0]=direction*(.71-i*.228)
         tip[1]=id===7?.063+i*.092:.356+i*.09
@@ -622,7 +646,7 @@ function hair(s,flow,p) {
       const a=[x,.549+dy*.79,.873-.091*dy]
       const b=[x-direction*.092,1.161+lift+dy,1.181-dy]
       const c=[direction*.589,1.288+lift+dy,.734-dy]
-      const tint=id===46&&i<3?glint:i===4?shade:ink
+      const tint=i===4?shade:ink
       s.sweep(tint,a,b,c,tip,[.051,.136,.163,.17,.149,.132,.095,.063,.026,.002],.846)
       s.stroke(hue(tint,'#fff3ce',.048),a,[b[0],b[1]+.081,b[2]+.14],[c[0],c[1]+.172,c[2]+.11],tip,.022)
     }
@@ -646,7 +670,7 @@ function braids(flow,p,ink){
     ]
     const radius=t=>(royal?.725:child?.844:1)*(1.09-.449*t)
     for(let k=0;k<3;k++){
-      const layers=turns*18
+      const layers=turns*(flow.detail?18:9)
       const rings=Array.from({length:layers+1},(_,i)=>{
         const t=i/layers,phase=tau*(turns*t+k/3)
         const [x,y,z]=center(t),r=radius(t)
@@ -655,7 +679,11 @@ function braids(flow,p,ink){
           return [x+r*(d*.221*Math.sin(phase)+.163*Math.cos(a)),y,z+r*(.144*Math.sin(2*phase)+.169*Math.sin(a))]
         })
       })
-      flow.skin(colors[k],rings)
+      flow.paint(flow.skin(colors[k],rings),124,i=>{
+        const t=Math.floor(i/6)/layers
+        const sheen=Math.cos(tau*(i%6)/6+t*turns*tau)
+        return [.91+.17*sheen,.067*Math.max(0,sheen)**4]
+      })
     }
     const gold=royal?p.gold:'#d99552'
     for(const t of royal?[.972]:child?[.96]:[.082,.928,.979]){
@@ -687,7 +715,7 @@ function accessories(s,p){
       for(let i=-6;i<=6;i++){
         const x=i*width/6,t=i/6
         const wave=Math.sin(i*2.13)
-        const a=[x,-.869-.052*wave,.792-.153*t*t]
+        const a=[x,(id===2?-.969:-.869)-.052*wave,.792-.153*t*t]
         const b=[x*1.074+.083*wave,-1.057,1.063-.164*t*t]
         const c=[x*.868+wave*.087,-len+.069,.967-.079*t*t]
         const tip=[x*.721+.061*wave,-len-.061+.286*t*t+.079*wave,.722-.123*t*t]
@@ -701,12 +729,12 @@ function accessories(s,p){
     }
     for(const d of sides){
       if(id!==39&&id!==10){
-        const curl=id===2?-.467:id===18?-1.056:-.829
+        const curl=id===2?-.305:id===18?-1.056:-.829
         for(let i=0;i<3;i++){
           const y=.027*i
-          const a=[d*.013,-.614-y,.974],b=[d*.21,-.508-y,1.022]
-          const c=[d*.509,-.735-y,.941],tip=[d*(.777-i*.08),curl-y*2,.733]
-          s.lock(i===1?hair:hue(hair,kohl,.21),a,b,c,tip,whiskers?.074:.059,.774)
+          const a=[d*.013,(id===2?-.571:-.614)-y,.974],b=[d*.21,(id===2?-.469:-.508)-y,1.022]
+          const c=[d*.509,(id===2?-.494:-.735)-y,.941],tip=[d*(.777-i*.08),curl-y*2,.733]
+          s.lock(i===1?hair:hue(hair,kohl,.21),a,b,c,tip,id===2?.041:whiskers?.074:.059,.774)
           s.stroke(grey,a,[b[0],b[1],b[2]+.083],[c[0],c[1],c[2]+.047],tip,.012)
         }
       }
@@ -744,15 +772,17 @@ function accessories(s,p){
     for(let i=0;i<pins;i++){
       const a=id===49?i*tau/5:1.267+i*.653
       const dx=Math.cos(a)*(id===49?.286:.616),dy=Math.sin(a)*(id===49?.286:.616)
-      s.lock(gold,[x,y,.672],[x+dx*.332,y+dy*.332,.838],
-        [x+dx*.706,y+dy*.706,.791],[x+dx,y+dy,.612],id===49?.074:.126)
+      s.lock(gold,[x,y,.991],[x+dx*.332,y+dy*.332,1.183],
+        [x+dx*.706,y+dy*.706,1.158],[x+dx,y+dy,.917],id===49?.074:.126)
     }
-    s.stone(id===6?'#9e5ab8':'#fff096',x,y,.784,.108,.161,.093)
+    s.stone(id===6?'#9e5ab8':'#fff096',x,y,1.129,.108,.161,.093)
   }
   if(id===5){
-    const cap=group(root,0,.488,0)
+    const cap=group(root,0,.386,0)
     cap.rotation.z=.184
-    loft(cap,'#202039',[[.024,1.112,1.109],[.148,1.232,1.158]],20)
+    loft(cap,'#202039',[[-.047,1.112,1.109],[.148,1.232,1.158]],28)
+    const rim=Array.from({length:29},(_,i)=>[1.113*Math.sin(i*tau/28),-.023,1.118*Math.cos(i*tau/28)])
+    tube(cap,'#4e4675',rim,.026)
     loft(cap,'#303468',[[.121,1.207,1.141],[.224,1.423,1.302,-.178],[.421,1.457,1.332,-.201],[.78,1.181,1.112,-.21],[.993,.378,.429,-.259]],20)
     ball(cap,gold,.58,.474,1.124,.249,.267,.129)
     ball(cap,'#6d4831',.58,.474,1.208,.192,.217,.082)
@@ -787,7 +817,7 @@ function accessories(s,p){
     tube(root,gold,Array.from({length:12},(_,i)=>[-1.47*Math.cos(i*.146),1.43*Math.sin(i*.146),-.82]),.076)
   }
   if(id===7||id===11){
-    const pin=group(root,-.719,.514,id===11?1.184:.862)
+    const pin=group(root,-.719,.514,id===11?1.184:1.197)
     pin.rotation.z=id===7?.529:-.56
     pin.rotation.y=-.51
     const dye=id===7?'#f15793':gold
@@ -797,9 +827,9 @@ function accessories(s,p){
   if(id===16||id===49){
     for(let i=0;i<4;i++){
       const a=-.387+i*.704
-      s.lock('#ffca4e',[-.937,.494,.528],[-1.126,.678,.708],[-.92-.622*Math.cos(a),.426+.624*Math.sin(a),.547],[-.953-.81*Math.cos(a),.439+.788*Math.sin(a),.38],.169,.653)
+      s.lock('#ffca4e',[-.937,.494,.891],[-1.126,.678,1.094],[-.92-.622*Math.cos(a),.426+.624*Math.sin(a),.942],[-.953-.81*Math.cos(a),.439+.788*Math.sin(a),.754],.169,.653)
     }
-    s.stone(gold,-1.037,.534,.64,.121,.191,.092)
+    s.stone(gold,-1.037,.534,1.064,.121,.191,.092)
   }
   if(id===11){
     hood(s,'#2a253e','#4e4660')
@@ -814,7 +844,7 @@ function accessories(s,p){
     const mask=[[-1.263,.521,.669,.391],[-1.011,.817,.902,.233],[-.621,.941,1.068,.126],[-.306,.964,1.08,.102]]
     const sheet=mask.map(([y,w,r,z],i)=>Array.from({length:17},(_,j)=>{
       const a=(j-8)*.202
-      return [w*Math.sin(a),y-.27*(i/3)*Math.abs(Math.sin(a)),z+Math.cos(a)*r]
+      return [w*Math.sin(a),y-.27*(i/3)*Math.abs(Math.sin(a)),z+Math.cos(a)*r+(id===8||id===23?.083*Math.exp(-a*a*9):0)]
     }))
     s.skin(colour,sheet,false)
     tube(root,id===14?ink:gold,sheet[3],.038)
@@ -836,6 +866,7 @@ function accessories(s,p){
       }
     }
   }
+  respirator(s,p)
   if([22,25,31].includes(id))goggles(s,.834,id===22?1.368:1.169,id===31?'#1a75cd':'#523558',id===31?.342:.437)
   if(id===49)goggles(s,-.156,1.012,null,.423,'#9a60ec')
   for(const d of sides){
@@ -853,10 +884,25 @@ function accessories(s,p){
       const fins=id===9?1.69:2.176
       const rays=Array.from({length:4},(_,i)=>[d*(fins-.24*Math.sin(i*1.1)),-.204+(id===9?.313:.515)*(1.5-i),-.293])
       const base=rays.map(([,y])=>[d*.869,y*.442,.249])
-      s.skin(id===9?'#d9a06d':'#ed95ac',[base,rays],false)
+      const membrane=Array.from({length:6},(_,i)=>Array.from({length:13},(_,j)=>{
+        const t=i/5,k=Math.min(2,Math.floor(j/4)),v=j/4-k
+        return base[k].map((a,b)=>{
+          const start=a*(1-v)+base[k+1][b]*v,end=rays[k][b]*(1-v)+rays[k+1][b]*v
+          const concave=[-d*.124*t,0,.143*Math.sin(t*Math.PI)][b]
+          return start*(1-t)+t*end+concave*Math.sin(v*Math.PI)
+        })
+      }))
+      s.paint(s.skin(id===9?'#d9a06d':'#ed95ac',membrane,false),62,i=>{
+        const t=Math.floor(i/13)/5
+        return [.61+.531*t,.128*Math.cos(i%13*Math.PI*.25)**4]
+      })
       for(const [i,tip] of rays.entries())s.lock(id===9?'#eec28f':'#d6f5ff',base[i],[d*1.249,-.168,.228],[tip[0]*.892,tip[1],0],tip,.058)
     }
-    if(id===21)ear(s,d,1.53,1.56,'#293e71','#d78087')
+    if(id===21){
+      ear(s,d,1.53,1.56,'#293e71','#d78087')
+      for(let i=0;i<4;i++)s.lock(i%2?'#efa299':'#cf758a',[d*1.036,.424,.173],
+        [d*1.263,.521,.172],[d*1.363,.779,.076],[d*1.464,1.319-.173*i,-.078],.065)
+    }
     if([2,4,29,35,61].includes(id)){
       const band=id===4?'#3c2653':gold, start=id===2?.406:id===61?.701:id===4?1.198:.449
       const raised=id===61||id===4
@@ -884,21 +930,23 @@ export function sculptHead(r,p) {
   const root=group(r.head)
   const scale=size[p.hero]??(p.female?.136:.139)
   root.scale.setScalar(scale)
-  const s=atelier(root)
+  const s=atelier(root,p)
   if(p.hero===36){
     const rider=group(r.back,0,.831,-.02)
     rider.scale.setScalar(.128)
-    riderHead(atelier(rider))
+    riderHead(atelier(rider,p))
   }
   if(armoredHead(s,p)||animalHead(s,p))return
-  humanFace(s,p)
+  const at=portrait(s,p,tones[p.hero]??p.skin,irisByHero[p.hero]??p.gem)
+  faceMarks(s,p,at)
   const trailing=group(r.hair??r.head)
   trailing.scale.setScalar(Math.max(scale,.152))
   const cropped=[5,32,38].includes(p.hero)
   if(cropped){
     const cap=group(root,0,-.15,-.043)
     cap.scale.set(1,.792,1)
-    hair(atelier(cap),atelier(trailing),p)
-  }else hair(s,atelier(trailing),p)
+    hair(atelier(cap,p,true),atelier(trailing,p,true),p)
+  }else hair(atelier(root,p,true),atelier(trailing,p,true),p)
+  combLengths(trailing,p.hero)
   accessories(s,p)
 }

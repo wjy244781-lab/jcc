@@ -5,11 +5,11 @@ import {jointCount} from './rig.js'
 export const deform = `
   #ifdef JINX
     uniform mat4 bones[40];
-    attribute float expression;
-    uniform float smirk;
   #else
     uniform mat4 bones[${jointCount}];
   #endif
+  attribute float expression;
+  uniform float smirk;
   uniform float blink;
   uniform float gazeOffset;
   attribute float gaze;
@@ -52,9 +52,7 @@ export const deform = `
     if(joint==2.){
       p.y+=flex*blink;
       p.x+=gazeOffset*gaze;
-      #ifdef JINX
-        p.y+=expression*smirk;
-      #endif
+      p.y+=expression*smirk;
     }
     if(joint==18. && flex>0.){
       float t=breeze.x+3.41*p.y+p.x;

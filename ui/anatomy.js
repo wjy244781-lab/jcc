@@ -72,5 +72,6 @@ const sizes = {
 const standard = [1, 1, 1, 1]
 export function anatomy(hero) {
   const [width, torso, arm, leg, neckZ = 0] = sizes[hero] ?? standard
-  return { width, torso, arm, leg, neckZ, pelvis: .94 * leg }
+  const length=leg*([1,2,3,4,5,9,13,14,16,18,19,20,21,24,25,27,30,31,32,37,38,40,42,44,46,48,51,52,54,56,59,61].includes(hero)?1.047:1)
+  return { width, torso, arm, leg:length, neckZ, pelvis: .94 * length }
 }

@@ -1,4 +1,5 @@
 import {bindBraids,poseBraids} from './jinx-braids.js'
+import { bearing } from './bearing.js'
 import { footwork } from './footwork.js'
 import { gesture } from './gestures.js'
 import { skinId } from './appearance.js'
@@ -108,7 +109,9 @@ export function createRig(hero){
   }
   const root=bone('pivot')
   const body=bone('waist',root,0,pelvis)
-  const head=bone('head',body,0,hero===53?.785:.84*torso,hero===53?.014:neckZ)
+  const human=hero<63&&!nonhuman.has(hero)&&![7,11,12,22,26,41,45,53].includes(hero)
+  const headY=hero===53?.785:(human?(heavyweights.has(hero)?.79:.795):.84)*torso
+  const head=bone('head',body,0,headY,hero===53?.014:neckZ+(human?.016:0))
   const back=bone('mantle',body,0,.47*torso,-.13*width)
   const arms=[],elbows=[],hands=[],legs=[],knees=[]
   for(const s of [-1,1]){
@@ -190,10 +193,10 @@ function bindProp(r,primary,weight=1) {
 const aim=new T.Quaternion(),freeHand=new T.Vector3()
 const gunCarry=new Map([
   // pitch, yaw, grip (x, shoulder offset, z)
-  [5, [-.76,1.49,-.114,-.324,.239]],
+  [5, [-.68,1.26,-.078,-.345,.246]],
   [22,[.36,1.42,-.124,-.253,.263]],
   [47,[.22,1.28,-.115,-.249,.241]],
-  [54,[1.63,1.46,-.424,-.257,.217]]
+  [54,[-1.53,1.46,-.412,-.271,.205]]
 ])
 function aimGun(r,id,clip) {
   const {width,arm,torso}=r.shape
@@ -291,6 +294,8 @@ export function pose(r,p,kind,state){
   const melee=blade||kind==='fist'
   const side=state.offHand&&alternating.has(id)?-1:1
   const clip={move,wind,strike,pulse,spell,recover,kick,hit,phase,time,sway,gait,side,melee}
+  const stance=bearing(id,clip)
+  if(stance)clip.hip=stance.hip
   const facing=reversed.has(id)?1:-1
   const balletic=counterpose.has(id)
   const ready=shooting?(id===53?.21:id===54?.155:-.359):facing*(balletic?.31:melee?.246:.183)
@@ -301,9 +306,10 @@ export function pose(r,p,kind,state){
   const stepTurn=jog*(shooting?.079:.168)
   let yaw=ready+.042*sway+stepTurn+side*(wind-strike)*sweep
   if(shooting)yaw=ready*(1-pulse)+(id===53?.79:-.79)*pulse+stepTurn+.039*sway
+  if(stance)yaw+=stance.turn
   const lunge=id===15?-.36:melee?.285:.094
-  const tilt=lower+.016*breath+.185*move+strike*lunge-.191*wind-hit*.29+(stun?.34:0)
-  const roll=(balletic?.068:.026)*facing+.018*sway+.038*landing+.079*side*(recover-wind)+hit*.11
+  const tilt=lower+(stance?.lean??0)+.016*breath+.185*move+strike*lunge-.191*wind-hit*.29+(stun?.34:0)
+  const roll=(stance?.tip??0)+(balletic?.068:.026)*facing+.018*sway+.038*landing+.079*side*(recover-wind)+hit*.11
   r.root.position.set(0,0,0)
   r.root.rotation.set(-fall*1.31,0,fall*.543)
   r.body.rotation.set(tilt,yaw,roll,'YXZ')
@@ -317,6 +323,16 @@ export function pose(r,p,kind,state){
     .068*sway+.087*jog+.14*side*(wind-recover),.042*breath-.043*landing)
   r.tips.rotation.set(.056*sin(time*speed+phase-1.64)+.263*move+.126*wind,
     .12*breath-.14*recover,.142*sin(time*speed+phase-1.32)-.17*landing)
+  if(stance){
+    r.head.rotation.x+=stance.head
+    r.head.rotation.y+=stance.look
+    r.head.rotation.z+=stance.recoil
+    r.back.rotation.y+=stance.follow
+    if(id!==41){
+      r.hair.rotation.z-=.64*stance.recoil
+      r.tips.rotation.y+=stance.follow-stance.look*.33
+    }
+  }
   if(id===53){
     const stand=(1-move)*(1-pulse)
     r.body.rotation.set(-.129*stand+.061*move+.059*pulse-.065*wind-.078*kick-hit*.15,

@@ -81,7 +81,7 @@ export class Studio {
     renderer.render(scene,stage.camera)
     renderer.setRenderTarget(null)
     scene.overrideMaterial=null
-    if(actor.p.hero===53){
+    if(![6,17,23,29,35,41,57,60].includes(actor.p.hero)){
       // Project both soles onto the plinth. A lifted heel softens the
       // shadow and shortens its dark core while the other boot is planted.
       for(let i=0;i<2;i++){

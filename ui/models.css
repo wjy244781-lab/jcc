@@ -104,6 +104,7 @@
   .unit-info .view-model{width:auto;margin:.16em .12em .14em .34em;padding:.3em .4em;min-height:2.28em;white-space:nowrap}
   .unit-info .view-model .ic{display:none}
   .showcase{font-size:clamp(10px,2.94vh,14px)}
+  .showcase .turntable{width:58%}
   .showcase .bio{width:37%;left:60%;height:74%;top:11%}
   .model-name h2{font-size:2.64em}.faction{margin:.65em 0}
   .story h3{padding:.6em 0 .3em}.story p{min-height:0}

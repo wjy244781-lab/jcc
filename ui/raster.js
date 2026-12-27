@@ -41,7 +41,7 @@ export function drawCPU(stage) {
       let x=verts[j],y=verts[j+1],z=verts[j+2]
       if(index===2){
         y+=flex.array[i]*blink
-        if(chain)y+=mesh.geometry.attributes.expression.array[i]*mesh.material.uniforms.smirk.value
+        if(mesh.geometry.attributes.expression)y+=mesh.geometry.attributes.expression.array[i]*mesh.material.uniforms.smirk.value
         x+=(mesh.geometry.attributes.gaze?.array[i]??0)*mesh.material.uniforms.gazeOffset.value
       }
       if(index===18 && flex.array[i]>0){

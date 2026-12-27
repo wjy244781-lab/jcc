@@ -21,8 +21,8 @@ function atlas(src,fallback){
   return sampler
 }
 
-export function jinxMaps(studio){
-  const inkMap=atlas('assets/jinx-paint.png',[255,255,255])
+export function jinxMaps(studio,collection=false){
+  const inkMap=atlas(collection?'assets/atelier-paint.png':'assets/jinx-paint.png',[255,255,255])
   if(!studio)return {inkMap}
   return {
     inkMap,
@@ -152,7 +152,13 @@ void main(){
   float drift=along+.14*ndh;
   float silk=exp(-drift*drift*7.8/max(.04,rough*rough))*smoothstep(.2,.96,ndh);
   float sheen=exp(-41.*(along-.29)*(along-.29))*smoothstep(.04,.76,ndh);
-  color+=hair*(vec3(.013,.054,.122)+base*.47)*(silk+.34*sheen)*(.12+.88*sun)*ao;
+  #ifdef ATELIER
+    // Preserve each hair colour under key light, especially black and red hair.
+    vec3 fiber=mix(vec3(.045,.052,.072),sqrt(base)*vec3(.49,.48,.54),.57);
+    color+=hair*fiber*(silk+.29*sheen)*(.14+.86*sun)*ao;
+  #else
+    color+=hair*(vec3(.013,.054,.122)+base*.47)*(silk+.34*sheen)*(.12+.88*sun)*ao;
+  #endif
   vec3 r=reflect(-v,n);
   float strip=1.-smoothstep(.035,.13+rough*.31,abs(r.y+.1));
   vec3 reflection=mix(vec3(.19,.125,.18),vec3(.92,1.08,1.4),smoothstep(-.12,.55,r.y));

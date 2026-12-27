@@ -127,5 +127,49 @@ export function gesture(clip,id,kind,i){
     if(kind==='shield'){pitch-=1.08*spell;spread-=.15*pulse}
     if(paired.has(id))wrist+=1.28*spell
   }
+  // Return the hand to its individual resting pose only after follow-through.
+  // The two-handed weapons have a separate IK target in rig.js.
+  const restWeight=(1-pulse)*(1-.77*move)
+  const trail=sin(time*1.17+phase-.47*s)
+  if(rest===loose||rest===claw){
+    bend+=restWeight*(.039*trail-.055)
+    twist-=restWeight*s*(.106+.088*shift)
+    roll+=restWeight*(.046*idle-.051*trail)
+  }
+  if(rest===thrower||rest===high){
+    const float=restWeight*(.61+.39*trail)
+    pitch-=.135*float
+    bend-=.099*float
+    twist+=s*(.155*trail+.18)*restWeight
+    roll+=.102*float
+  }
+  if(id===17)wrist+=(2.38-1.18*wind)*(1-pulse)
+  if(id===2){yaw+=s*.41*restWeight;wrist+=restWeight*(i?.41:-.71)}
+  if(id===3&&i===1){bend-=.39*restWeight;spread+=.19*restWeight}
+  if(id===4&&!i){roll-=.22*(1-pulse);spread+=.09*restWeight}
+  if(id===20&&!i)roll-=.19*(1-pulse)
+  if(id===9&&i===0){bend-=1.03*restWeight; yaw+=.59*restWeight}
+  if(id===21||id===48){bend-=(i?.17:.49)*restWeight;spread+=.071*restWeight}
+  if(id===24&&i===1)spread+=.23*restWeight
+  if(id===27||id===28||id===36)spread+=(i?.143:.094)*restWeight
+  if(id===31&&i===1){twist+=.44*restWeight;bend-=.249*restWeight}
+  if(id===37&&!i){spread+=.28*restWeight;wrist-=.35*restWeight}
+  if(id===40)wrist+=(2.23-1.1*wind)*(1-pulse)
+  if(id===42&&!i){wrist-=.25*restWeight;roll-=.43*restWeight}
+  if(id===46&&i){bend-=.42*restWeight;spread+=.17*restWeight}
+  if(id===49&&i){bend-=.36*restWeight;spread+=.34*restWeight}
+  if(id===52&&!i){roll-=.24*restWeight;wrist+=.23*restWeight;spread+=.18*restWeight}
+  if(id===56&&i)spread+=.32*restWeight
+  if(id===57){spread+=.22*restWeight;twist-=s*.26*restWeight}
+  if(id===58&&!i){roll-=.26*restWeight;wrist+=.26*restWeight}
+  if(id===59&&i){bend+=.225*restWeight;spread-=.13*restWeight}
+  if(id===60&&!i){roll-=.18*restWeight;pitch-=.28*restWeight}
+  if(id===61&&i){spread+=.164*restWeight;bend-=.23*restWeight}
+  if(id===62){
+    spread+=.097*restWeight
+    wrist-=.35*restWeight
+    bend+=(i?-.16:.19)*restWeight
+    yaw+=s*.16*restWeight
+  }
   return {pitch,bend,spread:s*spread,wrist,yaw,roll:s*roll,twist}
 }

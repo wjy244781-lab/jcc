@@ -1,3 +1,4 @@
+import {shadeMesh,expression} from './atelier.js'
 import {forge} from './relics.js'
 import {hareId,poseHare,sculptHare} from './spirit.js'
 import * as T from 'three'
@@ -30,14 +31,18 @@ function trimCache(keep){
 }
 // Positions are joint-local. Keep the whole unit, weapon and ornaments in one
 // draw, including the extra weights for blinking and trailing locks.
-export function modelData(id,source=false) {
-  if(!source&&cache.has(id)){
-    const data=cache.get(id)
-    cache.delete(id)
-    cache.set(id,data)
+export function modelData(id,source=false,detail=true) {
+  const roster=id>=0 && id<63 && id!==53
+  const high=roster && detail
+  const key=high?~id:id
+  if(!source&&cache.has(key)){
+    const data=cache.get(key)
+    cache.delete(key)
+    cache.set(key,data)
     return data
   }
   const p=palette(id), r=createRig(id)
+  p.detail=high
   let type='magic'
   if(id===hareId||id===hareId+1)sculptHare(r,p)
   else if (id===64) forge(r,p)
@@ -69,7 +74,7 @@ export function modelData(id,source=false) {
       const g=o.geometry
       if(!g.attributes.normal)g.computeVertexNormals()
       const matrix=inverse.clone().multiply(o.matrixWorld)
-      parts.push({g,chain:subtree.userData.chain,joint,matrix,color:o.material.color,eye:o.userData.eyelid,cloth:subtree.userData.cloth,material:o.userData.finish,gaze:o.userData.gaze,weapon:subtree.userData.weapon})
+      parts.push({g,chain:subtree.userData.chain,joint,matrix,color:o.material.color,eye:o.userData.eyelid,mood:o.userData.mood,cloth:subtree.userData.cloth,material:o.userData.finish,gaze:o.userData.gaze,weapon:subtree.userData.weapon})
       n+=g.attributes.position.count
       count+=g.index?.count??g.attributes.position.count
     })
@@ -78,19 +83,24 @@ export function modelData(id,source=false) {
   const flex=new Float32Array(n),lids=[]
   const jinx=id===53?{gaze:new Float32Array(n),expression:new Float32Array(n),
     uv:new Float32Array(2*n),weapon:new Uint8Array(n),chain:new Float32Array(n)}:null
+  const actor=roster?{gaze:new Float32Array(n),expression:new Float32Array(n)}:null
+  if(high){
+    actor.uv=new Float32Array(2*n)
+    actor.weapon=new Uint8Array(n)
+  }
   const sole={heel:0,toe:0}
   let lidTop=-Infinity,lidBottom=Infinity
   const rgb=new Uint8Array(4*n),tri=n>65535?new Uint32Array(count):new Uint16Array(count)
   const vec=new T.Vector3(),norm=new T.Matrix3(),gold=new T.Color(p.gold)
   const gem=new T.Color(p.gem),skin=new T.Color(p.skin),hair=new T.Color(p.hair)
   let vi=0,ii=0
-  for(const {g,chain,joint,matrix,color,eye,cloth,material,gaze,weapon} of parts){
+  for(const {g,chain,joint,matrix,color,eye,mood,cloth,material,gaze,weapon} of parts){
     const {position,normal,tint}=g.attributes
     const srgb=color.clone().convertLinearToSRGB()
     // The fourth byte indexes material response, independent of brightness.
-    const finish=material??(color.equals(gem)?255:color.equals(skin)?62:color.equals(hair)?124:
+    const finish=high&&gaze&&material!==255?35:material??(color.equals(gem)?255:color.equals(skin)?62:color.equals(hair)?124:
       color.equals(gold)||srgb.r>.79&&srgb.g>.46&&srgb.b<srgb.g*.74?188:0)
-    const chart=jinx&&atlasChart(g,finish)
+    const chart=(jinx||high)&&atlasChart(g,finish,high)
     norm.getNormalMatrix(matrix)
     const offset=vi
     for(let i=0;i<position.count;i++,vi++){
@@ -101,6 +111,16 @@ export function modelData(id,source=false) {
         blush=.16*Math.exp(-dx*dx-dy*dy)*T.MathUtils.smoothstep(vec.z,.01,.079)
       }
       if(joint===14 && id!==41 && id!==53)flex[vi]=T.MathUtils.smoothstep(-vec.y,.12,1.43)
+      if(actor){
+        if(high){
+          chart(i,actor.uv,vi)
+          actor.weapon[vi]=Number(!!weapon)
+        }
+        if(joint===2){
+          actor.gaze[vi]=(gaze??0)*.0023
+          if(mood)actor.expression[vi]=expression(mood,vec,p)
+        }
+      }
       if(jinx){
         chart(i,jinx.uv,vi)
         jinx.gaze[vi]=gaze??0
@@ -137,12 +157,22 @@ export function modelData(id,source=false) {
       }
       rgb[vi*4+3]=finish
     }
+    const start=ii
     if(g.index)for(const i of g.index.array)tri[ii++]=offset+i
     else for(let i=0;i<position.count;i++)tri[ii++]=offset+i
+    // Reflections reverse winding. Keep outward normals and the tangent
+    // frame on the same side when flattening mirrored parts to rig space.
+    if(roster&&matrix.determinant()<0){
+      for(let k=start;k<ii;k+=3){
+        const swap=tri[k+1]
+        tri[k+1]=tri[k+2]
+        tri[k+2]=swap
+      }
+    }
   }
   // Cull the original collapsed poles first, before rounding sculpt
   // corrections can re-open a sliver at the tip of a strand.
-  let triangles=tri
+  let triangles=roster?cleanTopology(tri,xyz,orient):tri
   if(jinx){
     triangles=cleanTopology(tri,xyz,orient)
     if(!source){
@@ -157,9 +187,10 @@ export function modelData(id,source=false) {
     const line=jinx?.0007+.109*(x-.018)-.0031*Math.sin(Math.PI*(x-.018)/.046):lidLine
     flex[i]=(line-xyz[i*3+1])*(jinx?.99:.94)
   }
-  if(jinx)for(const [key,array] of Object.entries(jinx)){
+  if(jinx||actor)for(const [key,array] of Object.entries(jinx||actor)){
     geo.setAttribute(key,new T.BufferAttribute(array,key==='uv'?2:1))
   }
+  if(high&&!source)geo.userData.baked=shadeMesh(id,xyz,rgb)
   geo.setIndex(new T.BufferAttribute(triangles,1))
   geo.setAttribute('position',new T.BufferAttribute(xyz,3))
   geo.setAttribute('normal',new T.BufferAttribute(orient,3,true))
@@ -168,7 +199,7 @@ export function modelData(id,source=false) {
   geo.setAttribute('flex',new T.BufferAttribute(flex,1))
   const data={geo,p:{...p,id,skinId:p.id,sole},type}
   if(!source){
-    cache.set(id,data)
+    cache.set(key,data)
     trimCache(geo)
   }
   return data
@@ -178,7 +209,7 @@ const vertexShader=`
 ${deform}
 attribute vec4 paint;
 varying vec4 dye;
-#ifdef JINX
+#if defined(JINX) || defined(ATELIER)
   varying vec2 surfaceUV;
   varying vec3 eyePosition;
 #endif
@@ -194,7 +225,7 @@ void main(){
   vec4 point = bone * localVertex();
   surface=normalMatrix * mat3(bone) * normal;
   dye=paint;
-  #ifdef JINX
+  #if defined(JINX) || defined(ATELIER)
     surfaceUV=uv;
     eyePosition=(modelViewMatrix*point).xyz;
   #endif
@@ -209,7 +240,7 @@ void main(){
 }`
 const fragmentShader=`
 varying vec4 dye;
-#ifdef JINX
+#if defined(JINX) || defined(ATELIER)
   varying vec2 surfaceUV;
   varying vec3 eyePosition;
 #endif
@@ -300,18 +331,20 @@ void main(){
 }`
 
 export class Figurine {
-  constructor(id,studio){
-    const {p,type,geo}=modelData(id)
+  constructor(id,studio,detail=true){
+    const {p,type,geo}=modelData(id,false,detail)
+    const layered=id===53||p.detail
     users.set(geo,(users.get(geo)||0)+1)
     this.p=p
     this.type=type
     this.rig=createRig(id)
     const material=new T.ShaderMaterial({
-      vertexShader,fragmentShader:id===53?jinxFragment:fragmentShader,side:T.DoubleSide,
-      defines:{...(studio?{EXHIBIT:1}:{}),...(id===53?{JINX:1}:{})},
+      vertexShader,fragmentShader:layered?jinxFragment:fragmentShader,side:T.DoubleSide,
+      defines:{...(studio?{EXHIBIT:1}:{}),...(id===53?{JINX:1}:p.detail?{ATELIER:1}:{})},
 
       uniforms:{
-        ...(id===53?{...jinxMaps(studio),braidMatrices:{value:this.rig.braids.matrices}}:{}),
+        ...(layered?jinxMaps(studio,p.detail):{}),
+        ...(id===53?{braidMatrices:{value:this.rig.braids.matrices}}:{}),
         bones:{value:this.rig.bones.map(b=>b.matrixWorld)},
         blink:{value:0},gazeOffset:{value:0},smirk:{value:0},
         breeze:{value:new T.Vector2()},
@@ -345,7 +378,7 @@ export class Figurine {
     if(rig.braids)updateBraids(rig.braids)
     const u=mesh.material.uniforms
     u.blink.value=state.time?eyelidPose(state.time,state.phase??0):0
-    if(p.hero===53){
+    if(p.hero<63){
       u.gazeOffset.value=gazePose(state.time??0,state.phase??0)*(1-(action||0))
       u.smirk.value=smirkPose(state.time??0,state.phase??0,action||0,cast)
     }
@@ -360,14 +393,14 @@ export class Figurine {
     }
     u.charge.value=cast&&action?Math.sin(Math.PI*action):0
     mesh.position.set(x-width/2,height/2-y,(y-height/2)/Math.tan(Math.max(.27,tilt)))
-    if(p.hero===53&&mesh.material.defines.EXHIBIT)mesh.position.z=0
+    if(mesh.material.defines.EXHIBIT||state.faceFocus)mesh.position.z=0
     mesh.rotation.set(tilt,heading,0)
     mesh.scale.setScalar(size*(1-fall*.92))
-    if(p.hero===53&&state.faceFocus){
+    if(state.faceFocus){
       // Move the orbit pivot to the posed head. A fixed screen offset would
       // lose the face on profile views, especially during the walking loop.
       const anchor=this.faceAnchor??=new T.Vector3()
-      anchor.set(-.018,-.033,.012).applyMatrix4(rig.head.matrixWorld)
+      anchor.set(p.hero===53?-.018:0,p.hero===53?-.033:.002,.012).applyMatrix4(rig.head.matrixWorld)
         .applyQuaternion(mesh.quaternion).multiplyScalar(-mesh.scale.x)
       anchor.z=0
       mesh.position.lerp(anchor,state.faceFocus)

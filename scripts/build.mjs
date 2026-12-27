@@ -6,7 +6,7 @@ const read = path => readFileSync(path, 'utf8')
 const types = { '.png':'image/png', '.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.mp3':'audio/mpeg' }
 const inline = path => 'data:'+types[extname(path)]+';base64,'+readFileSync(path).toString('base64')
 const code = await build({entryPoints:['ui/app.js'],bundle:true,write:false,format:'iife',target:'es2020', minify:true})
-const js = code.outputFiles[0].text.replace(/assets\/(?:clouds\.mp3|jinx-(?:paint|normal|orm)\.png)/g,inline).replace(/<\/script/gi,'<\\/script')
+const js = code.outputFiles[0].text.replace(/assets\/(?:clouds\.mp3|(?:atelier-paint|jinx-(?:paint|normal|orm))\.png)/g,inline).replace(/<\/script/gi,'<\\/script')
 const html = read('index.html')
   .replace(/<script type="importmap">.*?<\/script>/,'')
   .replace('assets/mark.svg',()=>inline('assets/mark.svg'))

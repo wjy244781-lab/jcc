@@ -119,7 +119,7 @@ try{
   assert.match(await ui('.reference').textContent(),/维克托的愿景/)
   await filter(0)
   await q('回合扣血')
-  assert.match(await ui('.reference').textContent(),/落败固定扣 4 点生命/)
+  assert.match(await ui('.reference').textContent(),/落败扣 4 点生命，胜方不扣，平局双方各扣 4 点。阶段和敌方幸存棋子数不影响扣血/)
   await q('炼金纹章')
   assert.match(await ui('.reference').textContent(),/7 人.*100 微光.*220 最大生命值/)
   await q('发条猴子')

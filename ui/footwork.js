@@ -65,12 +65,13 @@ export function footwork(r,p,clip){
   const kickPower=kick?wind*.61+strike:0
   const push=clip.melee?side*(strike*.116-wind*.086):.021*strike
   const walk=move*(floating||fixed?0:1)
-  const halfStep=robe?.116:mechanical.has(id)?.206:.295
+  const fullSkirt=id===4||id===7||id===16
+  const halfStep=fullSkirt?.192:robe?.116:mechanical.has(id)?.206:.295
   // Flatten the speed of the planted boot through the middle of the stride.
-  const stride=halfStep*walk*(id===53?.946*cos(gait)+.054*cos(3*gait):cos(gait))
+  const stride=halfStep*walk*(.946*cos(gait)+.054*cos(3*gait))
   const stand=1-walk
   const drift=(p.female?.051:.033)*weight
-  const lean=stand*(drift+.01*sway)-walk*.049*sin(gait)+kickPower*.099*side+
+  const lean=(clip.hip??0)+stand*(drift+.01*sway)-walk*.049*sin(gait)+kickPower*.099*side+
     (id===53?stand*(.114-.12*clip.pulse):0)
   const forward=push*.58+stand*lead*.095
   const clearance=bend+wind*.056+hit*.047+walk*(.052-.027*sin(gait)**2)
@@ -94,14 +95,14 @@ export function footwork(r,p,clip){
     // Small clearance between baked rotation samples while the feet turn.
     const clearance=id===53?.00027*walk+.00011*clip.pulse:0
     const dy=(.113+lift)*leg+(edge??0)*sin(roll)+clearance
-    const hipRise=id===53?.038*stand*s:0
+    const hipRise=id===53?.038*stand*s:(clip.hip??0)*.32*s
     const safeHeight=dy+Math.sqrt(Math.max(.1,(.826*leg)**2-dx*dx-dz*dz))-hipRise
     // Ease into the extension limit to avoid snapping a knee straight as
     // the weight transfers to the other foot under the raised launcher.
-    if(id===53){
-      const margin=.038,overlap=Math.max(0,margin-Math.abs(height-safeHeight))
+    {
+      const margin=id===53?.038:.021,overlap=Math.max(0,margin-Math.abs(height-safeHeight))
       height=Math.min(height,safeHeight)-overlap*overlap/(4*margin)
-    }else height=Math.min(height,safeHeight)
+    }
     const target=ankles[i]
     target.set(dx,dy,dz)
     target.yaw=yaw
@@ -137,8 +138,11 @@ export function footwork(r,p,clip){
       plant(r,i,a.x,a.y-hip.position.y,a.z,a.yaw,a.roll,id===53?a.yaw*.12:a.yaw)
     }
   }
-  const skirtLift=robe?.067:.26
+  // Let a closed skirt swing forward with the leading thigh instead of
+  // trailing like an open coat. The waist stays anchored to the hips.
+  const skirtLift=fullSkirt?-.125-.088*sin(gait)**2:robe?.067:.26
   r.skirt.rotation.set(.027*sway+walk*skirtLift+.052*wind,
     r.body.rotation.y*.39-.126*walk*cos(gait),.043*sin(phase+time*2.2)+lean*.31)
+  if(fullSkirt)r.skirt.rotation.y-=.19*walk*cos(gait-.19)
   if(id===53)r.skirt.rotation.set(.02*walk,.21+.077*clip.pulse+.093*walk*cos(gait),.132*stand+.017*sway)
 }

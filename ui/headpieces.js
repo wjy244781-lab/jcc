@@ -1,3 +1,4 @@
+import {bezel,clockDetails,glass,helm} from './portrait-armor.js'
 import { ball, box, loft, rod, tube, poly } from './mini.js'
 
 const sides=[-1,1]
@@ -23,7 +24,13 @@ export function hood(s,cloth,edge){
     const r=Math.sqrt(1-.997*k**5)
     return [x*r,y*r+.157*k,z-(z+1.511)*k]
   }))
-  s.skin(cloth,fabric,false)
+  s.paint(s.skin(cloth,fabric,false),0,i=>{
+    const v=Math.floor(i/27)/9,a=tau*(i%27)/26
+    return [.69+.31*Math.cos(v*3)+.207*Math.sin(a*7-v*2),.021]
+  })
+  const lining=hem.map(([x,y,z])=>[x*.624,y*.614,z-.711])
+  s.paint(s.skin('#17182d',[hem,lining],false),0,i=>[i<27?.936:.452])
+  tube(s.root,cloth,hem.map(([x,y,z])=>[x*1.018,y*1.018,z-.092]),.089)
   s.bead(cloth,0,.168,-1.462,.169,.151,.114)
   tube(s.root,edge,hem,.065)
 }
@@ -36,18 +43,25 @@ export function goggles(s,y,z,lens,r=.427,metal=gold){
       const a=tau*i/14
       return [x+r*Math.sin(a),y+r*.882*Math.cos(a),z]
     })
-    tube(s.root,metal,ring,r*.146,5)
+    if(s.detail)bezel(s,x,y,z+.053,r,metal,.882)
+    else tube(s.root,metal,ring,r*.146,5)
     if(lens){
       s.bead(soot,x,y,z-.098,r*1.106,r,.207)
-      s.bead(lens,x,y,z+.006,r*.867,r*.761,r*.333)
-      s.bead('#fff5c6',x-r*.336,y+r*.291,z+r*.284,r*.201,r*.098,.013)
-      s.bead(white,x+r*.366,y-r*.252,z+r*.273,r*.083)
+      glass(s,x,y,z+.049,r*.912,r*.811,r*.378,lens,lens==='#d71636'||lens==='#b4d821')
     }
     tube(s.root,metal,[[x+d*r,y,z],[d*1.089,y,.45],[d*1.009,y*.84,-.306]],r*.11)
   }
 }
 
 export function grin(s,w,y,z,h,tooth,ivory=white,tongue=false,snarl=false){
+  // The lip curves into the cheeks and wraps behind the jaw hinge.
+  const n=s.detail?36:18
+  const gumRings=[[.919,.138],[1,.092],[1.043,.024],[1.079,-.092],[1.09,-.261]]
+  const lip=gumRings.map(([r,depth])=>Array.from({length:n},(_,i)=>{
+    const a=i*tau/n,x=Math.sin(a),v=Math.cos(a)
+    return [x*w*r,y+h*(v*r+(snarl?-.037:.157)*x*x),z+depth-.097*x*x]
+  }))
+  s.paint(s.skin('#9a4655',lip),62,i=>[[.742,1.104,.944,.618,.399][Math.floor(i/n)]])
   s.bead('#371526',0,y,z,w,h,.142)
   s.bead('#c45966',0,y-h*.489,z+.068,w*.538,h*.393,.093)
   // Build a shallow dental arch. Both rows meet the gums and curve into
@@ -122,6 +136,7 @@ function clockwork(s,p){
     rod(root,soot,[d*1.139,.111,0],[d*1.254,.111,0],.285,.219,10)
     rod(root,gold,[d*1.182,.111,0],[d*1.303,.111,0],.136,.125,8)
   }
+  clockDetails(s,p,wrapped)
 }
 function voidMaw(s,p){
   const {gold}=p
@@ -134,7 +149,16 @@ function voidMaw(s,p){
   for(const [r,z,c] of [[.784,.799,soot],[.664,.834,'#101555'],[.51,.866,'#02478e'],[.381,.899,'#06a1dc'],[.205,.927,'#9bfbff']]){
     s.bead(c,0,-.214,z,r,r,.042)
   }
-  tube(s.root,gold,ring(.779,.817),.102)
+  bezel(s,0,-.214,.879,.73,gold)
+  // Luminous helical throat. Darken the lip along the outer shell.
+  for(let i=0;i<12;i++){
+    const a=tau*i/12
+    const at=(offset,r,z)=>[Math.sin(a+offset)*r,-.214+Math.cos(a+offset)*r,z]
+    s.lock(i%2?'#5cfcff':'#3997ff',at(0,.597,.916),at(.117,.488,.957),
+      at(.233,.231,.996),at(.817,.041,.978),.036).userData.finish=255
+    s.stone(gold,...at(0,.734,.914),.089,.107,.062)
+  }
+  s.bead('#c4fdff',0,-.214,.981,.134,.142,.039).userData.finish=255
   tube(s.root,p.light,ring(.47,.906),.037)
   for(const d of sides){
     for(const k of [-1,1]){
@@ -149,7 +173,8 @@ function voidMaw(s,p){
       s.bead(gold,x,y,.684,.391,.261,.129)
       s.bead(soot,x,y,.769,.291,.191,.109)
       s.bead('#278aff',x,y,.84,.203,.123,.099)
-      s.bead('#beffff',x,y,.931,.091,.056,.026)
+      glass(s,x,y,.921,.203,.127,.099,'#007aff',true)
+      bezel(s,x,y,.914,.222,gold,.678)
     }
     s.lock(gold,[0,.627,.753],[d*.433,.96,.553],[d*.863,.927,.369],[d*1.24,1.09,-.207],.165)
     s.stone('#268af4',d*.511,1.038,-.062,.259,.587,.272)
@@ -203,6 +228,7 @@ export function armoredHead(s,p){
       mask(plate,[[0,1.419,.063],[0,.721,1.065],[.763,.569,.847],[1.212,.428,.516]])
     }
   }
+  helm(s,p,plate,border)
   if(!ivory){
     s.stone(border,0,.617,1.124,.183,.322,.082)
     s.stone(gem,0,.621,1.18,.129,.248,.081)
@@ -215,6 +241,15 @@ function mane(s,tint,shade,wolf,ogre){
     const a=tau*i/19,x=Math.sin(a)
     const y=Math.cos(a)*(ogre&&Math.cos(a)>.66?.681:1)
     const r=(i%2?.257:.003)+(wolf?1.439:1.308)
+    if(s.detail||i%2===0){
+      const wave=.25*Math.sin(i*12.39)
+      const tip=[x*(r+.38)+y*(.457+wave),y*(r+.163)-x*(.352+wave),-.882]
+      const base=[x*.687,y*.718,.254],mid=[x*1.627+y*.643,y*1.611-x*.423,.952]
+      const end=[x*1.582+y*.313,y*1.679-x*.287,.175]
+      s.lock(i%3===0?tint:shade,base,mid,end,tip,.157,.859).userData.finish=124
+      s.lock(tint,base,[mid[0]*1.12,mid[1]*1.14,1.117],[end[0]*.93,end[1]*1.067,.586],
+        [tip[0]*1.08,tip[1]*1.083,-.38],.096,.762).userData.finish=124
+    }
     s.sweep(i%2?tint:shade,[x*.756,y*.757,.219],[x*1.417+y*.356,y*1.327-x*.29,.678],[x*1.424+y*.223,y*1.52-x*.196,-.463],[x*r+y*.223,y*r-x*.283,-1.194],[.119,.265,.362,.326,.267,.187,.021],1.094)
   }
 }
@@ -235,12 +270,12 @@ export function animalHead(s,p){
   }
   if(rat)hood(s,'#384334','#9c885f')
   const reach=wolf?1.49:rat?1.596:1.016
-  const narrow=wolf||rat, bite=narrow||ogre
+  const narrow=wolf||rat
   s.bead(muzzle,0,-.381,.661,.927,.721,.496)
   if(!engineer){
     const teeth=id===33?'#d6a454':white
-    const open=bite?.533:pilot?.397:id===33?.136:.345
-    grin(s,wolf?.581:rat?.477:pilot?.424:.737,-.586,reach+.071,open,bite?.671:.514,teeth,ogre,wolf||rat||id===55)
+    const open=wolf?.476:rat?.483:ogre?.429:pilot?.454:id===33?.127:id===55?.231:.403
+    grin(s,wolf?.532:rat?.434:pilot?.424:.737,wolf?-.648:-.586,reach+.071,open,wolf?.71:rat?.648:ogre?.531:.486,teeth,ogre,wolf||rat||id===55)
     if(narrow){
       s.bead(muzzle,0,-.783,reach-.266,.52,.497,.351)
       s.bead(muzzle,0,-.346,1.048,.582,.657,.441)
@@ -267,10 +302,10 @@ export function animalHead(s,p){
       const x=d*.474
       s.bead(soot,x,.148,.893,.305,.211,.143)
       s.bead(iris,x,.152,.984,.204,.143,.116)
-      if(!wolf)s.bead(soot,x,.154,1.074,.076,.113,.058)
+      if(!wolf)s.bead(soot,x,.154,1.074,.076,.113,.058).userData.gaze=1
       s.bead('#ffe5a1',x+.04,.092,1.113,.022)
       s.stroke(soot,[d*.218,.128,1.004],[d*.327,.381,1.112],[d*.629,.339,1.074],[d*.82,.231,.961],.038)
-      s.bead('#ffffff',x-.063,.184,1.1,.039)
+      s.bead('#ffffff',x-.063,.184,1.1,.039).userData.gaze=1
       if(!engineer&&id!==26){
         s.lock(fur,[d*.064,.126,1.113],[d*.564,.293,1.193],[d*.739,.619,.716],[d*1.376,.556,.11],.192,.801)
       }
@@ -327,6 +362,7 @@ export function animalHead(s,p){
       }
     }
   }
+  creatureDetail(s,p,fur,muzzle,reach)
   if([26,33,41,45,47].includes(id)){
     const color=pilot?'#334b67':rat?'#d71636':id===26?'#b4d821':null
     goggles(s,.191,1.113,color,id===33||rat?.362:.468)
@@ -351,6 +387,106 @@ export function riderHead(s) {
     }
     s.lock('#4e2d21',[d*.627,.447,.532],[d*.897,.124,.751],[d*1.243,-.121,.253],[d*1.219,.177,.036],.241)
   }
-  grin(s,.47,-.462,.781,.236,.432)
+  // Round toddler smile, with one continuous upper dental arch.
+  s.bead('#471a25',0,-.436,.808,.361,.211,.071)
+  s.bead('#e9807d',0,-.527,.854,.238,.089,.043)
+  const teeth=[.013,.107].map(h=>Array.from({length:15},(_,i)=>{
+    const t=i/7-1
+    return [.317*t,-.421+.066*t*t+h*(1-.918*t*t),.901-.061*t*t]
+  }))
+  s.skin('#fff0d8',teeth,false)
+  s.bead('#bb664c',0,-.227,.903,.086,.057,.041)
+  for(const d of sides){
+    s.stroke('#43261d',[d*.184,.094,.928],[d*.263,.269,.921],[d*.452,.304,.893],[d*.621,.169,.741],.036)
+    s.bead('#211d21',d*.364,-.108,.939,.066,.089,.031)
+    s.bead('#fff3d4',d*.364-.029,-.056,.97,.027)
+  }
   goggles(s,.838,.771,'#243f58',.344)
+}
+
+function creatureDetail(s,p,fur,muzzle,reach){
+  const {hero:id}=p
+  const wolf=id===62,rat=id===47,ogre=id===36,engineer=id===45,pilot=id===41
+  const wild=wolf||ogre||rat
+  // Anchor the snout to the bridge, above the front teeth. The broad nose
+  // pad and the philtrum project beyond the upper lip at three quarters.
+  const z=reach+(wild?.381:.267),y=wolf?-.069:ogre?-.027:rat?-.103:-.091
+  const nasal=wolf?'#241d28':ogre?'#392939':id===33?'#9d5253':'#ca625d'
+  const r=wolf?.294:ogre?.259:rat?.173:engineer?.153:.193
+  s.bead(nasal,0,y,z,r,r*.592,.142)
+  for(const d of sides){
+    s.bead('#311720',d*r*.49,y-.026,z+.126,r*.208,.033,.017)
+    s.stroke('#f8a58a',[0,y+r*.44,z+.074],[d*r*.19,y+r*.53,z+.097],
+      [d*r*.56,y+r*.456,z+.102],[d*r*.703,y+r*.247,z+.074],.009)
+    if(wild){
+      const x=wolf?.511:rat?.424:.769
+      const tint=wolf?'#857278':ogre?'#d2d98f':'#cdc0b3'
+      s.sweep(muzzle,[d*.014,y-.118,z-.119],[d*x*.457,y+.052,z+.083],
+        [d*x*.919,-.098,z-.184],[d*x*1.116,-.529,z-.481],[.096,.137,.163,.128,.104,.074],.873)
+      s.lock(tint,[d*.046,y-.166,z-.061],[d*x*.444,y-.066,z+.047],
+        [d*x*.863,y-.077,z-.119],[d*x*1.156,-.19,z-.357],.057)
+      for(let i=0;i<4;i++){
+        const a=[d*(.139+i*.039),y+.011-.018*i,z-.054*i]
+        s.lock(i%2?fur:muzzle,a,[d*.442,.134-i*.026,z-.091],[d*.762,.069-i*.134,1.214],
+          [d*(1.034+.116*i),-.181-.235*i,.591],.087,.774)
+      }
+    }
+    if(wolf||ogre){
+      const amber=wolf?'#fd2022':'#a1f933'
+      const iris=wolf?'#ffbb53':'#efff62'
+      const x=.444*d
+      s.lock('#241a2b',[d*.172,.094,1.186],[d*.376,.171,1.25],[d*.681,.301,1.121],[d*.856,.416,.827],.138,.809)
+      s.sweep(amber,[d*.199,.085,1.203],[d*.341,.094,1.294],[d*.627,.224,1.239],[d*.746,.284,.992],[.009,.057,.081,.068,.017],.819).userData.finish=255
+      const pupil=s.bead(iris,x,.149,1.281,.041,.056,.019)
+      pupil.userData={finish:255,gaze:1}
+      s.bead('#fffce3',x-.016,.183,1.31,.018).userData.gaze=1
+      if(ogre){
+        for(let i=0;i<7;i++){
+          const a=i*.308
+          const x=1.49+.423*Math.sin(a),y=.167+.416*(1-Math.cos(a))
+          rod(s.root,'#7e664f',[d*x,y,.111],[d*(x+.038*Math.cos(a)),y+.038*Math.sin(a),.113],.23-.013*i,.228-.013*i,12)
+        }
+      }
+    }
+    if(pilot||engineer||id===26){
+      if(!engineer){
+        s.sweep('#aa6945',[d*.074,1.207,.152],[d*.471,1.191,.554],[d*1.217,.776,.341],[d*1.123,-.011,.22],[.062,.073,.071,.052,.046])
+        s.stone(p.gold,d*.292,.971,.817,.119,.113,.062)
+        rod(s.root,'#392331',[d*.919,.102,-.146],[d*1.247,.102,-.146],.398,.361,16)
+        rod(s.root,p.gold,[d*1.242,.102,-.146],[d*1.292,.102,-.146],.317,.301,16)
+      }
+      if(engineer||pilot)for(let i=0;i<6;i++){
+        const k=i/5
+        const tip=[d*(1.681-.351*k),-.344+.726*k,.897]
+        s.sweep(i%2?'#e5bb91':'#ffefd2',[d*.038,-.177,1.273],[d*.332,-.238,1.538],
+          [d*1.138,-1.13+.733*k,1.504],tip,[.068,.079,.114,.103,.062,.024,.001],.761).userData.finish=124
+      }
+    }
+    if(id===33||engineer||id===55){
+      const hair=id===55?'#efe3ff':engineer?'#ffce69':'#eaddd6'
+      for(let i=0;i<6;i++){
+        const k=i/5,lift=engineer?.653:.176
+        const a=[d*(.066+.466*k),.706,.473]
+        const b=[d*(.307+.562*k)-.357,1.691+lift-.361*k,1.071-.612*k]
+        const c=[d*(.781+.439*k),1.395+lift-.791*k,.783]
+        const tip=[d*(.912+.598*k),1.768+lift-.991*k,-.229]
+        s.sweep(i%2?fur:hair,a,b,c,tip,[.074,.182,.226,.199,.136,.061,.002],.764).userData.finish=124
+      }
+    }
+    if(id===33||id===26||id===55||engineer){
+      const outer=engineer?-.247:id===33?.381:1.023
+      for(let i=0;i<5;i++){
+        const k=i/5
+        s.lock(i%2?fur:muzzle,[d*.869,-.171,.238],[d*1.164,-.304+.335*k,.464],
+          [d*1.398,-.289+.456*k,.101],[d*(1.741-.247*k),outer*.648-.73+.614*k,.018],.079)
+      }
+    }
+    if(wolf){
+      for(let i=0;i<5;i++){
+        const k=i/4
+        s.lock(i%2?'#735865':'#9b6d6b',[d*1.018,.581,.096],[d*1.151,.961,.249],
+          [d*1.257,1.181,.187],[d*1.322,1.862-.664*k,-.106],.057)
+      }
+    }
+  }
 }

@@ -7,6 +7,7 @@ import {Studio} from './studio.js'
 // The inspection window gets a separate context so it can cover a paused replay.
 class Stage{
   constructor(exhibit=false){
+    this.exhibit=exhibit
     this.canvas=document.createElement('canvas')
     const context=this.canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true})
     if(context){
@@ -50,7 +51,7 @@ class Stage{
       let f=this.actors.get(key)
       if(!f || f.p.id!==state.id){
         if(f)this.remove(key,f)
-        f=new Figurine(state.id,this.studio)
+        f=new Figurine(state.id,this.studio,this.exhibit)
         this.actors.set(key,f)
         this.scene.add(f.mesh)
       }

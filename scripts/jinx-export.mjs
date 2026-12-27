@@ -3,15 +3,19 @@ import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import * as T from 'three'
+import {HEROES} from '../game/content.js'
 import {modelData} from '../ui/figures.js'
 import {createRig,pose} from '../ui/rig.js'
 import * as face from '../ui/deform.js'
 
 const out=process.argv[2]??fileURLToPath(new URL('../dist/jinx/',import.meta.url))
 const source=process.argv.includes('--source')
-const {geo,p,type}=modelData(53,source)
+const id=Number(process.argv.find(arg=>arg.startsWith('--hero='))?.slice(7)??53)
+if(!HEROES[id])throw Error('Invalid character id')
+const title=id===53?'Jinx':String(id).padStart(2,'0')+'-'+HEROES[id].name
+const {geo,p,type}=modelData(id,source)
 const a=geo.attributes
-const rig=createRig(53)
+const rig=createRig(id)
 rig.root.updateMatrixWorld(true)
 const rest=rig.bones.map(b=>b.matrixWorld.clone())
 const normalMatrix=rest.map(m=>new T.Matrix3().getNormalMatrix(m))
@@ -19,7 +23,7 @@ const grip=rig.bones.indexOf(rig.hands[1]),hinge=rig.bones.indexOf(rig.foregrip)
 
 // Typed arrays are packed into aligned buffer views, with a single embedded BIN.
 function document(name){
-  const json={asset:{version:'2.0',generator:'Yunhai Yijing / Jinx'},scene:0,
+  const json={asset:{version:'2.0',generator:'Yunhai Yijing / '+title},scene:0,
     scenes:[{name,nodes:[]}],nodes:[],meshes:[],materials:[],accessors:[],bufferViews:[]}
   if(source)json.asset.extras={vertexCount:a.position.count}
   const blocks=[]
@@ -71,7 +75,7 @@ const finishes={
 }
 function materials({json,view}){
   function texture(name){
-    const path=new URL('../assets/jinx-'+name+'.png',import.meta.url)
+    const path=new URL('../assets/'+(id!==53&&name==='paint'?'atelier-':'jinx-')+name+'.png',import.meta.url)
     if(!existsSync(path)||!a.uv)return
     const source=(json.images??=[]).push({name,mimeType:'image/png',bufferView:view(readFileSync(path))})-1
     return {index:(json.textures??=[]).push({source})-1}
@@ -84,7 +88,7 @@ function materials({json,view}){
     const mat={name,doubleSided:true,pbrMetallicRoughness:{
       baseColorTexture:paint,metallicFactor:orm?1:metalness,roughnessFactor:orm?1:roughness,metallicRoughnessTexture:orm
     },occlusionTexture:orm,normalTexture:normal}
-    if(key===255)mat.emissiveFactor=[.27,.035,.11]
+    if(key===255)mat.emissiveFactor=id===53?[.27,.035,.11]:new T.Color(p.gem).multiplyScalar(.32).toArray()
     const index=json.materials.push(mat)-1
     ids.set(key,index)
     return index
@@ -94,21 +98,21 @@ function materials({json,view}){
 // Keep shape keys on the moving facial areas only. Each primitive gets compact local
 // indices so importers never need to duplicate a whole multi-material body.
 function partition(){
-  if(!a.weapon)throw Error('modelData(53) requires a weapon attribute to separate Fishbones')
+  if(id===53&&!a.weapon)throw Error('modelData(53) requires a weapon attribute to separate Fishbones')
   const groups=new Map(),indices=geo.index.array
   for(let t=0;t<indices.length;t+=3){
     const i=indices[t]
-    const weapon=a.weapon.getX(i)>0
+    const weapon=id===53&&a.weapon.getX(i)>0
     if(weapon&&![grip,hinge].includes(a.joint.getX(i)))throw Error('Unexpected launcher parent')
     const eye=a.joint.getX(i)===2&&[i,indices[t+1],indices[t+2]].some(v=>a.flex.getX(v)||a.gaze.getX(v)||a.expression.getX(v))
-    const part=a.joint.getX(i)===hinge?'Folding grip':weapon?'Fishbones':eye?'Eyelids and eyes':'Jinx'
+    const part=a.joint.getX(i)===hinge?'Folding grip':weapon?'Fishbones':eye?'Eyelids and eyes':a.weapon.getX(i)?'Equipment':title
     const key=a.paint.array[i*4+3]
     if(!groups.has(part))groups.set(part,new Map())
     const materials=groups.get(part)
     if(!materials.has(key))materials.set(key,[])
     materials.get(key).push(i,indices[t+1],indices[t+2])
   }
-  if(!groups.has('Fishbones'))throw Error('Missing weapon geometry')
+  if(id===53&&!groups.has('Fishbones'))throw Error('Missing weapon geometry')
   return groups
 }
 
@@ -204,8 +208,9 @@ function sample(name,duration,targets){
     // breathing and loose hair clocks have a period longer than a step.
     const poseTime=walk?time-duration*T.MathUtils.smoothstep(t,0,1):time
     pose(rig,p,type,{time:poseTime,move:walk?1:0,gait:walk?t*2*Math.PI:0,action,cast:name==='cast'})
-    const weights=[face.eyelidPose(time,0)]
-    if(targets.length>1)weights.push(face.gazePose(time,0)*(1-action))
+    const eyeTime=walk&&id!==53?poseTime:time
+    const weights=[face.eyelidPose(eyeTime,0)]
+    if(targets.length>1)weights.push(face.gazePose(eyeTime,0)*(1-action))
     if(targets.length>2)weights.push(face.smirkPose(poseTime,0,action,name==='cast'))
     // Long hair, breathing, and gaze have independent periods. Ease them into
     // the first pose over the last part of the cycle for a seamless repeat.
@@ -237,7 +242,7 @@ function skeleton({json,accessor},initial){
     json.nodes.push(node)
   }
   json.scenes[0].nodes.push(0)
-  json.skins=[{name:'Jinx rig',skeleton:0,joints:rest.map((_,i)=>i),
+  json.skins=[{name:title+' rig',skeleton:0,joints:rest.map((_,i)=>i),
     inverseBindMatrices:accessor(matrices,'MAT4')}]
 }
 
@@ -262,10 +267,10 @@ function animation({json,accessor},{name,frames},eye){
 }
 
 function build(standalone,groups){
-  const doc=document(standalone?'Fishbones':'Jinx'),{json}=doc
+  const doc=document(standalone?'Fishbones':title),{json}=doc
   const material=materials(doc)
   const keys=['Blink','Gaze','Smirk']
-  const clips=standalone?[]:[['idle',2*Math.PI/2.34],['walk',2/3.88],['attack',.8],['cast',1.2]]
+  const clips=standalone?[]:[['idle',2*Math.PI/(p.heavy?1.93:2.34)],['walk',2/(p.heavy?3.27:3.88)],['attack',.8],['cast',1.2]]
     .map(([name,duration])=>sample(name,duration,keys))
   const first=clips[0]?.frames[0]
   if(!standalone)skeleton(doc,first)
@@ -297,4 +302,4 @@ function build(standalone,groups){
 mkdirSync(out,{recursive:true})
 const groups=partition()
 build(false,groups)
-build(true,groups)
+if(id===53)build(true,groups)
