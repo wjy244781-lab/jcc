@@ -22,7 +22,9 @@
 
 ![六费全身图](docs/screens/figures.webp)
 
-图鉴的「玩法」页收录 [jincc.txt](resource/jincc.txt) 全部 8 章，可按章节阅读或检索。装备页支持 10 种基础装备的组合查询，强化页可以按白银、黄金、棱彩和历史记录筛选。
+图鉴的「玩法」页收录 [jincc.txt](resource/jincc.txt) 全部 8 章，可按章节阅读或检索。强化页可以按白银、黄金、棱彩和历史记录筛选。
+
+在「弈子图鉴 → 装备」或对局中的「装备栏」打开装备百科。上方五个分类可以直接跳到对应位置，滚动时保留选中的装备。点散件可查看十种搭配，点成装能反查材料和光明版。搜索旁的方格按钮打开合成表。全局搜索支持装备名、散件、效果、英雄、羁绊、强化与异常突变。图标取自提供的截图，名称和效果按 S13 资料显示。其他赛季的汲取剑、虚空之杖等名称可以搜到对应合成位置的 S13 装备。
 
 [梅尔的全身像](docs/screens/illustration.webp) · [玩法手册](docs/screens/manual.webp)
 
@@ -129,6 +131,7 @@ node scripts/simulate.mjs 120
 npm run build
 npm run build:web
 npm run test:resources
+npm run test:equipment
 npm run test:board
 npm run test:browser
 npm run test:effects

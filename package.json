@@ -11,6 +11,7 @@
     "test:browser": "node tests/browser.mjs",
     "resources": "node scripts/import-resources.mjs && node scripts/import-gear.mjs && node scripts/verify-season.mjs",
     "test:resources": "node tests/resources.mjs",
+    "test:equipment": "node tests/equipment.mjs",
     "test:effects": "node tests/effects.mjs",
     "build": "node scripts/build.mjs",
     "build:web": "node scripts/web.mjs",

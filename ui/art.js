@@ -1,4 +1,5 @@
 import { ITEMS,HEROES } from '../game/content.js'
+import { specialItemIcon } from './special-items.js'
 // The gallery is numbered by champion, independently of the 3D rig.
 export function portrait(id, className='') {
   if(!HEROES[id])return `<span class="portrait summon-portrait">${traitIcon(id===63?7:id===64?24:6)}</span>`
@@ -13,6 +14,7 @@ const paths = {
   minus:'M5 12h14',
   close:'M5 5l14 14M5 19 19 5',
   left:'m15 5-7 7 7 7',right:'m9 5 7 7-7 7',
+  down:'m5 9 7 7 7-7',
   back:'M4 12h16M11 5l-7 7 7 7',
   up:'m5 15 7-7 7 7',
   roll:'M20 11a8 8 0 0 0-14-5L4 9m0-5v5h5m-5 4a8 8 0 0 0 14 5l2-3m0 5v-5h-5',
@@ -81,13 +83,11 @@ const marks = [
 export const traitIcon = (id,className='') => svg(marks[id%marks.length], 'sigil '+className)
 export function itemIcon(id,className='') {
   const item=ITEMS[id]
-  if (item?.emblem!=null) return `<span class="relic badge-item ${className}">${traitIcon(item.emblem)}</span>`
-  if(id>=44) {
-    className+=' gear-special '+(item.category==='光明装备'?' radiant':'')
-    const mark=item.category==='光明装备'?'光':item.name.slice(0,1)
-    const src=item.base??(8+id%36)
-    return `<span title="${item.name}" class="relic gear${src>>4} ${className}" style="background-position:${src%4*100/3}% ${(src>>2)%4*100/3}%"><b>${mark}</b></span>`
-  }
-  return `<span class="relic gear${id >> 4} ${id>=8?'forged':''} ${className}" style="background-position:${id%4*100/3}% ${(id>>2)%4*100/3}%"></span>`
+  if (!item) return ''
+  const source = item.base ?? item.id
+  const slot = item.category==='冠冕' ? source-21 : source
+  if (source>45 && item.category!=='冠冕') return specialItemIcon(item,className)
+  const variant = item.base!=null ? 'forged radiant' : item.parts.length ? 'forged' : ''
+  return `<span class="relic equipment-art ${variant} ${className}" style="background-position:${slot%7*100/6}% ${Math.floor(slot/7)*100/6}%"></span>`
 }
 export const escapeHTML = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))

@@ -20,6 +20,10 @@ p{line-height:1.8;color:#c5d9d8}small{color:#aec1be}em{font-style:normal}
 .sigil{width:100%;height:100%;display:block}
 .relic{display:block;position:relative;width:100%;height:100%;border-radius:4px;background-size:400% 400%;box-shadow:inset 0 0 0 1px #9dd5ca88}
 .relic.forged{box-shadow:inset 0 0 0 1px #ffe499bf}
+.relic.equipment-art{background-image:url('../assets/equipment.webp');background-size:700% 700%;background-repeat:no-repeat}
+.equipment-art.radiant::before,.equipment-art.radiant::after{content:"";position:absolute;pointer-events:none}
+.equipment-art.radiant::before{inset:0;border-radius:inherit;background:linear-gradient(130deg,#fffaaa85,transparent 44%,#ffab1e38);box-shadow:inset 0 0 .55em #ffb717,inset 0 0 0 1px #fff4aa}
+.equipment-art.radiant::after{right:0;top:0;width:34%;height:34%;background:linear-gradient(45deg,#b56d14,#fff9b5 46%,#ffe793);clip-path:polygon(0 0,100% 0,100% 100%,78% 54%,46% 64%,53% 26%)}
 .gear0{background-image:url('../assets/gear0.webp')}.gear1{background-image:url('../assets/gear1.webp')}.gear2{background-image:url('../assets/gear2.webp')}
 .coin,.crystal{display:inline-block;flex:none;vertical-align:-.16em;font-size:1.05em;width:1.04em;height:1.04em;margin-right:.3em;position:relative}
 .coin{border-radius:50%;border:1px solid #fff4bf;background:linear-gradient(155deg,#fff9c7,#efb640 45%,#a66b1f);box-shadow:inset 0 0 0 2px #99551366,0 1px 4px #0005}
