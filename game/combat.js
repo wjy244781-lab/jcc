@@ -30,10 +30,12 @@ function gainMana(u,n) {
 }
 const ticksPerSec = 5
 const maxTicks = 45 * ticksPerSec
+const fiveCosts = HEROES.filter(h=>h.cost===5)
 
 function snapshot(u,tick) {
   return {
     key:u.key, side:u.side, uid:u.uid, id:u.id, star:u.star, items:u.items, mutation:u.mutation,
+    ...(u.heirloom && {heirloom:true}),
     name:u.name, summon:u.summon, back:u.back, pos:u.pos, hp:u.absentUntil>tick?0:u.hp, maxHp:u.maxHp, shield:u.shield,
     mana:Math.floor(u.mana), maxMana:u.maxMana, stun:u.stun>tick,
     burn:living(u) && (u.burns.size>0 || !!u.infections?.size), slow:living(u) && u.slowUntil>tick,
@@ -298,6 +300,20 @@ class Battle {
     return u
   }
 
+  summonFiveCost(parent) {
+    const side=parent.side, pos=this.free(parent.pos,side,true)
+    if(pos==null)return
+    const hero=fiveCosts[Math.floor(this.random()*fiveCosts.length)]
+    const key=this.units.length, index=side===0?pos-28:27-pos
+    // Build the actual champion at the landing cell (including Jayce's stance).
+    // Keep it out of the player's roster, starting synergies and survivor damage.
+    const u=buildUnit({uid:'s'+key,id:hero.id,star:3},key,side,index,{})
+    Object.assign(u,{summon:true,heirloom:true,name:hero.name,tiers:new Uint8Array(29),next:this.tick+1})
+    this.add(u)
+    setupSkill(this,u)
+    this.event('portal',parent,u)
+  }
+
   revive(u,hp) {
     if (living(u)) return
     const pos=this.free(u.pos,u.side)
@@ -387,7 +403,7 @@ class Battle {
       e.variant=0
       if (type==='cast') e.castNo=this.stats[a.key].casts
       else { e.attackNo=a.attacks; e.proc='' }
-    } else if (type==='hit' || type==='shield' || type==='heal') {
+    } else if (type==='hit' || type==='shield' || type==='heal' || type==='portal') {
       e.origin=a.pos
       e.target=b.pos
     }

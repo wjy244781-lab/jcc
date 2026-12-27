@@ -15,7 +15,7 @@ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
 const shot=async name=>{
   if(!process.env.SCREENSHOTS)return
   mkdirSync(process.env.SCREENSHOTS,{recursive:true})
-  await page.screenshot({path:resolve(process.env.SCREENSHOTS,name+'.png'),animations:name==='baron-market'?'disabled':'allow'})
+  await page.screenshot({path:resolve(process.env.SCREENSHOTS,name+'.png'),animations:['baron-market','cashout','payout'].includes(name)?'disabled':'allow'})
 }
 const key='yunhai.match.s13.v2'
 const game=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
@@ -235,12 +235,17 @@ try{
   await click('[data-a=resume]')
   await frame(800)
   const baron='.rail-trait[data-i="6"]'
+  const meter=page.locator('.chem-meter')
+  assert.ok(await meter.isVisible())
+  assert.equal(await meter.getAttribute('data-shimmer'),'0')
   assert.equal(await page.textContent(baron+' .lit'),'6')
   await click('[data-a=rail][data-i="1"]')
+  assert.ok(await meter.isVisible())
   await click('.goods [data-item="204"]')
   await click('[data-a=cell][data-i="26"]')
   await click('[data-a=rail][data-i="0"]')
   assert.equal(await page.textContent(baron+' .lit'),'7')
+  assert.match(await meter.textContent(),/炼金男爵 · 7 人/)
   assert.equal(await page.locator('.worn [data-crest="炼金男爵"]').count(),1)
   await click('[data-a=start]')
   await frame(180)
@@ -250,27 +255,104 @@ try{
   assert.equal((await game()).players[0].hp,late.players[0].hp-4)
   assert.equal((await game()).players[0].season.shimmer,100)
   const skip='[data-a=season][data-i="3"]'
-  assert.match(await page.textContent(skip),/跳过黑市.*220/)
+  assert.match(await page.textContent(skip),/跳过黑市.*220/s)
   await shot('baron-market')
   await click(skip)
   assert.equal((await game()).players[0].season.baronHp,220)
-  assert.match(await page.textContent(baron+' .chem-progress'),/微光 100.*生命 \+220/)
+  assert.match(await meter.textContent(),/微光 100.*生命 \+220.*距黑市还差 100/s)
+  await click('[data-a=rail][data-i="2"]')
+  assert.ok(await meter.isVisible())
+  await click('[data-a=rail][data-i="0"]')
   await click('.hud [data-a=fold]')
   await frame(650)
   await shot('baron-board')
   for (const [width,height] of [[844,390],[390,844]]) {
     await page.setViewportSize({width,height})
     await frame(250)
-    const visible=await page.locator(baron+' .chem-progress').evaluate(el=>{
-      const rail=el.closest('.battle-traits').getBoundingClientRect()
+    const visible=await meter.locator('.chem-progress').evaluate(el=>{
+      const rail=el.closest('.chem-meter').getBoundingClientRect()
       const box=el.getBoundingClientRect()
-      return box.bottom<=rail.bottom+1 && box.right<=rail.right+1
+      return box.bottom<=rail.bottom+1 && box.right<=rail.right+1 &&
+        rail.x>=0 && rail.y>=0 && rail.right<=innerWidth && rail.bottom<=innerHeight
     })
     assert.ok(visible,'微光与生命数值应完整可见 '+width)
     await shot('baron-'+width)
   }
   assertClear()
-  console.log('双方海克斯柱、头顶装备、右键移动、射程、战斗、伤害投射、重播、单次结算及七炼金黑市通过')
+  // The bonus is paid on claim, not on reaching 800 or skipping.
+  p.season.shimmer=700;p.season.baronHp=1540
+  p.board[26].items=[204];p.items=[189]
+  await page.setViewportSize({width:1920,height:864})
+  await page.evaluate(([key,g])=>localStorage.setItem(key,JSON.stringify(g)),[key,late])
+  await page.reload()
+  await frame(1400)
+  await click('[data-a=resume]')
+  await frame(700)
+  await click('[data-a=start]')
+  await frame(180)
+  await click('[data-a=skip]')
+  await frame(500)
+  const ready=(await game()).players[0]
+  assert.equal(ready.season.shimmer,800)
+  assert.equal(await page.locator('.market-bonus').count(),3)
+  assert.doesNotMatch(await page.textContent(skip),/10000/)
+  const claim='[data-a=season][data-i="2"]'
+  assert.match(await page.textContent(claim),/高维传家宝.*10000 金币/s)
+  assert.ok(await page.locator('.seasonal .chem-tier').first().evaluate(el=>
+    el.clientHeight>0&&el.clientHeight<=el.parentElement.clientHeight*.31))
+  await shot('cashout')
+  await click(claim)
+  await frame(400)
+  const paid=(await game()).players[0]
+  assert.equal(paid.gold,ready.gold+10000)
+  assert.ok(paid.items.includes(184))
+  assert.equal(paid.season.shimmer,700)
+  assert.equal(paid.season.baronHp,1540)
+  assert.match(await page.textContent('#toast'),/高维传家宝.*10000 金币/)
+  const prices=await page.locator('.shop .cardname>span').evaluateAll(els=>els.map(el=>Number(el.textContent)))
+  assert.equal(prices.length,5)
+  assert.deepEqual(prices,prices.toSorted((a,b)=>a-b))
+  await shot('payout')
+  // Use a durable opponent so the first four-second gate can open.
+  p.season.shimmer=675;p.season.baronHp=1320
+  p.board[3].items=[184];p.board[26].items=[204];p.items=[189]
+  const q=late.players[1]
+  q.augments=[];q.board.fill(null)
+  q.board[3]={id:18,uid:late.uid++,items:[38,38],star:3,mutation:null}
+  q.season.dummies=[{uid:late.uid++,name:'训练假人',hp:50000,items:[]}]
+  late.enemy=q
+  await page.setViewportSize({width:390,height:844})
+  await page.evaluate(([key,g])=>localStorage.setItem(key,JSON.stringify(g)),[key,late])
+  await page.reload()
+  await frame(1400)
+  await click('[data-a=resume]')
+  await frame(800)
+  assert.match(await meter.textContent(),/微光 675.*生命 \+1320.*距黑市还差 25/s)
+  for(const [width,height] of [[390,844],[844,390],[1920,864]]){
+    await page.setViewportSize({width,height})
+    await frame(240)
+    assert.ok(await meter.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'计量瓶文字溢出 '+width)
+    await shot('shimmer-'+width)
+  }
+  await click('[data-a=start]')
+  await frame(120)
+  for(let i=0;i<3&&await page.textContent('[data-a=speed]')!=='1×';i++)await click('[data-a=speed]')
+  assert.ok(await meter.isVisible())
+  const arrivalFrame=(await game()).battle.frames.find(f=>f.events.some(e=>e.type==='portal'))
+  assert.equal(arrivalFrame.t,4)
+  const ally=arrivalFrame.units[arrivalFrame.events.find(e=>e.type==='portal').to]
+  const arrivalToken=page.locator('.yh-token[data-heirloom="'+ally.id+'"]:visible').first()
+  assert.ok(!await arrivalToken.isVisible())
+  for(let i=0;i<70&&!await arrivalToken.isVisible();i++)await frame(100)
+  assert.ok(await arrivalToken.isVisible())
+  assert.equal(await arrivalToken.locator('.yh-gauge').getAttribute('data-star'),'3')
+  assert.equal(await arrivalToken.locator('.yh-grade').textContent(),ally.name)
+  assert.equal(await arrivalToken.locator('.combat-target').count(),0)
+  await frame(110)
+  await frame(110)
+  await shot('heirloom')
+  assertClear()
+  console.log('双方海克斯柱、头顶装备、右键移动、射程、战斗、伤害投射、重播、单次结算、炼金计量瓶、黑市与三星五费传送通过')
 }finally{
   if(errors.length)console.error(errors)
   await browser.close()

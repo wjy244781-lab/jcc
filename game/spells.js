@@ -79,7 +79,7 @@ export function setupSkill(B,a) {
     case 41: if (!a.clone) a.reach++; break
     case 53: {
       const life=a.back?600:800
-      const target=player.board[a.index]?.forgeCell
+      const target=a.heirloom ? null : player.board[a.index]?.forgeCell
       const pos=Number.isInteger(target) && target>=0 && target<28
         ? (a.side===0 ? 28+target : 27-target) : a.pos
       a.forge=B.summon(a,{name:'海克斯科技锻炉',hp:life,armor:a.back?40:60,pos,

@@ -2,10 +2,10 @@ import {beforeFight} from '../game/season.js'
 import {deployModels,dragModel,previewModels,showRange,showGearTargets} from './deployment.js'
 import {openModel} from './showcase.js'
 import {validSave} from '../game/save.js'
-import { HEROES, ITEMS } from '../game/content.js'
+import { HEROES, ITEMS, marketBonus } from '../game/content.js'
 import { railView } from './rail-view.js'
 import { isComponent, ensureRemover, isRemover } from '../game/gear.js'
-import { createMatch, act, sellValue, mutationTargets } from '../game/match.js'
+import { createMatch, act, sellValue, mutationTargets, sortShop } from '../game/match.js'
 import { autoSlot, suggestedTeam } from '../game/ai.js'
 import { icon, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
 import { openLibrary, getPlan } from './library.js'
@@ -101,6 +101,7 @@ function enter(game){
   g=game
   if(previousDuel?.saveId!==g.saveId||!g.lastBattle)previousDuel=null
   ensureRemover(me())
+  sortShop(me())
   rail=0;folded=false;standings=true;rewatching=false
   clear();hide();cache();render()
   if(g.phase==='battle') play()
@@ -218,6 +219,8 @@ function end(){
 function doAction(type,...args){
   if(g.phase==='battle'&&['equip','unequip','combine'].includes(type))return refit(type,...args)
   const p=me(),before=p.level
+  const offer=type==='season'&&p.season.offers[0]
+  const bonus=offer?.kind==='market'&&offer.options[args[0]]?.id!=null&&marketBonus(p.season)
   const rank=id=>Math.max(0,...myUnits().filter(u=>u?.id===id).map(u=>u.star))
   const bought=type==='buy'?p.shop[args[0]]:null
   const old=bought!=null?rank(bought):0
@@ -226,7 +229,8 @@ function doAction(type,...args){
   if(type==='next'){replay?.destroy();replay=null;rewatching=false;paused=false}
   if(['start','next','choose'].includes(type)){rail=0;folded=false;standings=true}
   hide()
-  if(p.level>before) {sound('level');toast('升至 '+p.level+' 级 · 可上阵 '+p.capacity+' 名棋子')}
+  if(bonus){sound('level');toast('黑市收菜 · '+offer.options[args[0]].name+'　+'+bonus+' 金币')}
+  else if(p.level>before) {sound('level');toast('升至 '+p.level+' 级 · 可上阵 '+p.capacity+' 名棋子')}
   else if(bought!=null&&old&&rank(bought)>old){sound('level');toast(HEROES[bought].name+' 升至 '+rank(bought)+' 星')}
   else if(type==='next'&&g.phase==='prep'){
     const b=g.lastBattle

@@ -224,6 +224,7 @@ export class GearRules {
       B.after(remaining/5,cancel)
     }
     switch(i.name){
+      case '高维传家宝':i.portalStart=B.tick;break
       case '离子火花':
       case '薄暮法袍':
         i.radius=(light?3:2)+(i.name==='离子火花'&&this.aug(u,180)?3:0)
@@ -357,7 +358,10 @@ export class GearRules {
       }
       for(const i of gear(u)){
         const l=i.light,t=i.tier
-        if(i.name==='日炎斗篷'&&tick>=i.cool){
+        if(i.name==='高维传家宝'){
+          // An uninterrupted four seconds from equip, even on a fractional second.
+          if(tick>i.portalStart && (tick-i.portalStart)%20===0 && !(u.absentUntil>tick))B.summonFiveCost(u)
+        }else if(i.name==='日炎斗篷'&&tick>=i.cool){
           const nearest=B.enemies(u).filter(v=>B.gap(u,v)<=(l?3:2)).sort((a,b)=>
             (a.healingCut>tick)-(b.healingCut>tick)||B.gap(u,a)-B.gap(u,b))[0]
           if(nearest){scorch(B,u,nearest,l?.02:.01,l?30:10);i.cool=tick+(l?8:10)}
@@ -401,7 +405,6 @@ export class GearRules {
             const allies=B.allies(u).filter(v=>v!==u).sort((a,b)=>a.hp-b.hp)
             for(const v of [u,...allies.slice(0,t===3?3:2)])B.shield(u,v,[0,300,525,400][t],10)
           }break
-          case '高维传家宝':if(sec%4===0)summon(B,u,'异常援兵',2000,180,80);break
         }
       }
     }

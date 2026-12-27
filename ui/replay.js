@@ -1,7 +1,7 @@
 import { actorId } from './appearance.js'
 import { battleStage } from './stage.js'
 import { boardPoint } from './board-space.js'
-import { HEROES } from '../game/content.js'
+import { HEROES, heirloom } from '../game/content.js'
 import { headHeight,overheadItems,gauge,division } from './nameplate.js'
 import { walks,walkPose } from './stride.js'
 
@@ -17,6 +17,7 @@ const rate = n => Math.max(.1,Math.min(12,Number(n)||1))
 function token(u) {
   const el = document.createElement('div')
   el.className = 'yh-token' + (u.side ? ' is-foe' : '')
+  if(u.heirloom)el.dataset.heirloom=u.id
   el.innerHTML = `<div class="yh-foot"></div>
     ${u.summon?'<div class="yh-grade"></div>':''}
     <div class="yh-loadout">${gauge(u.star,u.maxHp)}<div class="piece-items">${overheadItems(u.items)}</div></div>
@@ -44,7 +45,9 @@ export function compile(frames) {
       const magic=!!(e.skill || e.proc || casts.has(e.from))
       const ink=magic?style.ink:a.side?'#ff9e6b':'#8fffea'
       const args={a:e.origin??a.pos,b:e.target??b.pos,from:e.from,to:e.to,ink,hero:h,accent:style.accent}
-      if(e.type==='cast'){
+      if(e.type==='portal'){
+        cues.push({...args,type:'portal',start:f.t,life:1.22,cost:5,name:'★★★ '+HEROES[b.id].name})
+      }else if(e.type==='cast'){
         const n=(ordinals.get(e.from)||0)+1
         ordinals.set(e.from,n)
         cues.push(castCue(f,e,n))
@@ -234,17 +237,64 @@ function impact(c,e,b,d,p) {
 
 // Reserve label space once, rather than asking the browser for text metrics
 // every frame or pushing a flying damage number around as new casts appear.
+// A small rift tracks the holder. The larger landing glyph stays at the
+// recorded destination even after the reinforcement has started moving.
+function rift(c,x,y,r,t){
+  c.save()
+  c.translate(x,y)
+  c.scale(1,.46)
+  c.rotate(t)
+  disc(c,0,0,r*.88,'#351856bb')
+  oval(c,0,0,r*.88,1,'#ad78fa',r*.1)
+  oval(c,0,0,r*.68,1,'#5ff5d9',r*.04)
+  for(let i=0;i<6;i++){
+    c.rotate(tau/6)
+    c.beginPath()
+    c.arc(0,0,r,.08,.68)
+    c.strokeStyle='#ffeab6'
+    c.lineWidth=r*.065
+    c.stroke()
+    star(c,0,r,r*.17,'#fff3bd')
+  }
+  c.restore()
+}
+function teleport(under,over,point,d,p){
+  const x=point.x,y=point.y+.51*d,fade=clamp((1-p)*1.6)
+  under.save()
+  under.globalAlpha=fade
+  const r=d*(.37+.48*smooth(clamp(p*3)))
+  rift(under,x,y,r,p*3)
+  const beam=under.createLinearGradient(x,y,x,y-d*2.25)
+  beam.addColorStop(0,'#effffd')
+  beam.addColorStop(.2,'#50ffe6cb')
+  beam.addColorStop(.55,'#b391ff8c')
+  beam.addColorStop(1,'#753eff00')
+  under.fillStyle=beam
+  under.fillRect(x-r*.74,y-2.25*d,r*1.48,d*2.25)
+  under.restore()
+  over.save()
+  over.globalAlpha=fade
+  oval(over,x,y-d*p*1.35,r*(1-.55*p),.38,'#acfff3',.03*d)
+  for(let i=0;i<14;i++){
+    const angle=tau*i/14+p*2
+    const h=(p+i*.38197)%1
+    star(over,x+r*.85*Math.cos(angle),y-d*h*1.65+r*.3*Math.sin(angle),
+      d*.105*Math.sin(Math.PI*h),i%2?'#ffeb93':'#baffff')
+  }
+  over.restore()
+}
+
 function placeLabels(cues,points,d,width,height) {
   const reserved=[]
   for (const e of cues) {
-    const skill=e.type==='cast'
+    const skill=e.type==='cast'||e.type==='portal'
     if (!skill && (!e.amount || (e.type==='heal' && e.amount<12))) continue
     const damage=e.type==='hit', shield=e.type==='shield'
     const color = skill ? (e.cost>=5?'#ffe8a7':e.accent) : e.crit ? '#ffe25e' : !damage ? shield ? '#fffbd5' : '#85ffae' :
       e.magic ? '#94eaff' : '#ffcd91'
     const str = skill ? e.name : (damage?'':'+') + e.amount + (e.crit?'!':'')
     const size = skill ? Math.max(12,d*(.242+e.cost*.011)) : Math.max(11,d*(e.crit?.37:e.spell?.318:.275))
-    const b = points[skill ? e.a : e.b]
+    const b = points[e.type==='cast' ? e.a : e.b]
     const side = skill ? 0 : damage ? 1 : -1
     const lift = b.y < d*(skill?2:1.5) ? 1 : -1
     const w = size*(skill ? .5*str.length+.9 : .32*str.length+.18)
@@ -474,7 +524,10 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
         heading:v.heading,size,tilt:.415,offHand:v.motion?.attackNo%2===0,
         time:motion?clock:0,phase:u.key*1.48,action,cast:!!(action&&casting),castTint:casting?v.motion.ink:null,fall,stun:u.stun,
         hit:motion?(1-clamp((clock-v.lastHit)/.245))**2:0,move:walk.move,gait:walk.gait})
-      if(!dead)poses[u.key]={x,y}
+      if(!dead){
+        poses[u.key]={x,y}
+        if(u.items.includes(heirloom.id))rift(under,x,y+d*.53,d*.58,motion?clock:0)
+      }
       const transform=`translate3d(${(x-d/2).toFixed(2)}px,${(y-d/2).toFixed(2)}px,0) scale(${scale}) rotate(${turn}rad)`
       if(v.lastTransform!==transform) { style.transform=transform; v.lastTransform=transform }
       if(!dead) conditions(over,u,x,y,d,motion?clock:0)
@@ -498,6 +551,8 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
           drawSpell(under,over,{...e,a:follow?caster:a,b:follow&&e.a===e.b?caster:b,d,p,detail,caster,
             landing:points[e.landing],forge:points[e.forge],
             targets:e.targets.map(i=>points[i]),allies:e.allies?.map(i=>points[i])})
+        }else if(e.type==='portal'){
+          teleport(under,over,b,d,p)
         }else if(e.type==='strike'||e.type==='passive'){
           if(e.proc)drawProc(over,e,a,b,d,p,points)
           else strike(over,e,a,b,d,clock-e.start)

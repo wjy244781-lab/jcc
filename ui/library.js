@@ -1,7 +1,7 @@
 import {augmentBadge} from './spire.js'
 import {chapters} from '../game/handbook.js'
 import {openModel} from './showcase.js'
-import { HEROES, TRAITS, ITEMS, AUGMENTS, OLD_AUGMENTS, grades, MUTATIONS, starHp, starPower, skillText, synergies } from '../game/content.js'
+import { HEROES, TRAITS, ITEMS, heirloom, marketBonusRule, AUGMENTS, OLD_AUGMENTS, grades, MUTATIONS, starHp, starPower, skillText, synergies } from '../game/content.js'
 import { equipmentRail, mountEquipment } from './equipment.js'
 import { ENCOUNTERS, POOL_SIZES, ROUND_DAMAGE, ROUND_LIMIT, odds, xpNeed } from '../game/match.js'
 import { portrait, itemIcon, traitIcon, rarity, fullArt, escapeHTML } from './art.js'
@@ -245,6 +245,8 @@ function shopTable(stage) {
 
 const localRules=[
   {title:'回合扣血',chapters:[1],text:damageRule},
+  {title:heirloom.name,chapters:[5],text:heirloom.desc},
+  {title:'炼金男爵 · 黑市收菜',chapters:[2,5,8],text:marketBonusRule},
   {title:'7 炼金男爵与炼金纹章',chapters:[2,4,5,8],text:ITEMS.find(i=>i.emblem===6).desc+'本作共有 22 种纹章，其中 6 种不可合成。'+TRAITS[6].desc.split('\n').find(line=>line.startsWith('7 人'))}
 ]
 function reference(chapter,query) {

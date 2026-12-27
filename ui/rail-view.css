@@ -41,7 +41,6 @@
 .rail-trait small {display:block;margin-top:.17em;color:#d2ccc4;font-size:1.06em;white-space:nowrap;word-spacing:.02em}
 .rail-trait small .lit {color:#fff9e8}
 .rail-trait small.long {font-size:.84em;word-spacing:-.1em}
-.rail-trait small.chem-progress {display:flex;flex-wrap:wrap;gap:0 .65em;color:#b7ffcc;font-size:.74em;line-height:1.25}
 .rail-trait small em {color:#ccc5b9}
 .rail-trait small .lit {color:#fff7e6}
 .rail-trait>span:last-child {white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:.09em #141519}
@@ -195,4 +194,27 @@
     position:absolute;right:0;bottom:1.1em;min-width:0;background:#061526ce;
     font-size:1.06em;clip-path:none;color:#fff6cd;padding:0 .18em
   }
+}
+
+/* Keep the vial outside all three scrolling panels. */
+.chem-meter {
+  flex:none;display:grid;grid-template-columns:2.9em auto;align-items:center;gap:.12em .45em;
+  padding:.32em .5em .32em .28em;pointer-events:none;white-space:nowrap;
+  font-size:min(1.13vw,2.55vh);font-variant-numeric:tabular-nums;color:#ffdaa0;
+  background:linear-gradient(105deg,#193735fa,#0a2125f5 60%,#131e25ed);
+  border:1px solid #ba9259;border-radius:.65em .18em;box-shadow:inset 0 0 0 2px #061416,0 .13em .42em #03121899
+}
+.chem-meter svg {grid-row:1/4;width:100%;filter:drop-shadow(0 0 .32em #55ffa344)}
+.chem-meter .chem-progress {display:flex;align-items:baseline;gap:.45em;color:#c9f5dc;font-size:.86em}
+.chem-progress b {font-size:1.38em;color:#a4ff9f;text-shadow:0 0 .5em #44e77e73}
+.chem-meter small {color:#dbdfcf;font-size:.9em}
+@media (aspect-ratio>1/1) {
+  .arena .leftbar.battle-tools:has(.chem-meter) {
+    display:grid;grid-template-columns:var(--tab-size) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);row-gap:.75vh
+  }
+  .chem-meter {grid-column:1/-1}
+}
+@media (max-aspect-ratio:1/1) {
+  .chem-meter {font-size:min(2.5vw,1.35vh)}
 }

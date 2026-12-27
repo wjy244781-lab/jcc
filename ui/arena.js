@@ -1,6 +1,6 @@
 import { islandAir } from './island-air.js'
 import { rowScale } from './board-space.js'
-import { HEROES, AUGMENTS, ITEMS, MUTATIONS, TRAITS, synergies, starHp, starPower, skillText } from '../game/content.js'
+import { HEROES, AUGMENTS, ITEMS, MUTATIONS, TRAITS, synergies, starHp, starPower, skillText, marketBonus } from '../game/content.js'
 import { goldenRemover, isRemover } from '../game/gear.js'
 import { railView, seasonProgress } from './rail-view.js'
 import { hexChoice } from './hex-choice.js'
@@ -166,6 +166,7 @@ export function forgePanel(p,jayce) {
 }
 export function seasonChoice(g){
   const p=g.players[0],s=p.season,offer=s.offers[0],market=offer.kind==='market'
+  const bonus=market&&marketBonus(s)
   const emblem=offer.kind==='emblem',loot=offer.kind==='loot'||offer.kind==='masterwork'
   const summary=market?'微光 '+s.shimmer+'　·　额外生命 +'+s.baronHp:
     loot?(offer.kind==='masterwork'?'选择一件成装，将其升级为对应的光明装备。':'从下方选择一件奖励，加入装备栏。'):
@@ -173,7 +174,9 @@ export function seasonChoice(g){
   return [offer.title,`<div class="summary">${summary}</div>
     <div class="trio seasonal ${offer.options.length>3?'extended':''}">${offer.options.map((opt,i)=>`<div><button class="selection" data-a="season" data-i="${i}" ${opt.cost>p.gold?'disabled':''}>
       <span>${emblem||loot||market&&opt.id!=null?itemIcon(opt.id):traitIcon(market?6:24)}</span>
-      <strong>${esc(opt.name)}</strong><p>${esc(opt.desc)}</p>
+      <strong>${esc(opt.name)}</strong>
+      ${bonus&&opt.id!=null?`<b class="market-bonus">${coin}额外 +${bonus} 金币</b>`:''}
+      <p>${esc(opt.desc)}</p>
       ${market||emblem||loot?'':`<b class="gold">${opt.cost?esc(opt.cost)+' 金币':'免费'}${opt.cost>p.gold?' · 金币不足':''}</b>`}
     </button></div>`).join('')}</div>`]
 }

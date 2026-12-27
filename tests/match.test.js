@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HEROES, ITEMS, AUGMENTS, TRAITS } from '../game/content.js'
-import { createMatch, act, POOL_SIZES, ENCOUNTERS, ROUND_LIMIT, sellValue, recipe, odds, xpNeed, income, mutationTargets } from '../game/match.js'
+import { createMatch, act, POOL_SIZES, ENCOUNTERS, ROUND_LIMIT, sellValue, recipe, odds, xpNeed, income, mutationTargets, sortShop } from '../game/match.js'
 
 const save = g => JSON.parse(JSON.stringify(g))
 const units = p => p.board.concat(p.bench).filter(Boolean)
@@ -473,6 +473,33 @@ test('冠冕在背包生效，穿戴不重复增加人口，手套占满装备�
   run(g,'equip',0,pos)
   reject(g,'equip',0,pos)
   validate(g)
+})
+
+test('玩家商店按费用升序，锁店、售空格、同费顺序和二星库存保持一致',()=>{
+  const g=createMatch(11),p=g.players[0]
+  emptyPlayer(g,p)
+  p.shop=[53,16,null,60,15]
+  p.shopStars=[1,2,1,1,1]
+  p.shop.forEach((id,i)=>{if(id!=null)g.pool[id]-=p.shopStars[i]===2?3:1})
+  p.locked=true
+  sortShop(p)
+  assert.deepEqual(p.shop,[16,15,null,53,60])
+  assert.deepEqual(p.shopStars,[2,1,1,1,1])
+  assert.equal(p.locked,true)
+  validate(g)
+  run(g,'buy',0)
+  assert.equal(p.bench[0].id,16)
+  assert.equal(p.bench[0].star,2)
+  assert.deepEqual(p.shop,[null,15,null,53,60])
+  validate(g)
+  p.level=p.capacity=9
+  p.gold=200
+  for(let n=0;n<40;n++){
+    run(g,'roll')
+    const costs=p.shop.map(id=>HEROES[id].cost)
+    assert.deepEqual(costs,costs.toSorted((a,b)=>a-b))
+    validate(g)
+  }
 })
 
 test('四费增援、星夜和操纵商店处理真实的商店预留量',()=>{

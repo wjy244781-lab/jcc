@@ -16,11 +16,14 @@ export const baronRewards = [
   {count:6, normal:20, losing:90, skipHp:150},
   {count:7, normal:30, losing:100, skipHp:220}
 ]
+export const marketBonus = s => s.shimmer>=800 ? 10000 : 0
+export const marketBonusRule = '达到 800 微光后，领取任意黑市装备额外获得 10000 金币。跳过黑市保留微光，不发放这笔金币。'
 const baron = TRAITS.find(t=>t.name==='炼金男爵')
 baron.levels = baronRewards.map(r=>r.count)
 baron.desc = [baron.desc.split('\n')[0],
   ...baronRewards.map(r=>`${r.count} 人　常规 ${r.normal} 微光，连败 ${r.losing} 微光，每次跳过增加 ${r.skipHp} 最大生命值。`),
-  '炼金男爵纹章可通过纹章奖励获得。给其他棋子装备纹章即可凑齐 7 人，同名棋子只计一次。'
+  '炼金男爵纹章可通过纹章奖励获得。给其他棋子装备纹章即可凑齐 7 人，同名棋子只计一次。',
+  marketBonusRule
 ].join('\n')
 
 export function hasTrait(u,id) {
@@ -73,6 +76,8 @@ export function skillText(unit, rank=1, boardIndex) {
 }
 
 export const ITEMS = index(seasonItems)
+export const heirloom = ITEMS.find(i=>i.name==='高维传家宝')
+heirloom.desc = '生命 5000。携带者在场时，异常点每 4 秒传送 1 名随机三星五费棋子参战。援军拥有自身技能，仅在本场战斗生效，不占人口。'
 export const MUTATIONS = index(mutationData)
 export const grades=['','白银','黄金','棱彩']
 

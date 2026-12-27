@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {existsSync,readFileSync} from 'node:fs'
 import {chapters} from '../game/handbook.js'
+import {seasonItems} from '../game/season-items.js'
 import {ITEMS,HEROES} from '../game/content.js'
 import {canWear,fuse,gearCapacity,canUseConsumable,useConsumable,syncInventory} from '../game/gear.js'
 import {act,canCopy,createMatch} from '../game/match.js'
@@ -26,7 +27,10 @@ test('原有 204 件装备逐条核对第 05 章，额外纹章不改变存档�
   assert.equal(ITEMS.length,205)
   assert.equal(ITEMS[204].name,'炼金男爵纹章')
   for (const item of ITEMS.slice(0,204)) {
-    assert.ok(source.includes(item.name)&&source.includes(item.desc),item.name)
+    const original=seasonItems[item.id].desc
+    assert.ok(source.includes(item.name)&&source.includes(original),item.name)
+    if(item.name==='高维传家宝')assert.match(item.desc,/每 4 秒传送 1 名随机三星五费棋子/)
+    else assert.equal(item.desc,original)
     assert.ok(Object.values(item.stats).every(Number.isFinite))
   }
   for (const [category,n] of Object.entries({

@@ -192,6 +192,26 @@ test('七炼金连续八次跳过黑市保留 800 微光，七人各增加 1760 
   assert.deepEqual(hp().map((n,i)=>n-initial[i]),[1760,1760,1760,1760,1760,1760,1760,0])
 })
 
+test('按领取前的微光结算，800 及以上任一装备额外给 10000 金币，跳过不会发钱',()=>{
+  for(const total of [799,800,825,900])for(const index of [0,1,2,3]){
+    let p=full(TRAITS[6])
+    p.season.shimmer=total-100
+    p.streak=-3
+    afterFight(p,{},0,1,false)
+    p=JSON.parse(JSON.stringify(p))
+    const gold=p.gold,option=p.season.offers[0].options[index]
+    assert.equal(p.season.shimmer,total)
+    assert.ok(chooseSeason(p,index))
+    assert.equal(p.gold,gold+(index<3&&total>=800?10000:0))
+    assert.equal(p.season.shimmer,total-(index<3?100:0))
+    assert.equal(p.season.baronHp,index===3?220:0)
+    if(index<3)assert.ok(p.items.includes(option.id))
+    const saved=JSON.parse(JSON.stringify(p))
+    assert.equal(chooseSeason(saved,index),false)
+    assert.equal(saved.gold,p.gold)
+  }
+})
+
 test('兰博武器库每三回合开放，资金不足不扣费，三星重组一次完成',()=>{
   const p=team([55])
   const play=()=>afterFight(p,{},0,1,false)

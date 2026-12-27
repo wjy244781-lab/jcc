@@ -1,4 +1,4 @@
-import { ITEMS, TRAITS, baronRewards, synergies } from './content.js'
+import { ITEMS, TRAITS, baronRewards, marketBonus, synergies } from './content.js'
 import { syncInventory } from './gear.js'
 
 // 仅保存可序列化的计数和选择。战斗中的临时状态留在 TraitRules。
@@ -116,6 +116,7 @@ export function chooseSeason(p,i) {
     }
     else {
       if (s.shimmer < 100) return false
+      p.gold += marketBonus(s)
       s.shimmer -= 100
       p.items.push(option.id)
     }

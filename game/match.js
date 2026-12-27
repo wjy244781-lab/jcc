@@ -178,6 +178,19 @@ function shopCard(g,p,i,id) {
     g.pool[id]-=2
   }
 }
+
+// Order only the human shop. Keep the draw order on ties, the star attached
+// to its reservation, and sold slots empty when resuming an older match.
+export function sortShop(p) {
+  const slots=p.shop.flatMap((id,i)=>id==null?[]:[i])
+  const cards=slots.map(i=>({id:p.shop[i],star:p.shopStars[i]}))
+    .sort((a,b)=>HEROES[a.id].cost-HEROES[b.id].cost)
+  slots.forEach((slot,i)=>{
+    p.shop[slot]=cards[i].id
+    p.shopStars[slot]=cards[i].star
+  })
+}
+
 function subscription(g,p) {
   unreserve(g,p)
   for(let i=0;i<4;i++)shopCard(g,p,i,draw(g,[0,0,0,100,0],id=>!p.shop.includes(id)))
@@ -196,6 +209,7 @@ function refresh(g,p,auto=false,filter) {
   const forced=has(p,61) && !filter && ((p.shopRefreshCount=(p.shopRefreshCount??0)+1)%4===1)
   const rates = forced ? [0,0,100,0,0] : odds(p.level,g.stage,g.encounter)
   for (let i=0;i<p.shop.length;i++) shopCard(g,p,i,draw(g,rates,filter))
+  if(p.id===0)sortShop(p)
   if (!auto) augmentEvent(g,p,'refresh',tools,{})
   return null
 }
