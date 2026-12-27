@@ -2,10 +2,17 @@ import {forge} from './relics.js'
 import {hareId,poseHare,sculptHare} from './spirit.js'
 import * as T from 'three'
 import {createRig,palette,pose} from './rig.js'
-import {deform,eyelidPose} from './deform.js'
+import {atlasChart,cleanTopology,applySculpt} from './jinx-surface.js'
+import {deform,eyelidPose,gazePose} from './deform.js'
 import {sculptBody} from './sculpt.js'
 import {sculptHead} from './heads.js'
 import {equipModel} from './arsenal.js'
+import {jinxMaps,jinxFragment} from './jinx-material.js'
+import {jinxHead} from './jinx-head.js'
+import {jinxBody} from './jinx-body.js'
+import {jinxLegs} from './jinx-legs.js'
+import {jinxLauncher} from './jinx-launcher.js'
+import {jinxBraids,updateBraids} from './jinx-braids.js'
 
 const cache=new Map()
 // Keep a recent line-up warm, but do not retain 64 GPU buffers in each
@@ -23,8 +30,8 @@ function trimCache(keep){
 }
 // Positions are joint-local. Keep the whole unit, weapon and ornaments in one
 // draw, including the extra weights for blinking and trailing locks.
-export function modelData(id) {
-  if(cache.has(id)){
+export function modelData(id,source=false) {
+  if(!source&&cache.has(id)){
     const data=cache.get(id)
     cache.delete(id)
     cache.set(id,data)
@@ -34,7 +41,20 @@ export function modelData(id) {
   let type='magic'
   if(id===hareId||id===hareId+1)sculptHare(r,p)
   else if (id===64) forge(r,p)
-  else {
+  else if(id===53){
+    jinxHead(r,p)
+    jinxBody(r,p)
+    jinxLegs(r,p)
+    const weapon=new T.Group()
+    r.hands[1].add(weapon)
+    weapon.userData.weapon=true
+    const folding=new T.Group()
+    folding.userData.weapon=true
+    r.foregrip.add(folding)
+    jinxLauncher(weapon,folding)
+    jinxBraids(r)
+    type='gun'
+  }else{
     sculptBody(r,p)
     sculptHead(r,p)
     type=equipModel(r,p) || 'sword'
@@ -49,35 +69,48 @@ export function modelData(id) {
       const g=o.geometry
       if(!g.attributes.normal)g.computeVertexNormals()
       const matrix=inverse.clone().multiply(o.matrixWorld)
-      parts.push({g,joint,matrix,color:o.material.color,eye:o.userData.eyelid,cloth:subtree.userData.cloth})
+      parts.push({g,chain:subtree.userData.chain,joint,matrix,color:o.material.color,eye:o.userData.eyelid,cloth:subtree.userData.cloth,material:o.userData.finish,gaze:o.userData.gaze,weapon:subtree.userData.weapon})
       n+=g.attributes.position.count
       count+=g.index?.count??g.attributes.position.count
     })
   }
   const xyz=new Float32Array(3*n),orient=new Int16Array(3*n),joints=new Uint8Array(n)
   const flex=new Float32Array(n),lids=[]
+  const jinx=id===53?{gaze:new Float32Array(n),uv:new Float32Array(2*n),weapon:new Uint8Array(n),chain:new Float32Array(n)}:null
   const sole={heel:0,toe:0}
   let lidTop=-Infinity,lidBottom=Infinity
   const rgb=new Uint8Array(4*n),tri=n>65535?new Uint32Array(count):new Uint16Array(count)
   const vec=new T.Vector3(),norm=new T.Matrix3(),gold=new T.Color(p.gold)
   const gem=new T.Color(p.gem),skin=new T.Color(p.skin),hair=new T.Color(p.hair)
   let vi=0,ii=0
-  for(const {g,joint,matrix,color,eye,cloth} of parts){
-    const {position,normal}=g.attributes
+  for(const {g,chain,joint,matrix,color,eye,cloth,material,gaze,weapon} of parts){
+    const {position,normal,tint}=g.attributes
     const srgb=color.clone().convertLinearToSRGB()
     // The fourth byte indexes material response, independent of brightness.
-    const finish=color.equals(gem)?255:color.equals(skin)?62:color.equals(hair)?124:
-      color.equals(gold)||srgb.r>.79&&srgb.g>.46&&srgb.b<srgb.g*.74?188:0
+    const finish=material??(color.equals(gem)?255:color.equals(skin)?62:color.equals(hair)?124:
+      color.equals(gold)||srgb.r>.79&&srgb.g>.46&&srgb.b<srgb.g*.74?188:0)
+    const chart=jinx&&atlasChart(g,finish)
     norm.getNormalMatrix(matrix)
     const offset=vi
     for(let i=0;i<position.count;i++,vi++){
       vec.fromBufferAttribute(position,i).applyMatrix4(matrix).toArray(xyz,3*vi)
       let blush=0
-      if(joint===2 && finish===62){
+      if(id!==53 && joint===2 && finish===62){
         const dx=(Math.abs(vec.x)-.076)/.052,dy=(vec.y+.064)/.034
         blush=.16*Math.exp(-dx*dx-dy*dy)*T.MathUtils.smoothstep(vec.z,.01,.079)
       }
-      if(joint===14 && id!==41)flex[vi]=T.MathUtils.smoothstep(-vec.y,.12,1.43)
+      if(joint===14 && id!==41 && id!==53)flex[vi]=T.MathUtils.smoothstep(-vec.y,.12,1.43)
+      if(jinx){
+        chart(i,jinx.uv,vi)
+        jinx.gaze[vi]=gaze??0
+        jinx.weapon[vi]=Number(!!weapon)
+        if(joint===14)flex[vi]=.064*T.MathUtils.smoothstep(-vec.y,.025,.19)
+        if(joint===4||joint===9)flex[vi]=T.MathUtils.smoothstep(-vec.y,.24,.35)
+        if(joint===7||joint===12)flex[vi]=T.MathUtils.smoothstep(-vec.y,.395,.56)
+        if(g.attributes.hip?.getX(i)>0)flex[vi]=-g.attributes.hip.getX(i)
+        if(joint===38)flex[vi]=T.MathUtils.smoothstep(-vec.y,.025,.05)
+        if(joint===18)jinx.chain[vi]=g.attributes.chain?.getX(i)??chain??0
+      }
       if(joint===15||joint===16){
         sole.heel=Math.min(sole.heel,vec.z)
         sole.toe=Math.max(sole.toe,vec.z)
@@ -93,26 +126,45 @@ export function modelData(id) {
       orient[vi*3+1]=vec.y*32767
       orient[vi*3+2]=vec.z*32767
       joints[vi]=joint
-      rgb[vi*4]=Math.round(srgb.r*255)
-      rgb[vi*4+1]=Math.round(srgb.g*(1-blush)*255)
-      rgb[vi*4+2]=Math.round(srgb.b*(1-blush*.52)*255)
+      if(tint){
+        for(let k=0;k<3;k++)rgb[vi*4+k]=Math.round(255*T.MathUtils.clamp(tint.getComponent(i,k),0,1))
+      }else{
+        rgb[vi*4]=Math.round(srgb.r*255)
+        rgb[vi*4+1]=Math.round(srgb.g*(1-blush)*255)
+        rgb[vi*4+2]=Math.round(srgb.b*(1-blush*.52)*255)
+      }
       rgb[vi*4+3]=finish
     }
     if(g.index)for(const i of g.index.array)tri[ii++]=offset+i
     else for(let i=0;i<position.count;i++)tri[ii++]=offset+i
   }
+  // Cull the original collapsed poles first, before rounding sculpt
+  // corrections can re-open a sliver at the tip of a strand.
+  let triangles=tri
+  if(jinx){
+    triangles=cleanTopology(tri,xyz,orient)
+    if(!source){
+      applySculpt(xyz)
+      triangles=cleanTopology(triangles,xyz,orient)
+    }
+  }
   const geo=new T.BufferGeometry()
   const lidLine=lidBottom*.58+lidTop*.42
   for(const i of lids)flex[i]=(lidLine-xyz[i*3+1])*.94
-  geo.setIndex(new T.BufferAttribute(tri,1))
+  if(jinx)for(const [key,array] of Object.entries(jinx)){
+    geo.setAttribute(key,new T.BufferAttribute(array,key==='uv'?2:1))
+  }
+  geo.setIndex(new T.BufferAttribute(triangles,1))
   geo.setAttribute('position',new T.BufferAttribute(xyz,3))
   geo.setAttribute('normal',new T.BufferAttribute(orient,3,true))
   geo.setAttribute('paint',new T.BufferAttribute(rgb,4,true))
   geo.setAttribute('joint',new T.BufferAttribute(joints,1))
   geo.setAttribute('flex',new T.BufferAttribute(flex,1))
   const data={geo,p:{...p,id,skinId:p.id,sole},type}
-  cache.set(id,data)
-  trimCache(geo)
+  if(!source){
+    cache.set(id,data)
+    trimCache(geo)
+  }
   return data
 }
 
@@ -120,6 +172,10 @@ const vertexShader=`
 ${deform}
 attribute vec4 paint;
 varying vec4 dye;
+#ifdef JINX
+  varying vec2 surfaceUV;
+  varying vec3 eyePosition;
+#endif
 varying vec3 surface;
 varying float altitude;
 #ifdef EXHIBIT
@@ -132,6 +188,10 @@ void main(){
   vec4 point = bone * localVertex();
   surface=normalMatrix * mat3(bone) * normal;
   dye=paint;
+  #ifdef JINX
+    surfaceUV=uv;
+    eyePosition=(modelViewMatrix*point).xyz;
+  #endif
   altitude=point.y;
   #ifdef EXHIBIT
     sunUV=(fromSun * modelMatrix * point).xyz*.5+.5;
@@ -143,6 +203,10 @@ void main(){
 }`
 const fragmentShader=`
 varying vec4 dye;
+#ifdef JINX
+  varying vec2 surfaceUV;
+  varying vec3 eyePosition;
+#endif
 varying vec3 surface;
 varying float altitude;
 uniform vec3 accent;
@@ -237,12 +301,13 @@ export class Figurine {
     this.type=type
     this.rig=createRig(id)
     const material=new T.ShaderMaterial({
-      vertexShader,fragmentShader,side:T.DoubleSide,
-      defines:studio?{EXHIBIT:1}:{},
+      vertexShader,fragmentShader:id===53?jinxFragment:fragmentShader,side:T.DoubleSide,
+      defines:{...(studio?{EXHIBIT:1}:{}),...(id===53?{JINX:1}:{})},
 
       uniforms:{
+        ...(id===53?{...jinxMaps(studio),braidMatrices:{value:this.rig.braids.matrices}}:{}),
         bones:{value:this.rig.bones.map(b=>b.matrixWorld)},
-        blink:{value:0},
+        blink:{value:0},gazeOffset:{value:0},
         breeze:{value:new T.Vector2()},
         accent:{value:new T.Color(p.gem).convertLinearToSRGB()},
         highlight:{value:0},flash:{value:0},charge:{value:0},muted:{value:0}
@@ -271,8 +336,10 @@ export class Figurine {
       }
     }
     rig.root.updateMatrixWorld(true)
+    if(rig.braids)updateBraids(rig.braids)
     const u=mesh.material.uniforms
     u.blink.value=state.time?eyelidPose(state.time,state.phase??0):0
+    if(p.hero===53)u.gazeOffset.value=gazePose(state.time??0,state.phase??0)*(1-(action||0))
     u.breeze.value.set((state.time??0)*3.3+(state.phase??0),.042+.069*(state.move??0)+.083*(action?Math.sin(Math.PI*action):0))
     u.flash.value=hit||0
     u.highlight.value=selected?1:0
@@ -284,6 +351,7 @@ export class Figurine {
     }
     u.charge.value=cast&&action?Math.sin(Math.PI*action):0
     mesh.position.set(x-width/2,height/2-y,(y-height/2)/Math.tan(Math.max(.27,tilt)))
+    if(p.hero===53&&mesh.material.defines.EXHIBIT)mesh.position.z=0
     mesh.rotation.set(tilt,heading,0)
     mesh.scale.setScalar(size*(1-fall*.92))
     mesh.visible=fall<1

@@ -1,3 +1,4 @@
+import {bindBraids,poseBraids} from './jinx-braids.js'
 import { footwork } from './footwork.js'
 import { gesture } from './gestures.js'
 import { skinId } from './appearance.js'
@@ -107,12 +108,12 @@ export function createRig(hero){
   }
   const root=bone('pivot')
   const body=bone('waist',root,0,pelvis)
-  const head=bone('head',body,0,.84*torso,neckZ)
+  const head=bone('head',body,0,hero===53?.785:.84*torso,hero===53?.014:neckZ)
   const back=bone('mantle',body,0,.47*torso,-.13*width)
   const arms=[],elbows=[],hands=[],legs=[],knees=[]
   for(const s of [-1,1]){
     const side=s===-1?'R':'L'
-    const arm=bone('shoulder'+side,body,s*.212*width,.53*torso)
+    const arm=bone('shoulder'+side,body,s*.212*width,hero===53?.528:.53*torso)
     arms.push(arm)
     const elbow=bone('forearm'+side,arm,0,-.27*armScale)
     elbows.push(elbow)
@@ -126,7 +127,12 @@ export function createRig(hero){
   const skirt=bone('hip cloth',root,0,pelvis)
   const tips=bone('hair ends',hair)
   const targets=[new T.Vector3(),new T.Vector3()]
-  return {root,body,head,back,hair,arms,elbows,hands,legs,knees,feet,skirt,tips,targets,bones,shape}
+  const braids=hero===53?bindBraids(tips,bone):null
+  const foregrip=hero===53?bone('front grip',hands[1],0,.046,.32):null
+  const wrists=hands.slice()
+  if(hero===53)hands[0]=bone('support palm',wrists[0],.034,-.104,0)
+  const fingers=hero===53?bone('finger curl',hands[0],-.022,-.036):null
+  return {hero,wrists,braids,foregrip,fingers,root,body,head,back,hair,arms,elbows,hands,legs,knees,feet,skirt,tips,targets,bones,shape}
 }
 
 const clamp=n=>Math.max(0, Math.min(1,n))
@@ -140,14 +146,15 @@ const wrist=new T.Vector3(), support=new T.Vector3()
 // Solve the triangle from shoulder to grip, with the elbow bent away from the
 // ribcage. The forearm and weapon rotations are expressed in parent space.
 function reach(r,i,goal) {
-  const arm=r.arms[i],elbow=r.elbows[i],hand=r.hands[i]
+  const arm=r.arms[i],elbow=r.elbows[i],hand=r.wrists[i]
   const a=-elbow.position.y,b=-hand.position.y
   axis.subVectors(goal,arm.position)
   const length=Math.min(a+b-.0001,axis.length())
   const projection=(a*a+length*length-b*b)/(2*length)
   const height=Math.sqrt(Math.max(0,a*a-projection*projection))
   axis.normalize()
-  bend.set(i?.85:-.85,-1,-.35)
+  if(r.hero===53&&i===1)bend.set(-.18,-1,-.524)
+  else bend.set(i?.85:-.85,-1,-.35)
   bend.addScaledVector(axis,-bend.dot(axis)).normalize()
   bend.multiplyScalar(height).addScaledVector(axis,projection)
   arm.quaternion.setFromUnitVectors(down,bend.normalize())
@@ -162,7 +169,7 @@ function bindProp(r,primary,weight=1) {
   for(let pass=0;pass<3;pass++){
     for(const i of [primary,1-primary]){
       const target=i===primary?wrist:support
-      const reachLimit=-r.elbows[i].position.y-r.hands[i].position.y-.003
+      const reachLimit=-r.elbows[i].position.y-r.wrists[i].position.y-.003
       const distance=axis.subVectors(target,r.arms[i].position).length()
       if(distance<=reachLimit)continue
       axis.multiplyScalar((reachLimit-distance)/distance)
@@ -181,15 +188,14 @@ const gunCarry=new Map([
   [5, [-.76,1.49,-.114,-.324,.239]],
   [22,[.36,1.42,-.124,-.253,.263]],
   [47,[.22,1.28,-.115,-.249,.241]],
-  [53,[-.69,1.31,.358,-.254,.228]],
   [54,[1.63,1.46,-.424,-.257,.217]]
 ])
 function aimGun(r,id,clip) {
   const {width,arm,torso}=r.shape
   const {sway,wind,pulse,hit,kick,move,gait,spell}=clip
   const [incline,angle,x,y,z]=gunCarry.get(id)
-  const primary=id===53?1:0
-  const single=primary===1||id===54
+  const primary=0
+  const single=id===54
   const carry=1-pulse
   const lift=.022*sway+.071*move*cos(gait)
   grip.setFromEuler(turn.set(incline+lift,angle,-.08,'YXZ'))
@@ -199,15 +205,14 @@ function aimGun(r,id,clip) {
     turn.set(-.04-kick*(.16+.067*spell)+.092*wind,.016*kick,.076*kick,'YXZ')))
   grip.slerp(aim,pulse)
   const sign=primary?1:-1
-  const shoulderDrop=id===53?.128:id===54?.052:.012
+  const shoulderDrop=id===54?.052:.012
   wrist.set((x*carry+sign*.142*pulse)*width,
     .53*torso+arm*(y*carry-shoulderDrop*pulse+.017*sway-.032*move+.056*wind),
     arm*(z*carry+.232*pulse-.121*kick-.061*hit))
   support.set(0,0,.32).applyQuaternion(grip).add(wrist)
   if(single){
     // Lower the free arm to the belt once the gun has settled.
-    if(primary)freeHand.set(-.348*width,.045+.065*move,.091-.174*move*cos(gait))
-    else freeHand.set(.187*width,.123+.04*move,.147)
+    freeHand.set(.187*width,.123+.04*move,.147)
     support.lerp(freeHand,carry*carry)
   }
   bindProp(r,primary,single?pulse:1)
@@ -215,6 +220,35 @@ function aimGun(r,id,clip) {
     const hand=r.hands[1-primary]
     hand.quaternion.slerp(rot.identity(),carry)
   }
+}
+
+// The launcher lies across the left shoulder. Aim it in the horizontal
+// plane first, then draw the support hand under the foregrip in a low arc.
+function shoulderLauncher(r,clip){
+  const {pulse,wind,move,gait,kick,spell,sway,hit,recover}=clip
+  const idle=1-pulse
+  const forward=move*cos(gait)
+  const inverse=aim.copy(r.body.quaternion).invert()
+  grip.setFromEuler(turn.set(-.57*idle-.04-.144*kick-.052*spell*kick+.021*sway-.025*forward,
+    .723*idle+.025*sway+.044*wind,-.089*idle+.053*kick,'YXZ')).premultiply(inverse)
+  wrist.set(.287*idle+.232*pulse+.026*wind+.125*move,.572*idle+.413*pulse+.011*sway-.047*move+.035*wind,
+    .089*idle+.278*pulse-.083*kick-.057*hit+.062*move).applyQuaternion(inverse)
+  r.foregrip.rotation.x=1.39*(1-smooth(pulse/.68))
+  r.fingers.rotation.z=.086+.065*sway+.947*smooth((pulse-.58)/.42)
+  const cup=rot.setFromEuler(turn.set(-Math.PI/2,0,0))
+  // Solve for the wrist first. The palm lies one hand-length ahead on the
+  // foregrip and the four fingertips turn inwards around the cylinder.
+  support.copy(r.hands[0].position).applyQuaternion(cup).negate()
+  support.z+=.32
+  support.applyQuaternion(grip).add(wrist)
+  freeHand.set(-.101+.016*sway-.078*move,-.545+.081*move+.074*recover,
+    .088+.01*sway-.169*forward+.281*wind+.198*recover).applyQuaternion(inverse).add(r.arms[0].position)
+  support.lerp(freeHand,idle)
+  support.x-=.129*sin(PI*pulse)
+  support.y-=.084*sin(PI*pulse)
+  bindProp(r,1,pulse)
+  r.wrists[0].quaternion.multiply(rot.setFromEuler(turn.set(-Math.PI/2,0,0)))
+  r.wrists[0].quaternion.slerp(rot.setFromEuler(turn.set(-.03,.079,-.013)),idle)
 }
 
 const rot=new T.Quaternion()
@@ -269,6 +303,19 @@ export function pose(r,p,kind,state){
     .068*sway+.087*jog+.14*side*(wind-recover),.042*breath-.043*landing)
   r.tips.rotation.set(.056*sin(time*speed+phase-1.64)+.263*move+.126*wind,
     .12*breath-.14*recover,.142*sin(time*speed+phase-1.32)-.17*landing)
+  if(id===53){
+    const stand=(1-move)*(1-pulse)
+    r.body.rotation.set(-.129*stand+.061*move+.059*pulse-.065*wind-.078*kick-hit*.15,
+      .602+.16*pulse+.023*sway+.082*jog,.242*stand+.041*pulse+.018*breath+.04*landing,'YXZ')
+    r.head.quaternion.copy(r.body.quaternion).invert().multiply(rot.setFromEuler(turn.set(
+      -.35*stand-.03+.045*move+.078*pulse+.021*breath+(stun?.48:0),
+      .159*stand+.044*sway,.342*stand+.031*breath-.052*pulse,'ZXY')))
+    r.hair.rotation.set(.042*breath+.106*move,.035*sway+.046*jog,.022*breath)
+    r.tips.quaternion.copy(r.body.quaternion).multiply(r.head.quaternion).multiply(r.hair.quaternion).invert()
+    r.tips.quaternion.multiply(rot.setFromEuler(turn.set(.037+.249*move+.071*recover, .033*breath, .032*sway-.067*landing)))
+    shoulderLauncher(r,clip)
+    return poseBraids(r,clip,c)
+  }
   if(shooting)return aimGun(r,id,clip)
   for(let i=0;i<2;i++){
     const arm=r.arms[i],elbow=r.elbows[i],wrist=r.hands[i]

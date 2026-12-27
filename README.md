@@ -34,6 +34,8 @@ v1.7.0 参照项目内的 63 张全身像细化了人物、机甲和猛兽。选
 
 ![金克丝的 3D 模型](docs/screens/showcase.webp)
 
+金克丝的[可编辑 Blender 工程](art/jinx/Jinx.blend)已打包贴图，动作编辑器中可切换 `idle`、`walk`、`attack`、`cast`。也可直接下载[带动画的角色 GLB](art/jinx/Jinx.glb)和[独立鲨鱼炮 GLB](art/jinx/Fishbones.glb)。[制作和重新烘焙说明](art/jinx/README.md)包含网格、贴图与游戏接入方式。
+
 大厅下方点击「3D 赏鉴」，或从弈子图鉴、备战期的棋子详情进入。左右拖动旋转，上下拖动调整俯视角，滚轮或加减按钮调整远近。点击头像或按左右方向键切换弈子，可查看待机、行走、普攻和施法动作。返回后原对局进度不变。
 
 ### 看施法特效

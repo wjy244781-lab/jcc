@@ -14,7 +14,7 @@ export async function androidAssets(){
     load(path)
     for(const [,src] of files.get(path).toString().matchAll(/\.\.\/(assets\/[\w.-]+)/g))load(src)
   }
-  for(const file of ['assets/mark.svg','assets/clouds.mp3','assets/MaShanZheng-OFL.txt','assets/Three-LICENSE.txt'])load(file)
+  for(const file of ['assets/mark.svg','assets/clouds.mp3','assets/MaShanZheng-OFL.txt','assets/Three-LICENSE.txt','assets/jinx-paint.png','assets/jinx-normal.png','assets/jinx-orm.png'])load(file)
   const bundle=await build({entryPoints:['ui/app.js'],bundle:true,write:false,format:'iife',target:'es2020',minify:true})
   files.set('game.js',Buffer.from(bundle.outputFiles[0].contents))
   files.set('index.html',Buffer.from(html))

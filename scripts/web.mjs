@@ -17,7 +17,7 @@ const root='dist/web'
 const rewrite=(name,fn)=>files.set(name,Buffer.from(fn(files.get(name).toString())))
 rewrite('index.html',s=>s.replace(' data-boot="scene"','')
   .replace(/(href|src)="(assets\/|ui\/|game\.js)/g,'$1="/'+folder+'/$2'))
-rewrite('game.js',s=>s.replaceAll('assets/clouds.mp3','/'+folder+'/assets/clouds.mp3'))
+rewrite('game.js',s=>s.replace(/assets\/(?:clouds\.mp3|jinx-(?:paint|normal|orm)\.png)/g,path=>'/'+folder+'/'+path))
 for(const [name,data] of files) {
   const dest=join(root,name==='index.html'?'':folder,name)
   mkdirSync(dirname(dest),{recursive:true})

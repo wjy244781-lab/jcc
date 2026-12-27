@@ -64,12 +64,12 @@ export function openModel(initial,art=false){
     const mix=progress*progress*(3-2*progress)
     if(progress===1)blend=null
     combatView=blend?blend.from*(1-mix)+Number(attacking)*mix:Number(attacking)
-    const fullHeight=[0,11,22,26,34,41,45].includes(id)?.432:[60,57,17,35].includes(id)?.34:.379
+    const fullHeight=id===53?.358:[0,11,22,26,34,41,45].includes(id)?.432:[60,57,17,35].includes(id)?.34:.379
     const standing=Math.min(w*.425,h*fullHeight)
     const scale=standing+(Math.min(w*.32,h*.326)-standing)*combatView
-    const aimOffset=id===53?1.03:id===54?.59:id===44?-.47:0
+    const aimOffset=id===53?.62:id===54?.59:id===44?-.47:0
     const heading=angle+aimOffset*combatView
-    const y=h*.856+scale*(zoom-1)*1.55
+    const y=h*.856+scale*(zoom-1)*(id===53?1.86:1.55)
     const shift=id===53||id===54?Math.sin(heading)*combatView*.115*w:0
     const x=w*.5-shift
     const spell=preview({id,mode,elapsed,w,h,x,y,angle:heading,size:scale*zoom})
@@ -77,7 +77,16 @@ export function openModel(initial,art=false){
     if(view.style.getPropertyValue('--foot')!==y+'px')view.style.setProperty('--foot',y+'px')
     stage.draw([{id,key:0,x,y,size:scale*zoom,heading,tilt,action,blend:blend?.pose,mix,
       offHand:mode==='attack'&&Math.floor(elapsed/1.7)%2===1,phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:!!spell,castTint:spell?.ink}])
-    spell?.paint(stage.actors.get(0))
+    const current=stage.actors.get(0)
+    spell?.paint(current)
+    if(id===53&&!current.loadingMaps){
+      current.loadingMaps=true
+      const maps=Object.values(current.mesh.material.uniforms)
+        .map(u=>u.value?.userData?.ready).filter(Boolean)
+      if(maps.length)Promise.all(maps).then(()=>{
+        if(root.open&&stage.actors.get(0)===current){dirty=true;schedule()}
+      })
+    }
   }
   function schedule(){
     if(!frame&&!art&&!document.hidden&&(dirty||user.motion||mode!=='idle'||spin))
@@ -105,25 +114,27 @@ export function openModel(initial,art=false){
     select('[data-view=spin]').setAttribute('aria-pressed',String(spin))
     for(const el of root.querySelectorAll('.perform button'))el.setAttribute('aria-pressed',!art&&el.dataset.view===mode?'true':'false')
     select('.orbit-hint').hidden=zoom>1.02
-    select('[data-view=plus]').disabled=zoom>=1.85
+    select('[data-view=plus]').disabled=zoom>=(id===53?2.55:1.85)
     select('[data-view=minus]').disabled=zoom<=.66
     paint(performance.now())
     schedule()
   }
   function startingAngle(hero){
-    if(hero===53)return -.18
+    if(hero===53)return 0
     if(hero===54)return .18
     if([5,22,47].includes(hero))return .5
     return [6,11,49,61].includes(hero)?-.095:-.29
   }
   function reset(){
-    angle=startingAngle(id);tilt=.115;zoom=1;spin=false
+    angle=startingAngle(id);tilt=id===53?.054:.115;zoom=1;spin=false
     controls()
   }
   function change(next){
     blend=null
+    if(tilt===(id===53?.054:.115))tilt=next===53?.054:.115
     if(!spin&&angle===startingAngle(id))angle=startingAngle(next)
     id=next
+    if(id!==53)zoom=Math.min(zoom,1.85)
     const hero=HEROES[id],style=palette(id)
     select('.gallery-art').innerHTML=fullArt(id)+portrait(id)
     select('.gallery-art').style.setProperty('--border',rarity[hero.cost-1])
@@ -149,7 +160,7 @@ export function openModel(initial,art=false){
     reel.scrollLeft=active.offsetLeft+(active.offsetWidth-reel.clientWidth)/2
   }
   function magnify(step){
-    zoom=clamp(zoom+step,.66,1.85)
+    zoom=clamp(zoom+step,.66,id===53?2.55:1.85)
     controls()
   }
   select('.filter-cost').addEventListener('change',e=>{
@@ -212,7 +223,7 @@ export function openModel(initial,art=false){
   view.onpointermove=e=>{
     if(hold?.pointer!==e.pointerId)return
     angle=hold.angle+(e.clientX-hold.x)*.013
-    tilt=clamp(hold.tilt-(e.clientY-hold.y)*.005,0,.73)
+    tilt=clamp(hold.tilt-(e.clientY-hold.y)*.005,id===53?-.26:0,.73)
     dirty=true
     schedule()
   }

@@ -35,14 +35,14 @@ const stances=[
 
 // Solve a two-link leg towards the desired ankle, with the knee tracking the
 // toe. The boot has its own orientation so the planted sole stays horizontal.
-function plant(r,i,dx,dy,dz,turn,roll){
+function plant(r,i,dx,dy,dz,turn,roll,kneeTurn=turn){
   const thigh=r.legs[i],shin=r.knees[i],foot=r.feet[i]
   const upper=-shin.position.y,lower=-foot.position.y
   direction.set(dx,dy,dz)
   const length=Math.min(upper+lower-.00001,direction.length())
   direction.normalize()
   const q=(length*length+upper*upper-lower*lower)/(2*length)
-  joint.set(sin(turn),0,cos(turn))
+  joint.set(sin(kneeTurn),0,cos(kneeTurn))
   joint.addScaledVector(direction,-joint.dot(direction)).normalize()
   joint.multiplyScalar(Math.sqrt(Math.max(0,upper*upper-q*q))).addScaledVector(direction,q)
   thigh.quaternion.setFromUnitVectors(down,joint.normalize())
@@ -69,7 +69,8 @@ export function footwork(r,p,clip){
   const stride=halfStep*walk*cos(gait)
   const stand=1-walk
   const drift=(p.female?.051:.033)*weight
-  const lean=stand*(drift+.01*sway)-walk*.049*sin(gait)+kickPower*.099*side
+  const lean=stand*(drift+.01*sway)-walk*.049*sin(gait)+kickPower*.099*side+
+    (id===53?stand*(.114-.12*clip.pulse):0)
   const forward=push*.58+stand*lead*.095
   const clearance=bend+wind*.056+hit*.047+walk*(.052-.027*sin(gait)**2)
   let height=pelvis-clearance*leg
@@ -79,8 +80,8 @@ export function footwork(r,p,clip){
     const forwardStep=stand*lead+stride
     const swing=Math.max(0,-s*sin(gait))
     const lift=walk*swing*swing*(light?.209:.155)
-    const yaw=s*(.14+.17*stand)+.072*weight
-    const amount=spread*stand+.045*walk
+    const yaw=id===53?stand*(i?.84:-.089)+s*.15*walk:s*(.14+.17*stand)+.072*weight
+    const amount=(id===53?(i?.153:.27):spread)*stand+.045*walk
     const dx=(s*amount-lean)*width
     const dz=(s*forwardStep-forward+lift*.28)*leg
     const roll=walk*swing*swing*.49*s*cos(gait)
@@ -88,11 +89,13 @@ export function footwork(r,p,clip){
     // Lift the ankle by the swept distance of the lower end of the sole.
     const edge=roll>0?p.sole?.toe:p.sole?.heel
     const dy=(.113+lift)*leg+(edge??0)*sin(roll)
-    const safeHeight=dy+Math.sqrt(Math.max(.1,(.826*leg)**2-dx*dx-dz*dz))
+    const hipRise=id===53?.038*stand*s:0
+    const safeHeight=dy+Math.sqrt(Math.max(.1,(.826*leg)**2-dx*dx-dz*dz))-hipRise
     height=Math.min(height,safeHeight)
     const target=ankles[i]
     target.set(dx,dy,dz)
     target.yaw=yaw
+    target.hipRise=hipRise
     target.roll=roll
   }
   if(floating||fixed)height=pelvis
@@ -105,6 +108,7 @@ export function footwork(r,p,clip){
     const a=ankles[i]
     const hip=r.legs[i]
     hip.position.copy(r.body.position)
+    hip.position.y+=a.hipRise
     hip.position.x+=s*.107*width
     if(floating||fixed){
       hip.rotation.set(s*.154+.09*sway-.18*spell,-s*.1,s*.06)
@@ -120,10 +124,11 @@ export function footwork(r,p,clip){
         a.z-=.229*stand
         a.roll+=.88*stand
       }
-      plant(r,i,a.x,a.y-height,a.z,a.yaw,a.roll)
+      plant(r,i,a.x,a.y-hip.position.y,a.z,a.yaw,a.roll,id===53?a.yaw*.12:a.yaw)
     }
   }
   const skirtLift=robe?.067:.26
   r.skirt.rotation.set(.027*sway+walk*skirtLift+.052*wind,
     r.body.rotation.y*.39-.126*walk*cos(gait),.043*sin(phase+time*2.2)+lean*.31)
+  if(id===53)r.skirt.rotation.set(.02*walk,.21+.077*clip.pulse+.093*walk*cos(gait),.132*stand+.017*sway)
 }

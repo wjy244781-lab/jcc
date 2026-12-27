@@ -14,9 +14,11 @@ export function drawCPU(stage) {
   for(const {mesh,rig} of stage.actors.values()){
     if(!mesh.visible)continue
     mesh.updateMatrix()
-    const matrices=stage.matrices??=rig.bones.map(()=>new Matrix4())
-    for(let j=0;j<rig.bones.length;j++)matrices[j].multiplyMatrices(mesh.matrix,rig.bones[j].matrixWorld)
-    const {position,normal,joint,paint,flex}=mesh.geometry.attributes
+    const matrices=stage.matrices??=[]
+    while(matrices.length<rig.bones.length)matrices.push(new Matrix4())
+    const blended=new Matrix4().elements
+    for(let j=0;j<rig.bones.length;j++)matrices[j].multiplyMatrices(mesh.matrix,rig.braids&&j>=19&&j<37?rig.braids.matrices[j-19]:rig.bones[j].matrixWorld)
+    const {position,normal,joint,paint,flex,chain}=mesh.geometry.attributes
     const blink=mesh.material.uniforms.blink.value
     const breeze=mesh.material.uniforms.breeze.value
     const tips=rig.tips.matrix.elements
@@ -28,9 +30,24 @@ export function drawCPU(stage) {
     const {coords,light}=stage
     const inv=1/(mesh.scale.x*32767)
     for(let i=0,j=0;i<n;i++,j+=3){
-      const index=joint.array[i],m=matrices[index].elements
+      const index=joint.array[i]
+      let m=matrices[index].elements
+      if(index===18&&chain?.array[i]>0){
+        const value=chain.array[i],k=Math.floor(value),weight=value-k
+        const left=matrices[k].elements,right=matrices[k+1].elements
+        for(let n=0;n<16;n++)blended[n]=left[n]+(right[n]-left[n])*weight
+        m=blended
+      }
       let x=verts[j],y=verts[j+1],z=verts[j+2]
-      if(index===2)y+=flex.array[i]*blink
+      if(index===2){
+        y+=flex.array[i]*blink
+        x+=(mesh.geometry.attributes.gaze?.array[i]??0)*mesh.material.uniforms.gazeOffset.value
+      }
+      if(index===18 && flex.array[i]>0){
+        const phase=breeze.x+3.41*y+x,weight=breeze.y*flex.array[i]
+        x+=weight*Math.sin(phase)
+        z+=weight*.68*Math.cos(phase+.63)
+      }
       if(index===3 && flex.array[i]>0){
         const phase=breeze.x+4.7*y+3.1*x,weight=breeze.y*flex.array[i]
         z+=weight*.78*Math.sin(1.46*phase+x)
@@ -49,6 +66,27 @@ export function drawCPU(stage) {
       coords[j]=m[0]*x+m[4]*y+m[8]*z+m[12]+w/2
       coords[j+1]=h/2-m[1]*x-m[5]*y-m[9]*z-m[13]
       coords[j+2]=m[2]*x+m[6]*y+m[10]*z+m[14]
+      if(index===38&&flex.array[i]>0){
+        const fingers=matrices[39].elements,weight=flex.array[i]
+        const px=x+.022,py=y+.036
+        coords[j]+=weight*(fingers[0]*px+fingers[4]*py+fingers[8]*z+fingers[12]+w/2-coords[j])
+        coords[j+1]+=weight*(h/2-fingers[1]*px-fingers[5]*py-fingers[9]*z-fingers[13]-coords[j+1])
+        coords[j+2]+=weight*(fingers[2]*px+fingers[6]*py+fingers[10]*z+fingers[14]-coords[j+2])
+      }
+      if((index===7||index===12)&&flex.array[i]<0){
+        const pelvis=matrices[17].elements,weight=-flex.array[i]
+        const hipX=x+rig.legs[index===7?0:1].position.x-rig.skirt.position.x
+        coords[j]+=weight*(pelvis[0]*hipX+pelvis[4]*y+pelvis[8]*z+pelvis[12]+w/2-coords[j])
+        coords[j+1]+=weight*(h/2-pelvis[1]*hipX-pelvis[5]*y-pelvis[9]*z-pelvis[13]-coords[j+1])
+        coords[j+2]+=weight*(pelvis[2]*hipX+pelvis[6]*y+pelvis[10]*z+pelvis[14]-coords[j+2])
+      }
+      if(flex.array[i]>0 && (index===4||index===9||index===7||index===12)){
+        const lower=matrices[index+1].elements,weight=flex.array[i]
+        const localY=y-rig.bones[index+1].position.y
+        coords[j]+=weight*(lower[0]*x+lower[4]*localY+lower[8]*z+lower[12]+w/2-coords[j])
+        coords[j+1]+=weight*(h/2-lower[1]*x-lower[5]*localY-lower[9]*z-lower[13]-coords[j+1])
+        coords[j+2]+=weight*(lower[2]*x+lower[6]*localY+lower[10]*z+lower[14]-coords[j+2])
+      }
       const a=axes[j],b=axes[j+1],c=axes[j+2]
       const nx=m[0]*a+m[4]*b+m[8]*c,ny=m[1]*a+m[5]*b+m[9]*c,nz=m[2]*a+m[6]*b+m[10]*c
       light[i]=Math.max(.57,.79+(-nx*.21+ny*.26+nz*.24)*inv*(nz<0?-1:1))

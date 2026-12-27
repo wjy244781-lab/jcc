@@ -5,7 +5,7 @@ import * as T from 'three'
 const barrels=new Map([
   [5,[0,-.064,.098,.87]],[22,[0,-.158,-.183,.66]],
   [23,[0,0,0,.478]],[25,[0,0,.095,.39]],
-  [53,[1,.073,.181,.79]],[54,[0,-.064,.098,1.08]],[55,[0,0,0,.59]]
+  [53,[1,.014,.184,.39]],[54,[0,-.064,.098,1.08]],[55,[0,0,0,.59]]
 ])
 
 export function firingPoint(actor,point,axis){
@@ -24,6 +24,7 @@ export function firingPoint(actor,point,axis){
 export class Studio {
   constructor(){
     this.fx=sparks()
+    this.footShadows=[]
     const depthTarget=size=>new T.WebGLRenderTarget(size,size,{
       depthTexture:new T.DepthTexture(size,size),
       minFilter:T.NearestFilter,magFilter:T.NearestFilter
@@ -36,7 +37,7 @@ export class Studio {
     this.center=new T.Vector3()
     this.sun=new T.Vector3(-.6,.85,.75).normalize()
     this.shade=new T.ShaderMaterial({
-      uniforms:{bones:{value:null},blink:{value:0},breeze:{value:null}},
+      uniforms:{bones:{value:null},blink:{value:0},gazeOffset:{value:0},breeze:{value:null}},
       vertexShader:`
         ${deform}
         void main(){
@@ -59,11 +60,19 @@ export class Studio {
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     this.matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+    const braids=mesh.material.uniforms.braidMatrices
+    if(!!braids!==!!this.shade.defines.JINX){
+      this.shade.defines=braids?{JINX:1}:{}
+      this.shade.needsUpdate=true
+    }
+    if(braids)this.shade.uniforms.braidMatrices=braids
     this.shade.uniforms.bones.value=mesh.material.uniforms.bones.value
     this.shade.uniforms.blink.value=mesh.material.uniforms.blink.value
+    this.shade.uniforms.gazeOffset.value=mesh.material.uniforms.gazeOffset.value
     this.shade.uniforms.breeze.value=mesh.material.uniforms.breeze.value
     this.scale.set(size/stage.width,size/stage.height,(stage.camera.far-stage.camera.near)/size)
     this.fx.visible=false
+    for(const shadow of this.footShadows)shadow.visible=false
     scene.overrideMaterial=this.shade
     renderer.setRenderTarget(this.target)
     renderer.render(scene,cam)
@@ -71,6 +80,28 @@ export class Studio {
     renderer.render(scene,stage.camera)
     renderer.setRenderTarget(null)
     scene.overrideMaterial=null
+    if(actor.p.hero===53){
+      // Project both soles onto the plinth. A lifted heel softens the
+      // shadow and shortens its dark core while the other boot is planted.
+      for(let i=0;i<2;i++){
+        if(!this.footShadows[i]){
+          const shadow=contactShadow()
+          scene.add(shadow)
+          this.footShadows.push(shadow)
+        }
+        const shadow=this.footShadows[i]
+        const ankle=rig.feet[i].matrixWorld
+        const pos=shadow.position.set(0,-.13,.062).applyMatrix4(ankle)
+        const lift=Math.max(0,pos.y)
+        pos.y=0
+        pos.applyMatrix4(mesh.matrixWorld)
+        pos.z=mesh.position.z-size
+        const width=.42+.39*Math.abs(Math.sin((state.heading??0)+rig.targets[i].yaw))
+        shadow.scale.set(size*(width+lift),size*(.12+lift*.33),1)
+        shadow.material.uniforms.density.value=.84*Math.exp(-7*lift)
+        shadow.visible=true
+      }
+    }
     if(state.action>0&&state.action<1){
       const fx=this.fx,u=fx.material.uniforms
       if(!fx.parent)scene.add(fx)
@@ -86,6 +117,28 @@ export class Studio {
       u.firearm.value=firingPoint(actor,u.muzzle.value,u.axis.value)
     }
   }
+}
+
+function contactShadow(){
+  const material=new T.ShaderMaterial({
+    uniforms:{density:{value:0}},
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 disk;
+    void main(){
+      disk=uv*2.-1.;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+    fragmentShader:`varying vec2 disk;
+    uniform float density;
+    void main(){
+      float radius=dot(disk,disk);
+      float falloff=exp(-4.8*radius)*(1.-smoothstep(.7,1.,radius));
+      gl_FragColor=vec4(.008,.013,.026,density*falloff);
+    }`
+  })
+  const mesh=new T.Mesh(new T.PlaneGeometry(),material)
+  mesh.renderOrder=-1
+  return mesh
 }
 
 // Two streams of sparks follow the moving wrists, so the mesh itself hides

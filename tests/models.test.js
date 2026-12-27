@@ -1,10 +1,48 @@
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { Box3, Vector3 } from 'three'
 import { HEROES } from '../game/content.js'
 import { Figurine, modelData } from '../ui/figures.js'
 
 const idle = { x: 240, y: 350, size: 46, time: 1.3, phase: .12 }
+
+test('金克丝的角色、独立鲨鱼炮与游戏网格共用贴图、骨骼和三角面预算', () => {
+  function asset(name) {
+    const bytes = readFileSync(new URL('../art/jinx/' + name + '.glb', import.meta.url))
+    assert.equal(bytes.toString('ascii', 0, 4), 'glTF')
+    assert.equal(bytes.readUInt32LE(8), bytes.length)
+    const end = 20 + bytes.readUInt32LE(12)
+    const doc = JSON.parse(bytes.toString('utf8', 20, end))
+    assert.deepEqual(doc.images.map(i => i.name).sort(), ['normal', 'orm', 'paint'])
+    for (const image of doc.images) {
+      const view = doc.bufferViews[image.bufferView]
+      const start = end + 8 + (view.byteOffset ?? 0)
+      const texture = readFileSync(new URL('../assets/jinx-' + image.name + '.png', import.meta.url))
+      assert.ok(texture.equals(bytes.subarray(start, start + view.byteLength)), image.name)
+    }
+    const indices = doc.meshes.flatMap(m => m.primitives)
+      .reduce((total, p) => total + doc.accessors[p.indices].count, 0)
+    return { doc, indices }
+  }
+  const actor = new Figurine(53)
+  try {
+    const { doc, indices } = asset('Jinx')
+    const geo = actor.mesh.geometry
+    const { weapon, uv } = geo.attributes
+    assert.equal(indices, geo.index.count)
+    assert.equal(asset('Fishbones').indices, geo.index.array.reduce((n, i) => n + weapon.getX(i), 0))
+    for (const i of new Set(geo.index.array)) {
+      const u = uv.getX(i), v = uv.getY(i)
+      assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, '贴图坐标越界 ' + i)
+    }
+    assert.deepEqual(doc.animations.map(a => a.name).sort(), ['attack', 'cast', 'idle', 'walk'])
+    assert.deepEqual(doc.skins[0].joints.map(i => doc.nodes[i].name), actor.rig.bones.map(b => b.name))
+    assert.deepEqual(actor.rig.braids.chains.map(chain => chain.length), [9, 9])
+  } finally {
+    actor.dispose()
+  }
+})
 
 test('63 名棋子各有独立的立体网格，三角面、法向及顶点色有效', () => {
   assert.equal(HEROES.length, 63)
