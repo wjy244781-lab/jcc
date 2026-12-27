@@ -414,6 +414,45 @@ function buy(g, p, i) {
   return null
 }
 
+// The UI decides when clicks form a streak. Keep the clock out of the match
+// and route each purchase through the same checks as a manual card click.
+export function rapidRoll(g) {
+  const p=g.players[0], bought=[]
+  function collect(){
+    for(;;){
+      const slots=p.shop.flatMap((id,i)=>id!=null && HEROES[id].cost===6 ? [i] : [])
+      if(!slots.length)return null
+      // If space is tight, finish the nearest triple first. Two copies in
+      // this shop plus one on the bench only need one empty seat.
+      let i=slots.find(i=>canMerge(p,p.shop[i],p.shopStars[i]))
+      if(i==null && slots.length>1){
+        const free=p.bench.slice(0,p.benchLimit??9).filter(u=>!u).length
+        if(free && free<slots.length){
+          const owned=all(p).filter(u=>u?.star===1)
+          for(const needed of [2,3]){
+            if(needed>free+1 || needed*6>p.gold)break
+            i=slots.find(i=>owned.filter(u=>u.id===p.shop[i]).length===3-needed &&
+              slots.filter(j=>p.shop[j]===p.shop[i]).length>=needed)
+            if(i!=null)break
+          }
+        }
+      }
+      i??=slots[0]
+      const id=p.shop[i],error=act(g,'buy',i)
+      if(error)return {id,error}
+      bought.push(id)
+    }
+  }
+  // The first click was an ordinary roll. Rescue its cards before releasing
+  // their reservations, and never pay for another roll over an unaffordable card.
+  if(g.phase!=='prep'||p.idle||p.closed)return {bought,refreshed:false,error:act(g,'roll')}
+  const held=collect()
+  if(held)return {bought,refreshed:false,held}
+  const error=act(g,'roll')
+  if(error)return {bought,refreshed:false,error}
+  return {bought,refreshed:true,held:collect()}
+}
+
 function move(p, from, to) {
   const u = at(p, from)
   if (!u) return '请先选中一枚棋子'

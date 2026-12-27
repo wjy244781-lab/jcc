@@ -103,7 +103,7 @@ function market(g){
      <div class="levelbox"><span>等级 <b>${p.level}</b></span><small>${p.level>=max?'满级':p.xp+' / '+xpNeed(p.level)}</small></div>
      <div class="xpbar"><i style="width:${p.level>=max?100:p.xp/xpNeed(p.level)*100}%"></i></div>
      <button data-a="xp" title="购买 ${p.xpValue??4} 经验 [F]" ${p.level>=max||p.idle?'disabled':''}>${icon('xp')}购买经验 <span>${coin}${p.xpCost??4}</span></button>
-     <button data-a="roll" ${p.idle||p.closed?'disabled':''} title="刷新商店 [D]">${icon('roll')}刷新<span>${p.freeRolls?'<em>免费 ×'+p.freeRolls+'</em>':coin+(p.rollCost??2)}</span></button>
+     <button data-a="roll" ${p.idle||p.closed?'disabled':''} title="刷新商店 [D] · 连刷自动买入六费棋子">${icon('roll')}刷新<span>${p.freeRolls?'<em>免费 ×'+p.freeRolls+'</em>':coin+(p.rollCost??2)}</span></button>
    </div>
    <div class="storefront">
      <div class="market-top"><div class="rates" title="前五项为普通商店概率，六费为单独的额外判定">${rates.map((n,i)=>`<span title="${i+1} 费 · ${n}%" style="color:${rarity[i]}">◆ ${n}%</span>`).join('')}</div>

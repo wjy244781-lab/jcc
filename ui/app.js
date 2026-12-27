@@ -5,7 +5,7 @@ import {validSave} from '../game/save.js'
 import { HEROES, ITEMS, marketBonus } from '../game/content.js'
 import { railView } from './rail-view.js'
 import { isComponent, ensureRemover, isRemover } from '../game/gear.js'
-import { createMatch, act, sellValue, mutationTargets, sortShop } from '../game/match.js'
+import { createMatch, act, rapidRoll, sellValue, mutationTargets, sortShop } from '../game/match.js'
 import { autoSlot, suggestedTeam } from '../game/ai.js'
 import { icon, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
 import { openLibrary, getPlan } from './library.js'
@@ -25,6 +25,8 @@ let saved=readSave(key),g=null,selected=-1,item=-1,hover=-1,focusPos=-1,drag=nul
 let replay=null,paused=false,timer,confirmAction,backAction,metric='damage',side=0
 let previousDuel,returnMatch
 let spirits,updateMeter,rail=0,folded=false,standings=true,rewatching=false
+let lastRoll=-Infinity
+const rollInterval=1200
 const me=()=>g?.players[0]
 const active=()=>g?.phase==='prep'&&!overlay.firstChild&&!$('.codex-library,.showcase')
 const canGear=()=>active()||g?.phase==='battle'&&replay?.canEdit&&!rewatching&&!overlay.firstChild&&!$('.codex-library,.showcase')
@@ -59,7 +61,7 @@ function updateGlitch(){
     clearInterval(glitchTimer)
     glitchTimer=setInterval(()=>{
       if(!active()||document.hidden||drag)return
-      if(!act(g,'glitch')){cache();render()}
+      if(!act(g,'glitch')){lastRoll=-Infinity;cache();render()}
     },2500)
   }
 }
@@ -98,6 +100,7 @@ function home(){
   replay?.destroy();replay=null;paused=false;hide();clear();g=null;render()
 }
 function enter(game){
+  lastRoll=-Infinity
   g=game
   if(previousDuel?.saveId!==g.saveId||!g.lastBattle)previousDuel=null
   ensureRemover(me())
@@ -216,6 +219,19 @@ function rewatch(){
 function end(){
   panel((g.placement===1?'云海之巅 · ':'对局结束 · ')+'第 '+g.placement+' 名',podium(g),{wide:true,locked:true})
 }
+function rollFeedback({bought,held,error}){
+  const parts=[]
+  if(bought.length){
+    const counts=new Map()
+    for(const id of bought)counts.set(id,(counts.get(id)??0)+1)
+    const cards=[...counts].map(([id,n])=>HEROES[id].name+(n>1?' ×'+n:''))
+    parts.push('自动买入 '+cards.join('、')+'　−'+bought.length*6+' 金币')
+  }
+  if(held)parts.push(held.error.split('，')[0]+'，已保留'+HEROES[held.id].name+'，停顿后可刷新')
+  else if(error)parts.push(error)
+  toast(parts.join(' · '))
+  sound(bought.length?'buy':'error')
+}
 function doAction(type,...args){
   if(g.phase==='battle'&&['equip','unequip','combine'].includes(type))return refit(type,...args)
   const p=me(),before=p.level
@@ -224,12 +240,17 @@ function doAction(type,...args){
   const rank=id=>Math.max(0,...myUnits().filter(u=>u?.id===id).map(u=>u.star))
   const bought=type==='buy'?p.shop[args[0]]:null
   const old=bought!=null?rank(bought):0
-  const error=act(g,type,...args)
+  const streak=type==='roll'&&performance.now()-lastRoll<=rollInterval
+  const auto=streak?rapidRoll(g):null
+  const error=auto?null:act(g,type,...args)
+  lastRoll=type==='roll'&&!error?performance.now():-Infinity
   if(error){toast(error);sound('error');return}
+  if(auto&&!auto.refreshed&&!auto.bought.length)return rollFeedback(auto)
   if(type==='next'){replay?.destroy();replay=null;rewatching=false;paused=false}
   if(['start','next','choose'].includes(type)){rail=0;folded=false;standings=true}
   hide()
-  if(bonus){sound('level');toast('黑市收菜 · '+offer.options[args[0]].name+'　+'+bonus+' 金币')}
+  if(auto&&(auto.bought.length||auto.held))rollFeedback(auto)
+  else if(bonus){sound('level');toast('黑市收菜 · '+offer.options[args[0]].name+'　+'+bonus+' 金币')}
   else if(p.level>before) {sound('level');toast('升至 '+p.level+' 级 · 可上阵 '+p.capacity+' 名棋子')}
   else if(bought!=null&&old&&rank(bought)>old){sound('level');toast(HEROES[bought].name+' 升至 '+rank(bought)+' 星')}
   else if(type==='next'&&g.phase==='prep'){
@@ -307,6 +328,7 @@ function inspect(a,i){
   if(id!=null)openLibrary('heroes',id,u?.star)
 }
 function action(a,i,el){
+  if(a!=='roll')lastRoll=-Infinity
   if(['heroes','traits','items','augments','mutations','plans','help'].includes(a)){
     openLibrary(a,Number.isFinite(i)?i:null,Number(el?.dataset.star)||1);return
   }
@@ -492,6 +514,7 @@ window.yunhaiBack=()=>{
   return true
 }
 function suspendPlay(){
+  lastRoll=-Infinity
   if(drag)drop({pointerId:drag.pointer,clientX:0,clientY:0,type:'pointercancel'})
   if(g?.phase==='battle'&&replay&&!paused)action('pause')
   checkpoint()

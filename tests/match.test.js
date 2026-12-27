@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HEROES, ITEMS, AUGMENTS, TRAITS } from '../game/content.js'
-import { createMatch, act, POOL_SIZES, ENCOUNTERS, ROUND_LIMIT, sellValue, recipe, odds, xpNeed, income, mutationTargets, sortShop } from '../game/match.js'
+import { createMatch, act, rapidRoll, POOL_SIZES, ENCOUNTERS, ROUND_LIMIT, sellValue, recipe, odds, xpNeed, income, mutationTargets, sortShop } from '../game/match.js'
 
 const save = g => JSON.parse(JSON.stringify(g))
 const units = p => p.board.concat(p.bench).filter(Boolean)
@@ -500,6 +500,118 @@ test('玩家商店按费用升序，锁店、售空格、同费顺序和二星�
     assert.deepEqual(costs,costs.toSorted((a,b)=>a-b))
     validate(g)
   }
+})
+
+test('连刷保住第一刷和新刷出的每张六费，扣款、合成和库存与逐张手买一致',()=>{
+  const g=createMatch(21339),p=g.players[0]
+  p.level=p.capacity=10
+  g.stage='7-1'
+  g.encounter=ENCOUNTERS[14]
+  p.gold=300
+  for(let n=0;n<4;n++)run(g,'roll')
+  assert.ok(p.shop.some(id=>HEROES[id].cost===6))
+  const manual=save(g),q=manual.players[0]
+  let multi=false
+  for(let n=0;n<10;n++){
+    const bought=[]
+    const collect=()=>{
+      q.shop.forEach((id,i)=>{
+        if(HEROES[id]?.cost!==6)return
+        bought.push(id)
+        run(manual,'buy',i)
+      })
+    }
+    collect()
+    run(manual,'roll')
+    collect()
+    const result=rapidRoll(g)
+    assert.deepEqual(result,{bought,refreshed:true,held:null})
+    multi ||= bought.length>=2
+    assert.deepEqual(save(g),save(manual))
+    validate(g)
+  }
+  assert.ok(multi)
+  assert.ok(units(p).some(u=>HEROES[u.id].cost===6&&u.star===2))
+})
+
+test('连刷遇到金币不足会保留未买下的六费，不再收费或消耗免费刷新',()=>{
+  const g=createMatch(21339),p=g.players[0]
+  emptyPlayer(g,p)
+  p.shop[3]=60;p.shop[4]=61
+  g.pool[60]--;g.pool[61]--
+  p.gold=6;p.freeRolls=1
+  const first=rapidRoll(g)
+  assert.deepEqual(first.bought,[60])
+  assert.equal(first.held.id,61)
+  assert.equal(p.gold,0)
+  assert.equal(p.shop[4],61)
+  assert.equal(p.freeRolls,1)
+  const before=JSON.stringify(g)
+  assert.match(rapidRoll(g).held.error,/金币不足/)
+  assert.equal(JSON.stringify(g),before)
+  p.gold=6
+  const next=rapidRoll(g)
+  assert.deepEqual(next.bought,[61])
+  assert.equal(next.refreshed,true)
+  assert.equal(p.freeRolls,0)
+  assert.equal(p.gold,0)
+  validate(g)
+})
+
+test('满席连刷优先升星腾位，不能合成时不卖棋子也不刷走六费',()=>{
+  const g=createMatch(21339),p=g.players[0]
+  emptyPlayer(g,p)
+  p.bench=p.bench.map((_,i)=>reserve(g,i<2?61:i))
+  p.shop[3]=62;p.shop[4]=61
+  g.pool[62]--;g.pool[61]--
+  p.gold=14
+  const r=rapidRoll(g)
+  assert.deepEqual(r.bought,[61,62])
+  assert.equal(p.bench[0].star,2)
+  assert.equal(p.bench[1].id,62)
+  assert.equal(p.gold,0)
+  validate(g)
+  p.gold=30
+  g.pool[p.shop[4]]++
+  p.shop[4]=60
+  g.pool[60]--
+  const before=JSON.stringify(g)
+  assert.match(rapidRoll(g).held.error,/备战席已满/)
+  assert.equal(JSON.stringify(g),before)
+  validate(g)
+})
+
+test('连刷仅余一格时，先买同一商店里的两张同名六费合成，再买另一张',()=>{
+  const g=createMatch(21339),p=g.players[0]
+  emptyPlayer(g,p)
+  p.bench=p.bench.map((_,i)=>i===8?null:reserve(g,i===0?61:i))
+  p.shop=[null,null,62,61,61]
+  g.pool[62]--;g.pool[61]-=2
+  p.gold=20
+  assert.deepEqual(rapidRoll(g).bought,[61,61,62])
+  assert.equal(p.bench[0].star,2)
+  assert.equal(p.bench[8].id,62)
+  assert.equal(p.gold,0)
+  validate(g)
+})
+
+test('仅够买牌时优先六费，不能额外扣刷新费或越过战斗限制',()=>{
+  const g=createMatch(21339),p=g.players[0]
+  emptyPlayer(g,p)
+  p.shop[4]=62;g.pool[62]--
+  p.gold=6
+  const state=g.rng
+  const r=rapidRoll(g)
+  assert.deepEqual(r.bought,[62])
+  assert.equal(r.refreshed,false)
+  assert.match(r.error,/刷新需要/)
+  assert.equal(g.rng,state)
+  assert.equal(p.gold,0)
+  validate(g)
+  run(g,'start')
+  const before=JSON.stringify(g)
+  assert.ok(rapidRoll(g).error)
+  assert.equal(JSON.stringify(g),before)
 })
 
 test('四费增援、星夜和操纵商店处理真实的商店预留量',()=>{
