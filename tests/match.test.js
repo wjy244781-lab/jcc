@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HEROES, ITEMS, AUGMENTS, TRAITS } from '../game/content.js'
-import { createMatch, act, POOL_SIZES, ENCOUNTERS, sellValue, recipe, odds, xpNeed, income, mutationTargets } from '../game/match.js'
+import { createMatch, act, POOL_SIZES, ENCOUNTERS, ROUND_LIMIT, sellValue, recipe, odds, xpNeed, income, mutationTargets } from '../game/match.js'
 
 const save = g => JSON.parse(JSON.stringify(g))
 const units = p => p.board.concat(p.bench).filter(Boolean)
@@ -346,7 +346,10 @@ test('stage events, odd lobby mirror, prizes, shared draft and mutation rerolls'
     if (!g.pve) {
       assert.equal(b.results.filter(r => r.ghost).length,1)
       assert.equal(b.results.find(r => r.ghost).damageB,0)
-      if (b.winner === 1) assert.equal(b.damage, [0,0,2,5,8,10][g.tier] + b.survivors[1])
+    }
+    for (const result of b.results) {
+      assert.equal(result.damageA,result.winner===0?0:4)
+      assert.equal(result.damageB,result.ghost||g.pve||result.winner===1?0:4)
     }
     const {gold,hp} = p
     run(g,'next')
@@ -359,6 +362,28 @@ test('stage events, odd lobby mirror, prizes, shared draft and mutation rerolls'
     ['2-1','augment'],['2-4','draft'],['3-2','augment'],['3-4','draft'],
     ['4-2','augment'],['4-4','draft'],['4-6','mutation']
   ])
+})
+
+test('第八阶段以后仍然固定扣四血，平局双方各扣四血，超长对局按排名结算',()=>{
+  const g=createMatch(17)
+  g.pve=false
+  g.round=ROUND_LIMIT
+  g.stage='34-5';g.tier=34;g.turn=5
+  g.pairs=[{a:0,b:1},{a:2,b:3},{a:4,b:5},{a:6,b:7}]
+  for (const p of g.players) emptyPlayer(g,p)
+  for (const slot of [0,1,2]) g.players[2].board[slot]=reserve(g,slot)
+  g.players[2].level=g.players[2].capacity=3
+  g.players[1].wins=2
+  run(g,'start')
+  const [tie,win]=g.battle.results
+  assert.deepEqual([tie.winner,tie.damageA,tie.damageB],[-1,4,4])
+  assert.deepEqual([win.winner,win.damageA,win.damageB],[0,0,4])
+  run(g,'next')
+  assert.equal(g.phase,'end')
+  assert.equal(g.tiebreak,true)
+  assert.deepEqual(g.players.slice(0,4).map(p=>p.hp),[96,96,100,96])
+  assert.deepEqual(g.ranking,[2,1,0,3,4,5,6,7])
+  assert.deepEqual(g.ranking.map(i=>g.players[i].rank),[1,2,3,4,5,6,7,8])
 })
 
 test('all difficulties produce an eight-place final table after player elimination', () => {

@@ -291,6 +291,8 @@ test('真心本色按玩家血量累计，不把棋子技能伤害当作玩家�
   const g=select(234,(g,p)=>{
     clear(g,p)
     p.board[3]=reserve(g,18,3)
+    // 保证前排存活，避免随机纹章改变对手阵容后五轮内无法触发奖励。
+    p.board[3].items=[38,35,37]
     p.board[22]=reserve(g,11,3)
     p.board[24]=reserve(g,5,3)
   })

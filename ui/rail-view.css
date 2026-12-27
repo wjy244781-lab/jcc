@@ -41,6 +41,7 @@
 .rail-trait small {display:block;margin-top:.17em;color:#d2ccc4;font-size:1.06em;white-space:nowrap;word-spacing:.02em}
 .rail-trait small .lit {color:#fff9e8}
 .rail-trait small.long {font-size:.84em;word-spacing:-.1em}
+.rail-trait small.chem-progress {display:flex;flex-wrap:wrap;gap:0 .65em;color:#b7ffcc;font-size:.74em;line-height:1.25}
 .rail-trait small em {color:#ccc5b9}
 .rail-trait small .lit {color:#fff7e6}
 .rail-trait>span:last-child {white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:.09em #141519}

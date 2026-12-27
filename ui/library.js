@@ -3,7 +3,7 @@ import {chapters} from '../game/handbook.js'
 import {openModel} from './showcase.js'
 import { HEROES, TRAITS, ITEMS, AUGMENTS, OLD_AUGMENTS, grades, MUTATIONS, starHp, starPower, skillText, synergies } from '../game/content.js'
 import { equipmentRail, mountEquipment } from './equipment.js'
-import { ENCOUNTERS, POOL_SIZES, odds, xpNeed } from '../game/match.js'
+import { ENCOUNTERS, POOL_SIZES, ROUND_DAMAGE, ROUND_LIMIT, odds, xpNeed } from '../game/match.js'
 import { portrait, itemIcon, traitIcon, rarity, fullArt, escapeHTML } from './art.js'
 
 const tabs = {
@@ -187,8 +187,7 @@ function traitDetails(trait) {
     ${required ? `<div class="yb-row"><button data-augment="${trait.augment}" class="yb-tag">需选择强化 · ${trait.name} ›</button></div>` : ''}
     <div class="yb-roster">${roster.map(u => smallUnit(u.id)).join('')}</div>
     ${trait.desc.split('\n').map(line => `<p class="${line.startsWith(trait.levels[level-1] + ' 人') ? 'yb-lit' : ''}">${line}</p>`).join('')}
-    ${emblem ? `<div class="yb-row">${smallItem(emblem.id)}</div>` :
-      trait.name==='炼金男爵'?'<p>炼金男爵纹章已于 13.5 版本移除，本赛季标准模式仅保留羁绊。</p>':''}`
+    ${emblem ? `<div class="yb-row">${smallItem(emblem.id)}</div>` : ''}`
 }
 
 function formation({ ids, slots, tank, armor, carry }) {
@@ -223,13 +222,14 @@ function planCards(expanded) {
       </article>`).join('')}</div>`
 }
 
+const damageRule=`玩家对战或挑战野怪落败固定扣 ${ROUND_DAMAGE} 点生命，胜方不扣，平局双方各扣 ${ROUND_DAMAGE} 点。阶段和敌方幸存棋子数不影响扣血。回血和濒死保护另行结算。`
 const guide = [
   ['01', '组建队伍', '右键点击棋盘可指挥小小英雄移动，手机上轻触空地。拖动棋子可预览其攻击范围。点击商店中的棋子购买，拖动或依次点击棋子与目标格上阵、换位。等级决定上阵人数。近战挡在前排，远程放在后排。', '商店共享卡池。凑齐三名同星同名棋子就会自动升星，最高三星。能立即合成时，备战席已满也能购买。'],
   ['02', '羁绊与装备', '同名棋子只计一次。外交官只在恰好一人或四人时激活，组队羁绊需要选中同名强化并同时上阵两人。双形战士的技能随前两排、后两排站位切换。试验品要站在高亮试验格上才能共享加成。', '点图鉴棋子卡右上角的「＋」可标记招募目标。先点装备，再点棋子穿戴。两件散件自动合成一件成装，每人最多装备三件。开局获得金制装备拆卸器。备战和战斗时都能免费拆装。点棋子逐件卸下，或用金制拆卸器一键全部卸下，次数不限。'],
   ['03', '经营金币', '玩家以 200 金币开局。1-2 至 1-4 的基础收入依次为 2、3、4 金，之后为 5 金。每存 10 金多得 1 金利息，最多 5 金。对战获胜再得 1 金，连续胜利或失败达到 3、5、6 场分别额外获得 1、2、3 金。', '刷新一次商店花 2 金。每轮增加 2 点经验，也可以花 4 金买 4 经验，最高 10 级。出售一费棋子和一星棋子全额返还，其他二星、三星棋子分别少返 1 金、3 金。'],
   ['04', '赛程与选择', '开局奇遇影响所有弈师。第一阶段共三轮野怪，之后每阶段第 4 轮选秀后进入第 5 轮，第 7 轮挑战野怪。选秀时低血量玩家优先，装备进背包，满席且不能升星的棋子折成金币。', '点开棋盘两边海克斯柱上的图标可查看双方强化。2-1、3-2、4-2 选择强化，每栏可免费重掷一次。第 2 至 7 阶段挑战野怪后可自选纹章。4-6 选择一名棋子进行异常突变，每次花 1 金刷新。普通对局从 4-6 起有机会刷出六费。'],
   ['05', '自动战斗', '战斗结束自动结算，进入备战或当轮选择。顶部战报可以查看伤害和重看上一轮。点击顶部的布阵建议可预览并采用站位方案。若上阵人数未满，开战时会从备战席补位。棋子优先攻击附近的敌人，默认每次普攻恢复 10 点法力，法力充满时施放技能。基础暴击率为 25%，暴击伤害为 150%。', '双防可以抵御物理和法术伤害。例如 100 点双防会将伤害减半。来自装备、觉醒和强化的属性可以叠加，同一被动效果只触发一次。'],
-  ['06', '胜负与排名', '战斗进入第 30 秒后，伤害逐渐提高，治疗和护盾减弱。45 秒仍未决出胜负算平局。对战落败时，除基础伤害外，敌方每存活一名棋子额外造成 1 点伤害。第 2 至 7 阶段基础伤害依次为 2、5、8、10、12、17 点。平局时双方都可能受到伤害。', '战胜野怪可获得散件，挑战失败则受到当前阶段数加 1 点伤害。野怪战不会中断连胜或连败。生命耗尽就会淘汰，坚持到最后即可夺冠。']
+  ['06', '胜负与排名', '战斗进入第 30 秒后，伤害逐渐提高，治疗和护盾减弱。45 秒仍未决出胜负算平局。'+damageRule, `战胜野怪可获得散件，野怪战不会中断连胜或连败。生命耗尽即淘汰，坚持到最后即可夺冠。若第 ${ROUND_LIMIT} 回合仍未决出胜负，按剩余生命、胜场、座位顺序排名。`]
 ]
 
 function shopTable(stage) {
@@ -243,6 +243,10 @@ function shopTable(stage) {
     <tfoot><tr><th colspan="2">每种数量</th>${POOL_SIZES.slice(1).map(n => `<td>${n}</td>`).join('')}</tr></tfoot>`
 }
 
+const localRules=[
+  {title:'回合扣血',chapters:[1],text:damageRule},
+  {title:'7 炼金男爵与炼金纹章',chapters:[2,4,5,8],text:ITEMS.find(i=>i.emblem===6).desc+'本作共有 22 种纹章，其中 6 种不可合成。'+TRAITS[6].desc.split('\n').find(line=>line.startsWith('7 人'))}
+]
 function reference(chapter,query) {
   const q=query.toLowerCase()
   const articles=chapters.flatMap(({heading,lines},i)=>{
@@ -264,6 +268,11 @@ function reference(chapter,query) {
     }).join('')
     return ['<article><h2>'+escapeHTML(heading)+'</h2>'+body+'</article>']
   })
+  for(const rule of localRules){
+    if(chapter&&!rule.chapters.includes(chapter))continue
+    if(q&&!(rule.title+rule.text).includes(q))continue
+    articles.unshift(`<article><h2>当前对局 · ${rule.title}</h2><p>${escapeHTML(rule.text)}</p></article>`)
+  }
   return articles.length?'<div class="reference">'+articles.join('')+'</div>':'<p class="yb-empty">未找到相应条目，可切回玩法速览搜索全部章节。</p>'
 }
 

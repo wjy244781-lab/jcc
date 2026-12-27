@@ -20,16 +20,17 @@ function side(u=unit(),augments=[]){
 const byCategory=category=>ITEMS.filter(i=>i.category===category)
 const hooks={copy:()=>true,dice:()=>true,dummy:()=>true,pick:arr=>arr[0]}
 
-test('装备资料逐条来自资源第 05 章，分类、属性、别名与光明版一一对应',()=>{
+test('原有 204 件装备逐条核对第 05 章，额外纹章不改变存档编号',()=>{
   const path=new URL('../resource/jincc.txt',import.meta.url)
   const source=existsSync(path)?readFileSync(path,'utf8'):chapters[4].lines.join('\n')
-  assert.equal(ITEMS.length,204)
-  for (const item of ITEMS) {
+  assert.equal(ITEMS.length,205)
+  assert.equal(ITEMS[204].name,'炼金男爵纹章')
+  for (const item of ITEMS.slice(0,204)) {
     assert.ok(source.includes(item.name)&&source.includes(item.desc),item.name)
     assert.ok(Object.values(item.stats).every(Number.isFinite))
   }
   for (const [category,n] of Object.entries({
-    基础装备:10,普通成装:36,光明装备:36,纹章:21,冠冕:3,神器:34,辅助装备:17,黑市装备:28
+    基础装备:10,普通成装:36,光明装备:36,纹章:22,冠冕:3,神器:34,辅助装备:17,黑市装备:28
   })) assert.equal(byCategory(category).length,n,category)
   assert.equal(ITEMS[0].alias,'暴风大剑')
   assert.deepEqual(ITEMS[0].stats,{bonusAd:10})
@@ -62,7 +63,27 @@ test('十件散件对称生成全部 55 个配方，仅合成 16 种纹章与 3 
   assert.equal(ITEMS[fuse(2,6)].name,'珠光护手')
   assert.equal(fuse(8,0),-1)
   assert.equal(fuse(0,null),-1)
-  assert.ok(!ITEMS.some(i=>[6,11,17].includes(i.emblem)))
+  assert.ok(!ITEMS.some(i=>[11,17].includes(i.emblem)))
+  assert.equal(byCategory('纹章').filter(i=>!i.parts.length).length,6)
+  assert.ok(!out.has(id('炼金男爵纹章')))
+})
+
+test('炼金男爵纹章唯一，携带者可用黑市微光道具，金拆后立即失去资格',()=>{
+  const mark=id('炼金男爵纹章'),u=unit(0),p=side(u)
+  assert.deepEqual(ITEMS[mark].stats,{hp:150})
+  assert.equal(ITEMS[mark].emblem,6)
+  const usable=()=>['次级微光复制器','微光复制器','完美微光'].map(n=>canUseConsumable(p,u,id(n)))
+  assert.deepEqual(usable(),[false,false,false])
+  assert.ok(canWear(u,mark))
+  u.items.push(mark)
+  assert.equal(canWear(u,mark),false)
+  assert.deepEqual(usable(),[true,true,true])
+  p.items.push(id('完美微光'),id('金制装备拆卸器'))
+  assert.ok(useConsumable({},p,u,0,hooks))
+  assert.equal(p.hp,56)
+  assert.ok(useConsumable({},p,u,0,hooks))
+  assert.deepEqual(p.items,[id('金制装备拆卸器'),mark])
+  assert.deepEqual(usable(),[false,false,false])
 })
 
 test('唯一装备、三格手套、场上和备战席与背包冠冕人口',()=>{

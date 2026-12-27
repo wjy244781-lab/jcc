@@ -82,7 +82,7 @@ const marks = [
   paths.xp,paths.chest,paths.card,paths.rank
 ]
 // The source sheet is kept intact. Look up by trait name, not equipment ID:
-// 极客 comes before 统领 on the sheet. 炼金男爵 only has a trait in this patch.
+// 极客 comes before 统领 on the sheet. All 22 tiles are shared by traits and items.
 const crestTiles=new Map()
 for(const [y,names] of [
   [224,['铁血征服者','蓝发小队','黑色玫瑰','家人']],

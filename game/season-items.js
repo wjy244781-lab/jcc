@@ -203,5 +203,6 @@ export const seasonItems = [
   {"category":"特殊装备","name":"坚定投资器","desc":"生命 150。阵亡累计 8 次后消失，换得钻石之手、1 个英雄复制器及 5 金币。","stats":{"hp":150},"parts":[],"slots":1,"unique":true},
   {"category":"消耗品","name":"彩色点心","desc":"与特定异常突变相关，消耗玩家生命换取棋子的生命与增伤。具体交换条件由异常突变决定。","stats":{},"parts":[],"slots":1,"consumable":true},
   {"category":"历史道具","name":"微缩弈子","desc":"按原棋子属性为携带者加攻击力、法强、护甲和魔抗。13.8 公告提到「微缩化」在恭喜发财模式回归，不计入标准模式装备池。","stats":{},"parts":[],"slots":1},
-  {"category":"历史道具","name":"魔像狂潮","desc":"每 3 秒召唤一只装备有成装、神器和光明装备的苍蓝雕纹魔像。该条只见于归档，不列入标准装备掉落池。","stats":{},"parts":[],"slots":1}
+  {"category":"历史道具","name":"魔像狂潮","desc":"每 3 秒召唤一只装备有成装、神器和光明装备的苍蓝雕纹魔像。该条只见于归档，不列入标准装备掉落池。","stats":{},"parts":[],"slots":1},
+  {"category":"纹章","name":"炼金男爵纹章","desc":"生命 150。携带者获得炼金男爵羁绊。可从纹章自选或随机纹章奖励中获得，无法合成。","stats":{"hp":150},"parts":[],"slots":1,"unique":true,"emblem":6,"alias":"炼金纹章"}
 ]

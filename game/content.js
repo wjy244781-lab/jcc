@@ -8,6 +8,24 @@ export const starHp = star => [1, 1.8, 3.24, 5.832][star - 1] ?? 1
 export const starPower = star => [1, 1.5, 2.25, 3.375][star - 1] ?? 1
 export const HEROES = index(champions)
 export const TRAITS = index(bonds)
+// 手册保留赛季原文。单机版的档位、图鉴与黑市结算共用同一份数值。
+export const baronRewards = [
+  {count:3, normal:15, losing:35, skipHp:20},
+  {count:4, normal:15, losing:50, skipHp:60},
+  {count:5, normal:20, losing:70, skipHp:100},
+  {count:6, normal:20, losing:90, skipHp:150},
+  {count:7, normal:30, losing:100, skipHp:220}
+]
+const baron = TRAITS.find(t=>t.name==='炼金男爵')
+baron.levels = baronRewards.map(r=>r.count)
+baron.desc = [baron.desc.split('\n')[0],
+  ...baronRewards.map(r=>`${r.count} 人　常规 ${r.normal} 微光，连败 ${r.losing} 微光，每次跳过增加 ${r.skipHp} 最大生命值。`),
+  '炼金男爵纹章可通过纹章奖励获得。给其他棋子装备纹章即可凑齐 7 人，同名棋子只计一次。'
+].join('\n')
+
+export function hasTrait(u,id) {
+  return HEROES[u.id].traits.includes(id) || u.items?.some(i=>ITEMS[i].emblem===id)
+}
 
 export function traitLevel(id,count) {
   if (id === 11 && ![1,4].includes(count)) return 0

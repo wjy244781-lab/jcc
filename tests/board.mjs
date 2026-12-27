@@ -15,7 +15,7 @@ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
 const shot=async name=>{
   if(!process.env.SCREENSHOTS)return
   mkdirSync(process.env.SCREENSHOTS,{recursive:true})
-  await page.screenshot({path:resolve(process.env.SCREENSHOTS,name+'.png')})
+  await page.screenshot({path:resolve(process.env.SCREENSHOTS,name+'.png'),animations:name==='baron-market'?'disabled':'allow'})
 }
 const key='yunhai.match.s13.v2'
 const game=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
@@ -63,6 +63,7 @@ try{
     g.enemy=q
     localStorage.setItem(key,JSON.stringify(g))
   },key)
+  const late=await game()
   await page.reload()
   await frame(1200)
   await click('[data-a=resume]')
@@ -151,7 +152,7 @@ try{
   await click('[data-a=start]')
   await frame(60)
   const match=await game()
-  assert.ok(match.battle.damage>0)
+  assert.equal(match.battle.damage,4)
   assert.ok(await page.locator('.yh-token:not([hidden]) .worn').count()>=20)
   assert.equal(await page.locator('.yh-token .worn [data-crest="铁血征服者"]').count(),1)
   await frame(110)
@@ -219,7 +220,57 @@ try{
   await click('.hx-card')
   assert.equal((await game()).phase,'prep')
   assertClear()
-  console.log('双方海克斯柱、头顶装备、右键移动、射程、战斗、伤害投射、重播与单次结算通过')
+  // Play the third loss against the same opponent, then skip the market.
+  late.stage='4-2';late.turn=2;late.round=17
+  const p=late.players[0]
+  p.streak=-2;p.items=[189,204];p.augments=[]
+  p.board.fill(null);p.bench.fill(null)
+  for(const [i,id] of [8,30,59,33,20,46,53].entries()){
+    p.board[[1,3,4,8,22,24,26][i]]={id,uid:late.uid++,items:[],star:1,mutation:null}
+  }
+  await page.setViewportSize({width:1920,height:864})
+  await page.evaluate(([key,g])=>localStorage.setItem(key,JSON.stringify(g)),[key,late])
+  await page.reload()
+  await frame(1500)
+  await click('[data-a=resume]')
+  await frame(800)
+  const baron='.rail-trait[data-i="6"]'
+  assert.equal(await page.textContent(baron+' .lit'),'6')
+  await click('[data-a=rail][data-i="1"]')
+  await click('.goods [data-item="204"]')
+  await click('[data-a=cell][data-i="26"]')
+  await click('[data-a=rail][data-i="0"]')
+  assert.equal(await page.textContent(baron+' .lit'),'7')
+  assert.equal(await page.locator('.worn [data-crest="炼金男爵"]').count(),1)
+  await click('[data-a=start]')
+  await frame(180)
+  await click('[data-a=skip]')
+  await frame(500)
+  assert.equal((await game()).players[0].streak,-3)
+  assert.equal((await game()).players[0].hp,late.players[0].hp-4)
+  assert.equal((await game()).players[0].season.shimmer,100)
+  const skip='[data-a=season][data-i="3"]'
+  assert.match(await page.textContent(skip),/跳过黑市.*220/)
+  await shot('baron-market')
+  await click(skip)
+  assert.equal((await game()).players[0].season.baronHp,220)
+  assert.match(await page.textContent(baron+' .chem-progress'),/微光 100.*生命 \+220/)
+  await click('.hud [data-a=fold]')
+  await frame(650)
+  await shot('baron-board')
+  for (const [width,height] of [[844,390],[390,844]]) {
+    await page.setViewportSize({width,height})
+    await frame(250)
+    const visible=await page.locator(baron+' .chem-progress').evaluate(el=>{
+      const rail=el.closest('.battle-traits').getBoundingClientRect()
+      const box=el.getBoundingClientRect()
+      return box.bottom<=rail.bottom+1 && box.right<=rail.right+1
+    })
+    assert.ok(visible,'微光与生命数值应完整可见 '+width)
+    await shot('baron-'+width)
+  }
+  assertClear()
+  console.log('双方海克斯柱、头顶装备、右键移动、射程、战斗、伤害投射、重播、单次结算及七炼金黑市通过')
 }finally{
   if(errors.length)console.error(errors)
   await browser.close()

@@ -948,12 +948,10 @@ export function createMatch(seed = Date.now(), difficulty = 'normal', name = '�
   return g
 }
 
-function damage(g, win, drawGame, enemies) {
-  if (win) return 0
-  if (g.pve) return g.tier + 1
-  const base = [0,0,2,5,8,10,12,17][g.tier] ?? 150
-  return base+enemies
-}
+// 常规扣血与阶段和剩余棋子数无关。回复与濒死保护仍由结算阶段处理。
+export const ROUND_DAMAGE = 4
+// 双方都能每轮回满 4 点时仍要能结束，特别是玩家出局后的后台对战。
+export const ROUND_LIMIT = 200
 
 function outcome(g,p,opponent,won,loss,dealt,report,side) {
   const streak = g.pve ? p.streak : won ? Math.max(1, p.streak+1) : Math.min(-1, p.streak-1)
@@ -997,9 +995,9 @@ function duel(g,pair,seed,changes=[],opening=null){
   const left=g.players[a],right=g.pve?g.enemy:g.players[b]
   const team=opening?{...left,board:left.board.map((u,i)=>u&&{...u,items:opening[i]})}:left
   const report=fight(team,right,seed,a===0,changes)
-  const {winner,survivors}=report
-  const damageA=damage(g,winner===0,winner===-1,survivors[1])
-  const damageB=ghost||g.pve?0:damage(g,winner===1,winner===-1,survivors[0])
+  const {winner}=report
+  const damageA=winner===0 ? 0 : ROUND_DAMAGE
+  const damageB=ghost||g.pve||winner===1 ? 0 : ROUND_DAMAGE
   const home=outcome(g,left,b,winner===0,damageA,damageB,report,0)
   const away=ghost||g.pve?null:outcome(g,right,a,winner===1,damageB,damageA,report,1)
   const result={a,b,winner,damageA,damageB,ghost}
@@ -1126,6 +1124,11 @@ function settle(g) {
   g.ranking = g.players.slice().sort((a,b) =>
     b.hp - a.hp || (a.rank || 0) - (b.rank || 0) || b.wins - a.wins || a.id - b.id
   ).map(p => p.id)
+  if (rank>1 && g.round>=ROUND_LIMIT) {
+    g.ranking.slice(0,rank).forEach((id,index)=>{g.players[id].rank=index+1})
+    g.tiebreak=true
+    return true
+  }
   return rank <= 1
 }
 

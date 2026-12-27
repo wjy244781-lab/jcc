@@ -207,6 +207,7 @@ export function report(b,canReplay,metric='damage',side=0){
 export function podium(g){
   const h=user.history.find(v=>v.key===g.saveId)
   return `<div class="summary"><strong>${modes[g.difficulty]} · ${g.stage}</strong>${h?`<span>${coin}+${h.gold}</span><span>阅历 +${h.xp}</span><span>弈分 ${h.delta>0?'+':''}${h.delta}</span>`:''}</div>
+    ${g.tiebreak?'<p>已达回合上限，存活弈师按剩余生命、胜场、座位顺序排名。</p>':''}
   <div class="final-ranks">${g.ranking.map(i=>{
     const p=g.players[i]
     return `<button class="past ${i?'':'gold'}" data-a="scout" data-i="${i}"><strong>#${p.rank}</strong><div>${esc(p.name)}<small>${p.wins} 胜 ${p.losses} 负</small></div><div class="squad">${p.board.map(u=>u?`<div>${portrait(u.id)}<small>${stars(u.star)}</small></div>`:'').join('')}</div></button>`

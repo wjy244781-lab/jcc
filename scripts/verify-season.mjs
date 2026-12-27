@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { HEROES, TRAITS, AUGMENTS } from '../game/content.js'
+import { bonds } from '../game/season-data.js'
 
 const raw=readFileSync(process.argv[2]||'resource/jincc.txt','utf8').replace(/\r/g,'')
 const text=raw.includes('第02章　')?raw.split('第02章　')[1].split('第03章　')[0]:raw
@@ -44,10 +45,15 @@ for(const h of HEROES) {
 for(const t of TRAITS) {
   const [head,members,...lines]=part('羁绊 '+number(t.id)+'　')
   assert.equal(head.split('　')[1].split(/[（｜]/)[0],t.name)
-  assert.equal(head.split('｜')[1].split(' ')[0],t.levels.join('/'))
+  const sourceLevels=head.split('｜')[1].split(' ')[0]
+  assert.equal(sourceLevels,bonds[t.id].levels.join('/'))
+  assert.equal(t.levels.join('/'),t.name==='炼金男爵'?sourceLevels+'/7':sourceLevels)
   levels+=t.levels.length
   assert.deepEqual(members.split('　')[1].split('、'),t.members.map(i=>HEROES[i].name))
-  assert.ok(t.desc.startsWith(lines.join('\n')),t.name)
+  assert.ok(bonds[t.id].desc.startsWith(lines.join('\n')),t.name)
+  // 单机版恢复炼金纹章及七人档，原有 3–6 人数值仍须与原文一致。
+  const rules=t.name==='炼金男爵'?lines.filter(line=>!line.startsWith('版本说明　')):lines
+  assert.ok(t.desc.startsWith(rules.join('\n')),t.name)
   if(t.augment!=null) {
     const a=AUGMENTS[t.augment]
     assert.equal(a.trait,t.id)

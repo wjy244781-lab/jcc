@@ -1,7 +1,7 @@
 // Run from the repository root with "node scripts/simulate.mjs [games per difficulty]".
 import assert from 'node:assert/strict'
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads'
-import { createMatch, act, POOL_SIZES, prepareBotForSimulation, mutationTargets } from '../game/match.js'
+import { createMatch, act, POOL_SIZES, prepareBotForSimulation, mutationTargets, ROUND_LIMIT } from '../game/match.js'
 import { HEROES } from '../game/content.js'
 import { STRATEGIES } from '../game/ai.js'
 
@@ -41,7 +41,7 @@ function play(index, difficulty) {
   p.favored = HEROES[p.board.find(Boolean).id].traits[0]
   try {
     while (g.phase !== 'end') {
-      assert(g.round <= 100,'对局超过 100 轮，疑似未正确结束')
+      assert(g.round <= ROUND_LIMIT,'对局超过结算上限')
       check(g)
       if (g.phase === 'choice') {
         const pos=g.choice.type==='mutation'?mutationTargets(p,g.choice.options[0])[0]:undefined
@@ -53,6 +53,10 @@ function play(index, difficulty) {
       try { prepareBotForSimulation(g,p) } finally { g.difficulty = difficulty }
       check(g)
       assert.equal(act(g,'start'),null)
+      for(const {winner,ghost,damageA,damageB} of g.battle.results) {
+        assert.equal(damageA,winner===0?0:4)
+        assert.equal(damageB,ghost||g.pve||winner===1?0:4)
+      }
       check(g)
       assert.equal(act(g,'next'),null)
     }

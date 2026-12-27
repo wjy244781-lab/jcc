@@ -145,7 +145,7 @@ for(const pve of [true,false])test((pve?'野怪':'玩家')+'战中换装逆转�
   const b=g.battle,before=structuredClone(b),rng=g.rng
   const history=g.history.length,wins=p.wins,losses=enemy.losses,hp=enemy.hp
   assert.equal(b.winner,1)
-  assert.ok(b.damage>0)
+  assert.equal(b.damage,4)
   for(let n=0;n<3;n++)run(g,'equip',1,3,1)
   assert.equal(b.live.changes.length,1)
   assert.equal(b.winner,0)

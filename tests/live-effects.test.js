@@ -59,6 +59,15 @@ test('第零帧可穿戴，换下离子火花后停止技能反伤',()=>{
   assert.ok(!result.frames.slice(2).some(hasSpark))
 })
 
+test('战斗中装卸炼金男爵纹章，切换三人档并同步黑市生命加成',()=>{
+  const player=side(unit(0),unit(8,[],2),unit(20,[],3))
+  player.season={baronHp:60}
+  const {frames}=fight(player,foe,7,true,[change(1,[item('炼金男爵纹章')]),change(2,[])])
+  const hp=tick=>frames[tick].units.map(u=>u.maxHp)
+  assert.deepEqual(hp(1).map((n,i)=>n-hp(0)[i]),[210,60,60,0])
+  assert.deepEqual(hp(2),hp(0))
+})
+
 test('纹章切换整队羁绊，卸下后队友恢复原上限，敌人不受影响',()=>{
   const player=side(unit(18),unit(9,[],2))
   const {frames}=fight(player,foe,7,true,[change(1,[item('格斗家纹章')]),change(2,[])])

@@ -1,4 +1,4 @@
-import {HEROES, ITEMS} from './content.js'
+import {HEROES, ITEMS, hasTrait as has} from './content.js'
 import {levelsOf, labCells} from './season.js'
 export {initSeason, beforeFight, afterFight, chooseSeason, autoSeason, labCells} from './season.js'
 
@@ -7,7 +7,6 @@ const living = u => u?.hp>0
 const ratio = u => u.hp/u.maxHp
 const rank = (u,...values) => values[Math.min(u.star,values.length)-1]
 const spell = (u,...values) => rank(u,...values)*(100+u.ap)/100
-const has = (u,t) => HEROES[u.id].traits.includes(t) || u.items?.some(i=>ITEMS[i].emblem===t)
 const strongest = (units,id) => units.filter(u=>u.id===id && !u.summon && living(u))
   .sort((a,b)=>b.star-a.star || b.items.length-a.items.length || b.maxHp-a.maxHp)[0]
 const near = (B,a) => (u,v) => B.gap(a,u)-B.gap(a,v)

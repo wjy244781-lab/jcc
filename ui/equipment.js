@@ -9,9 +9,11 @@ const forged = [14,10,11,12,15, 13,16,17,18,19, 22,20,23,24,25, 28,26,29,30,33,
 const craft = [...forged,...ITEMS.filter(i=>i.emblem!=null && i.parts.length).map(i=>i.id)]
 const artifactOrder=[115,107,109,110,111,112,118,114,137,123,130,129,134,139,124,125,132,121,133,128,127]
 const artifacts=[...artifactOrder,...ITEMS.filter(i=>i.category==='神器'&&!artifactOrder.includes(i.id)).map(i=>i.id)]
+const uncraftable=ITEMS.filter(i=>!i.parts.length && !['基础装备','光明装备','神器'].includes(i.category))
+  .sort((a,b)=>Number(b.emblem!=null)-Number(a.emblem!=null)).map(i=>i.id)
 const groups = [
   ['基础装备', basic], ['合成装备', craft],
-  ['不可合成装备', ITEMS.filter(i=>!i.parts.length && !['基础装备','光明装备','神器'].includes(i.category)).map(i=>i.id)],
+  ['不可合成装备', uncraftable],
   ['光明装备', forged.map(id=>ITEMS[id].radiant).filter(Number.isInteger)], ['神器', artifacts]
 ]
 // Alternative labels in the supplied images can find the matching slot in this season.

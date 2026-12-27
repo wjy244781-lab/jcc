@@ -1,4 +1,4 @@
-import { ITEMS, TRAITS, synergies } from './content.js'
+import { ITEMS, TRAITS, baronRewards, synergies } from './content.js'
 import { syncInventory } from './gear.js'
 
 // 仅保存可序列化的计数和选择。战斗中的临时状态留在 TraitRules。
@@ -178,11 +178,11 @@ export function afterFight(p,result,side,opponent,isPve,stage) {
     const id = opponent?.id ?? opponent
     if (p.streak>0 && id!=null && !s.defeated.includes(id)) s.defeated.push(id)
     s.melCasts += d.melCasts || 0
-    const barons = levels[6]
-    if (barons) {
+    const reward = baronRewards[(levels[6]||0)-1]
+    if (reward) {
       const prev = Math.floor(s.shimmer/100)
-      s.shimmer += (p.streak<=-3 ? [0,35,50,70,90] : [0,15,15,20,20])[barons]
-      if (Math.floor(s.shimmer/100)>prev) blackMarket(s,[0,20,60,100,150][barons])
+      s.shimmer += p.streak<=-3 ? reward.losing : reward.normal
+      if (Math.floor(s.shimmer/100)>prev) blackMarket(s,reward.skipHp)
     }
   }
   if (p.hp<=0 && s.melCasts>=12 && !s.melSaved) {

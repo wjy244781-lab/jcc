@@ -30,7 +30,8 @@ function traits(p){
     const tier=level&&t.levels.length===1?'unique':level
     return `<button class="rail-trait" data-a="traits" data-i="${id}" data-tier="${tier}" title="${esc(t.desc+(progress?'　'+progress:''))}">
       <span class="rail-emblem">${traitIcon(id)}<b>${count}</b></span>
-      <span>${t.name}<small class="${steps.length>4?'long':''}">${steps.map((n,i)=>`<em class="${i+1===level?'lit':''}">${n}</em>`).join(' / ')}</small></span>
+      <span>${t.name}<small class="${steps.length>4?'long':''}">${steps.map((n,i)=>`<em class="${i+1===level?'lit':''}">${n}</em>`).join(' / ')}</small>
+      ${id===6&&progress?`<small class="chem-progress"><span>微光 ${esc(p.season.shimmer)}</span> <span>生命 +${esc(p.season.baronHp)}</span></small>`:''}</span>
     </button>`
   }).join('')||'<small>上阵棋子激活羁绊</small>'
 }

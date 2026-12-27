@@ -35,7 +35,7 @@ function full(t) {
 
 test('全部 37 项羁绊可激活，组队必须同时满足强化和两个不同棋子',()=>{
   assert.equal(TRAITS.length,37)
-  assert.equal(emblem(6),undefined)
+  assert.equal(ITEMS[emblem(6)].name,'炼金男爵纹章')
   for (const t of TRAITS) {
     const p=full(t)
     assert.equal(level(p,t.id),t.levels.length,t.name)
@@ -100,8 +100,32 @@ test('皮城学院逐档各给一件，反复上下场不重复领奖',()=>{
   assert.deepEqual(p.items,p.season.sponsors)
 })
 
+test('纹章自选能补出三炼金男爵，存档后计入微光和黑市，重复成员不叠加',()=>{
+  let p=team([8,20,0])
+  afterFight(p,{},0,-1,true,'2-7')
+  const index=p.season.offers[0].options.findIndex(i=>i.id===emblem(6))
+  assert.ok(index>=0)
+  assert.ok(chooseSeason(p,index))
+  const badge=p.items.pop()
+  p.board[0].items.push(badge)
+  assert.equal(level(p,6),0)
+  p.board[2].items.push(p.board[0].items.pop())
+  p=JSON.parse(JSON.stringify(p))
+  assert.equal(level(p,6),1)
+  p.season.shimmer=85
+  afterFight(p,{},0,1,false)
+  assert.equal(p.season.shimmer,100)
+  assert.equal(p.season.offers[0].kind,'market')
+  assert.ok(chooseSeason(p,3))
+  assert.equal(p.season.baronHp,20)
+  p.items.push(p.board[2].items.pop())
+  afterFight(p,{},0,1,false)
+  assert.equal(level(p,6),0)
+  assert.equal(p.season.shimmer,100)
+})
+
 test('炼金男爵 6 连败三场后按 90 微光结算，黑市跳过与兑换可跨存档',()=>{
-  let p=full(TRAITS[6])
+  let p=team(TRAITS[6].members)
   p.streak=-2
   afterFight(p,{},0,1,false)
   assert.equal(p.season.shimmer,20)
@@ -119,6 +143,53 @@ test('炼金男爵 6 连败三场后按 90 微光结算，黑市跳过与兑换�
   assert.equal(ITEMS[p.items[0]].blackMarket,true)
   assert.equal(p.season.shimmer,100)
   assert.equal(chooseSeason(p,1),false)
+})
+
+test('七炼金可由六名原生成员自选纹章凑齐，常规 30，第三败起 100，取装备不加生命',()=>{
+  const p=team([...TRAITS[6].members,0])
+  afterFight(p,{},0,-1,true,'3-7')
+  assert.equal(p.season.offers[0].options[0].id,emblem(6))
+  assert.ok(chooseSeason(p,0))
+  p.board[6].items.push(p.items.pop())
+  assert.deepEqual(synergies(p).find(t=>t.id===6),{id:6,count:7,level:5})
+  for(const streak of [1,-1,-2]){
+    p.streak=streak
+    afterFight(p,{},0,1,false)
+  }
+  assert.equal(p.season.shimmer,90)
+  assert.equal(p.season.offers.length,0)
+  p.streak=-3
+  afterFight(p,{},0,-1,true,'4-1')
+  assert.equal(p.season.shimmer,90)
+  afterFight(p,{},0,1,false)
+  assert.equal(p.season.shimmer,190)
+  assert.equal(p.season.offers.length,1)
+  assert.ok(chooseSeason(p,0))
+  assert.equal(p.season.shimmer,90)
+  assert.equal(p.season.baronHp,0)
+  assert.ok(ITEMS[p.items[0]].blackMarket)
+})
+
+test('七炼金连续八次跳过黑市保留 800 微光，七人各增加 1760 生命，重载不重复发放',()=>{
+  let p=full(TRAITS[6])
+  const q=team([18])
+  const hp=()=>fight(p,q,5).frames[0].units.map(u=>u.maxHp)
+  const initial=hp()
+  for(let round=1;round<=8;round++){
+    p.streak=-2-round
+    afterFight(p,{},0,1,false)
+    assert.equal(p.season.offers.length,1)
+    const {kind,options,hp:gain}=p.season.offers[0]
+    assert.equal(kind,'market')
+    assert.equal(gain,220)
+    assert.equal(ITEMS[options[0].id].tier,Math.min(3,round-1))
+    p=JSON.parse(JSON.stringify(p))
+    assert.ok(chooseSeason(p,options.length-1))
+    assert.equal(chooseSeason(p,options.length-1),false)
+    assert.equal(p.season.shimmer,100*round)
+    assert.equal(p.season.baronHp,220*round)
+  }
+  assert.deepEqual(hp().map((n,i)=>n-initial[i]),[1760,1760,1760,1760,1760,1760,1760,0])
 })
 
 test('兰博武器库每三回合开放，资金不足不扣费，三星重组一次完成',()=>{

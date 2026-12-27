@@ -1,4 +1,4 @@
-import { ITEMS, HEROES } from './content.js'
+import { ITEMS, HEROES, hasTrait } from './content.js'
 import { useSnack } from './mutations.js'
 
 const ids=new Map(ITEMS.map(i=>[i.name,i.id]))
@@ -64,21 +64,21 @@ function reforge(p,u,pick,recycle){
 export function canUseConsumable(p,u,id,canCopy){
   const item=ITEMS[id]
   if(!item?.consumable||!u||!HEROES[u.id])return false
-  const {cost,traits}=HEROES[u.id]
+  const {cost}=HEROES[u.id]
   switch(item.name){
     case '金制装备拆卸器':
     case '装备拆卸器':
     case '装备重铸器':
     case '装备重铸器（变废为宝）':return u.items.length>0
     case '杰作升级':return u.items.some(i=>ITEMS[i].radiant!=null)
-    case '完美微光':return traits.includes(6)&&p.hp<(p.maxHp??100)
+    case '完美微光':return hasTrait(u,6)&&p.hp<(p.maxHp??100)
     case '彩色点心':return u.mutation===57&&p.hp>3
     case '次级微光复制器':
     case '微光复制器':
     case '次级英雄复制器':
     case '微型英雄复制器':
     case '英雄复制器':
-      if(item.name.includes('微光')&&!traits.includes(6))return false
+      if(item.name.includes('微光')&&!hasTrait(u,6))return false
       if(item.name.startsWith('次级')&&cost>3)return false
       if(item.name.startsWith('微型')&&cost>1)return false
       return !canCopy||canCopy(p,u.id)
