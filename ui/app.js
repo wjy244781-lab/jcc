@@ -11,6 +11,7 @@ import { openLibrary, getPlan } from './library.js'
 import { lobby, user, modes, readSave, writeSave, saveUser, record, themes, packs, btn, profile, history, quests, claim, store, payments } from './profile.js'
 import { arena, forgePanel, seasonChoice, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
 import { createReplay } from './replay.js'
+import { mountMeter } from './combat-meter.js'
 import { sound,volume } from './sound.js'
 import { companions } from './companions.js'
 
@@ -111,11 +112,13 @@ function play(){
   hide()
   $('#toast').classList.remove('on')
   const b=g.battle
-  replay=createReplay($('#replay'),b,{motion:user.motion,speed:user.speed,sound,onSalvo:spirits?.settle,onFinish(){
+  const updateMeter=mountMeter($('.arena'),b)
+  replay=createReplay($('#replay'),b,{motion:user.motion,speed:user.speed,reserves:me().bench,sound,onSalvo:spirits?.settle,onFinish(){
     sound('finish');metric='damage';side=0;showReport(true)
   },onTick(t){
-    $('#clock').textContent=t.toFixed(1)+' s'
-    $('.timer i').style.width=Math.min(100,100*t/(b.duration||1))+'%'
+    updateMeter(t)
+    $('#clock').textContent=Math.max(0,Math.ceil(b.duration-t))
+    $('.timer i').style.width=Math.max(0,100-100*t/(b.duration||1))+'%'
   }})
 }
 function showReport(current){
@@ -263,6 +266,14 @@ function action(a,i,el){
       return doAction('move',selected,selected<28?to+28:to)
     }
     case 'snack':return doAction('snack',selected)
+    case 'standings':
+      el.setAttribute('aria-pressed',String($('.arena').classList.toggle('show-ranks')))
+      return
+    case 'rail':
+      $('.leftbar').dataset.rail=i
+      for(const tab of $('.leftbar').querySelectorAll('[data-a=rail]'))
+        tab.setAttribute('aria-pressed',String(tab===el))
+      return
     case 'gear':
       if(!active())return
       if(item===i)clear()

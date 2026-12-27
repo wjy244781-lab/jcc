@@ -141,7 +141,7 @@ export function deployModels(g,selected,item) {
       const box=boxes[index]
       const w=box.width,h=box.height
       m.x=box.left+w*.5-origin.left
-      m.y=box.top+h*(m.bench?.9:.98)-origin.top
+      m.y=box.top+h*(m.bench?.6:.98)-origin.top
       m.size=(m.bench?Math.min(.442*h,.477*w):Math.min(h*.797,w*.535))*(1+.043*(m.star-1))
       const sz=m.size
       const height=headHeight(m.state.id)*(m.giant?1.23:1)*(m.state.selected?1.075:1)

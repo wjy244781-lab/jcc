@@ -1,5 +1,6 @@
 import { actorId } from './appearance.js'
 import { battleStage } from './stage.js'
+import { boardPoint } from './board-space.js'
 import { HEROES } from '../game/content.js'
 import { headHeight,overheadItems } from './nameplate.js'
 import { walks,walkPose } from './stride.js'
@@ -300,7 +301,7 @@ function conditions(c,u,x,y,d,t) {
   }
 }
 
-export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,sound,onSalvo}={}) {
+export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,sound,onSalvo,reserves=[]}={}) {
   const frames=battle.frames
   const end=battle.duration
   const root=document.createElement('div')
@@ -330,6 +331,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   miniatures.attach(layer)
 
   let width,height,d,points,marginX,marginY
+  const reserveModels=[]
   let padX=0,padY=0
   let clock=0, multiplier=rate(speed), last=null, index=0, applied=-1
   let paused=false, closed=false, ended=false, raf=0, lastTick=-1, audioAt=-1
@@ -454,7 +456,10 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       if(v.lastTransform!==transform) { style.transform=transform; v.lastTransform=transform }
       if(!dead) conditions(over,u,x,y,d,motion?clock:0)
     }
-    if(updateModels)miniatures.draw(models)
+    if(updateModels){
+      for(const m of reserveModels){m.time=motion?clock:0;models.push(m)}
+      miniatures.draw(models)
+    }
     applied=index
     if(motion){
       let casts=0
@@ -497,10 +502,20 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     height=Math.max(1,root.clientHeight)
     d=Math.max(2,Math.round(Math.min(height/8*.89,width/7.5*.679)/2)*2)
     root.style.setProperty('--piece',d+'px')
-    points=Array.from({length:56},(_,i)=>{
-      const row=Math.floor(i/7)
-      return {x:(i%7+.5+.5*(row%2))*width/7.5, y:(row+.5)*height/8}
-    })
+    points=Array.from({length:56},(_,i)=>boardPoint(i,width,height))
+    // The stone bench shares the fighter canvas, but never the combat roster.
+    reserveModels.length=0
+    if(reserves.length){
+      const origin=layer.getBoundingClientRect()
+      el.closest('.arena')?.querySelectorAll('.bench .slot').forEach((slot,i)=>{
+        const u=reserves[i]
+        if(!u)return
+        const box=slot.getBoundingClientRect()
+        reserveModels.push({id:u.id,key:'reserve'+i,heading:-.29,tilt:.32,phase:i*.41,
+          x:box.left+box.width*.5-origin.left,y:box.top+box.height*.6-origin.top,
+          size:Math.min(.442*box.height,.477*box.width)*(1+.043*(u.star-1))})
+      })
+    }
     placeLabels(cues,points,d,width,height)
     padX=Math.ceil(width*.087)
     padY=Math.ceil(height*.132)

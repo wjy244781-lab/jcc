@@ -1,5 +1,5 @@
 .arena{--cell:min(5.8vw,5.22vh);--ui:clamp(12px,min(1.1vw,1.97vh),22px);font-size:var(--ui);background:#06171c}
-.terrain{bottom:15%;background:center/100% 100% url('../assets/field.webp')}
+.terrain{bottom:15%;background:center/100% 100% url('../assets/island.webp')}
 .terrain:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#01182366,transparent 22%,transparent 80%,#001a22aa)}
 .hud,.stage,.opponent,.hud-end,.controls,.bench,.dock,.market-top,.eco button,.balance,.levelbox,.lock,.rates,.ready,.cardname,.cardtraits span,.rank,.rt>span,.rightbar h3,.trait,.bag>button,.encounter,.boons,.operate,.unwear,.report-tabs,.reward,.score,.targets,.forging,.trio,.draft,.traits-overview{display:flex;align-items:center}
 .hud{position:absolute;top:0;height:7.7%;left:0;right:0;padding:0 1.6%;background:linear-gradient(180deg,#081f25f5,#072129d6 85%,#09212abb);box-shadow:0 1px #dcbd7c9c,0 5px 15px #05172036;gap:.5em}

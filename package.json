@@ -8,6 +8,7 @@
     "start": "node scripts/serve.mjs",
     "test": "node --test tests/*.test.js",
     "test:board": "node tests/board.mjs",
+    "test:island": "node tests/island.mjs",
     "test:browser": "node tests/browser.mjs",
     "resources": "node scripts/import-resources.mjs && node scripts/import-gear.mjs && node scripts/verify-season.mjs",
     "test:resources": "node tests/resources.mjs",

@@ -51,7 +51,7 @@ try{
     p.board[3]=unit(18,[],2)
     p.board[5]=unit(28)
     p.board[16]=unit(42)
-    p.board[21]=unit(53,[8,11,14],2)
+    p.board[21]=unit(53,[8,11,46],2)
     p.board[24]=unit(61,[29])
     p.board[27]=unit(54)
     for(const [i,id] of [5,11,22,12,43,40,44].entries())p.bench[i]=unit(id,i===2?[3,16]:[])
@@ -69,6 +69,7 @@ try{
   assert.equal(await page.locator('.companion').count(),2)
   assert.equal(await page.locator('.spire .socket.lit').count(),6)
   assert.equal(await page.locator('.piece-info:not(.rival)[data-pos="21"] .worn').count(),3)
+  assert.equal(await page.locator('.piece-info .worn [data-crest="铁血征服者"]').count(),1)
   assert.equal(await page.locator('.reserve .worn').count(),2)
   const field=await rect('.field')
   await page.mouse.move(10,10)
@@ -99,6 +100,13 @@ try{
     await page.setViewportSize({width,height})
     await frame(220)
     await shot('board-'+width)
+    if(width<height){
+      const inventory=await rect('.goods')
+      const bench=await rect('.bench')
+      const shop=await rect('.dock')
+      assert.ok(inventory.y>=bench.y+bench.height&&inventory.y+inventory.height<=shop.y)
+      assert.ok(inventory.height>20)
+    }
     const hud=await rect(width>height?'.hud':'.leftbar')
     const tops=await page.locator('.first-row .worn').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().top))
     assert.ok(Math.min(...tops)>hud.y+hud.height,'装备行与顶栏重叠 '+width+'px')
@@ -121,6 +129,7 @@ try{
   const match=await game()
   assert.ok(match.battle.damage>0)
   assert.ok(await page.locator('.yh-token:not([hidden]) .worn').count()>=20)
+  assert.equal(await page.locator('.yh-token .worn [data-crest="铁血征服者"]').count(),1)
   await frame(110)
   await shot('combat')
   for(const [width,height] of [[844,390],[390,844],[1440,900]]){

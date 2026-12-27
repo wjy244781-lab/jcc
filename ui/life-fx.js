@@ -1,3 +1,4 @@
+import { boardPoint } from './board-space.js'
 import {sound} from './sound.js'
 import {user} from './profile.js'
 import {previewHealth} from '../game/match.js'
@@ -86,10 +87,7 @@ export function lifeVolley(g,hares,field){
       continue
     }
     const units=b.frames.at(-1).units.filter(u=>u.hp>0&&u.side!==side&&!u.summon)
-    const sources=units.slice(0,6).map(u=>{
-      const row=Math.floor(u.pos/7)
-      return {x:(u.pos%7+.5+row%2*.5)/7.5,y:(row+.5)/8}
-    })
+    const sources=units.slice(0,6).map(u=>boardPoint(u.pos))
     if(hares[1-side])sources.push(hares[1-side].position)
     if(!sources.length)sources.push({x:.5,y:.25})
     const label=document.createElement('strong')

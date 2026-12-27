@@ -187,7 +187,8 @@ function traitDetails(trait) {
     ${required ? `<div class="yb-row"><button data-augment="${trait.augment}" class="yb-tag">需选择强化 · ${trait.name} ›</button></div>` : ''}
     <div class="yb-roster">${roster.map(u => smallUnit(u.id)).join('')}</div>
     ${trait.desc.split('\n').map(line => `<p class="${line.startsWith(trait.levels[level-1] + ' 人') ? 'yb-lit' : ''}">${line}</p>`).join('')}
-    ${emblem ? `<div class="yb-row">${smallItem(emblem.id)}</div>` : ''}`
+    ${emblem ? `<div class="yb-row">${smallItem(emblem.id)}</div>` :
+      trait.name==='炼金男爵'?'<p>炼金男爵纹章已于 13.5 版本移除，本赛季标准模式仅保留羁绊。</p>':''}`
 }
 
 function formation({ ids, slots, tank, armor, carry }) {

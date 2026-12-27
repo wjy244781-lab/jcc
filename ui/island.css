@@ -1,0 +1,176 @@
+/* The grass, rows, stone bench and wind effects share one camera frame.
+   Crop the outside of the island on narrower displays, never the play area. */
+.arena {
+  --island-w:clamp(100vw,179vh,137vw);
+  --island-h:89.3vh;
+  --air-width:100%;
+  --hud-size:clamp(29px,min(3.1vw,6.6vh),72px);
+  --glass-ink:#101b26a6;
+}
+.arena.playing {--island-w:clamp(100vw,209vh,145vw);--island-h:100vh}
+.arena .terrain,.arena.playing .terrain {
+  inset:0 auto auto 50%;width:var(--island-w);height:var(--island-h);transform:translateX(-50%);
+  background-size:100% 100%;
+}
+.arena .terrain:after {background:radial-gradient(ellipse 75% 85% at 55% 41%,transparent 61%,#03213022)}
+.arena .field,.arena.playing .field {
+  top:calc(var(--island-h)*.226);height:calc(var(--island-h)*.528);
+  left:calc(50% - var(--island-w)*.191);width:calc(var(--island-w)*.4);
+}
+.arena .hexrow {position:relative}
+.arena.playing .hexrow {visibility:hidden}
+.arena .hexrow .slot:before,.arena .hexrow .slot:after {transition:opacity .14s}
+.arena:not(.placing,.dragging) .hexrow .slot:not(.lab,.reachable,.over,.chosen,.range-center):before,
+.arena:not(.placing,.dragging) .hexrow .slot:not(.lab,.reachable,.over,.chosen,.range-center):after {opacity:0}
+.arena.placing .hexrow .slot:not(.reachable,.over,.range-center,.lab):after {opacity:.28}
+.arena .bench {
+  top:calc(var(--island-h)*.766);height:calc(var(--island-h)*.087);
+  width:calc(var(--island-w)*.433);left:calc(50% - var(--island-w)*.22);
+  bottom:auto;gap:0;padding:0;background:none;box-shadow:none;border:0
+}
+.arena .bench .slot {border:0;background:none;box-shadow:none}
+.arena .bench .slot:not(.occupied):before {content:none}
+.arena .bench .slot:is(.chosen,.over) {background:#ffde6e55;box-shadow:inset 0 0 0 2px #fff9af}
+@media (hover:hover) {
+  .arena:not(.playing) .bench .slot:hover {box-shadow:inset 0 0 0 2px #fff5b1aa}
+  .arena:not(.placing,.dragging) .hexrow:not(.enemy) .slot:not(.lab,.reachable,.over,.chosen,.range-center):hover:before {opacity:.21}
+}
+.arena.playing .bench .occupied:before {
+  content:"";position:absolute;top:48%;width:69%;height:29%;background:radial-gradient(ellipse,#11201ab3 11%,transparent 72%)
+}
+.arena .prep-3d {inset:6.5% 10% 20%}
+.arena .yh-replay .combat-3d {bottom:-21%}
+.arena .mini-base:not(.highlighted):before,.arena .yh-foot {
+  background:radial-gradient(ellipse,#081510b3 10%,#17271a80 39%,transparent 72%);filter:blur(.025em);box-shadow:none
+}
+.arena .spire {left:calc(50% - var(--island-w)*.199);top:calc(var(--island-h)*.402)}
+.arena .spire-foe {left:calc(50% + var(--island-w)*.218);top:calc(var(--island-h)*.465)}
+.arena .spire:not(:has(.lit)) {font-size:calc(var(--socket)*.61);--crystal:#f7a444;--glow:#b871f1}
+.arena .spire:not(:has(.lit)) .spire-inlay {
+  margin:0 .32em;border-radius:40%;background:linear-gradient(90deg,#302751,#e0c1ff,#7b61d7);
+  box-shadow:0 0 .4em #9a78ff
+}
+.arena .spire:not(:has(.lit)) .socket {width:1.45em;margin:0 -.55em;height:.75em}
+.arena .spire:not(:has(.lit)) .socket.pending:before {display:none}
+.arena .spire:not(:has(.lit)) .socket>i {background:#fff39e;width:.17em;height:.17em}
+@media (min-aspect-ratio:3/2) {
+  .arena .spire:not(.spire-foe):not(:has(.lit)) {left:calc(50% - var(--island-w)*.182)}
+}
+.arena .companion {--hare:clamp(38px,min(5vw,10vh),126px)}
+.hare-vital strong {
+  position:absolute;left:50%;bottom:116%;transform:translateX(-50%);color:white;font-weight:700;
+  max-width:9em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 1px 2px #000,0 0 3px #000
+}
+.hare-vital span {width:3.25em;height:.66em}
+.hare-vital b {color:white;background:#1a2736}
+.hare-vital em {font-size:.9em}
+.vital-below .hare-vital strong {bottom:auto;top:116%}
+
+/* Top strip – the open edges keep the horizon visible. */
+.arena .hud {
+  padding:0 2.4%;height:var(--hud-size);top:2.25%;background:none;box-shadow:none;gap:.58em;pointer-events:none
+}
+.arena .hud button {pointer-events:auto}
+.arena .hud .ib,.arena .hud .opponent,.arena .suggest {
+  display:inline-flex;justify-content:center;align-items:center;
+  width:var(--hud-size);height:var(--hud-size);border-radius:100px;
+  background:#17212a9e;border:1px solid #ffe9b480;box-shadow:0 1px 2px #24160780,inset 0 0 0 1px #211d203b;
+  color:#fff2ce;font-size:calc(var(--hud-size)*.47);text-shadow:0 1px 2px #051420
+}
+.arena .hud-end {height:100%;gap:.6em}
+.arena .hud .opponent,.arena .hud .suggest {
+  min-width:calc(var(--hud-size)*2.3);width:auto;max-width:19vw;padding:0 1em;margin:0;
+  background:linear-gradient(#26353c,#172027);border:2px solid #f2d080;font-size:1.03em
+}
+.arena .hud .opponent span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arena .hud .ib[data-a=leave] {width:calc(var(--hud-size)*1.56);background:linear-gradient(#e2bd5ae3,#ba8434ce);border-color:#a37d39}
+.arena .hud .ib:is([aria-pressed=true],:hover),.arena .hud .opponent:hover {background:#745532;color:#fff5d5}
+.arena .hud .stage {
+  top:-2.25vh;left:50%;width:max(23vw,156px);height:max(4.4vh,27px);gap:.36em;
+  padding:0 1.3em;background:linear-gradient(#11182099,#16191ed6);border:none;color:#ffedc2;
+  clip-path:polygon(0 0,100% 0,95% 100%,5% 100%);font-size:max(1.24vw,12px);
+  text-shadow:0 1px 2px #000;white-space:nowrap
+}
+.arena .stage strong,.arena #clock {font:700 1.06em/1 system-ui;color:#fff9ed;font-variant-numeric:tabular-nums}
+.arena .stage>.ic {width:.86em}
+.arena .stage .timer {
+  position:static;margin:0;height:.65em;flex:1;border:2px solid #191a21;box-shadow:0 0 0 1px #887a5f66;
+  border-radius:0;background:#0d181ea8
+}
+.arena .stage .timer i {margin-left:auto;background:linear-gradient(90deg,#48a6b6,#91e6e6)}
+.arena .hint {top:7%;background:#0a1d22a8;border:0;text-shadow:0 1px 2px black}
+.arena .glass {
+  background:linear-gradient(135deg,#172531c7,#0c1b27a6);border:1px solid #f4db9d54;
+  backdrop-filter:blur(4px);border-radius:3px;box-shadow:0 2px 9px #06141c38
+}
+.arena.playing .controls {
+  bottom:2%;padding:.25em .8em;gap:.12em;background:var(--glass-ink);
+  border:1px solid #f1d79863;border-radius:2em;font-size:1.01em
+}
+.arena.playing .controls button {min-width:3em;min-height:2em;padding:.2em .65em;color:#fff3d5}
+.arena.playing:not(.show-ranks) .rightbar,.arena.playing.show-ranks .combat-meter {display:none}
+.arena.playing .rightbar {z-index:7}
+
+/* Battle inventory is read-only. Each stack links to its encyclopedia page. */
+.arena.playing .battle-tools {
+  --tab-size:max(3.35vw,32px);--item-size:max(4.5vw,42px);
+  position:absolute;left:3.6%;top:10.6%;height:65%;width:auto;padding:0;z-index:7;
+  display:flex;flex-direction:row;align-items:flex-start;gap:max(.7vw,6px);pointer-events:none
+}
+.battle-tabs,.battle-gear,.battle-traits {pointer-events:auto}
+.battle-tabs {display:flex;flex-direction:column;gap:max(1.6vw,11px)}
+.battle-tabs button {
+  display:grid;position:relative;place-items:center;
+  color:#eeeaddbd;width:var(--tab-size);height:calc(var(--tab-size)*1.35);
+  background:#0918246e;border-radius:4px;font-size:calc(var(--tab-size)*.36)
+}
+.battle-tabs svg {width:64%;height:auto;fill:currentColor}
+.battle-tabs .ib svg {fill:none}
+.battle-tabs [aria-pressed=true] {background:#152022a3;color:#fff9db}
+.battle-tabs [aria-pressed=true] svg {filter:drop-shadow(0 0 .35em #ffda72)}
+.battle-tabs b,.battle-gear b {
+  position:absolute;padding:.05em .23em;bottom:-.2em;background:#ffd647;color:#251a08;
+  font:800 1em/1.08 system-ui;border:1px solid #503816
+}
+.battle-gear {width:var(--item-size);max-height:100%;overflow:auto;scrollbar-width:none}
+.battle-gear button {
+  position:relative;display:block;width:100%;aspect-ratio:1;margin-bottom:.4em;padding:2px;
+  border:2px solid #100e0e;background:linear-gradient(135deg,#ffe19c,#53462b 55%,#e7c17d);font-size:calc(var(--item-size)*.27)
+}
+.battle-gear .relic {display:block;width:100%;height:100%;border-radius:0}
+.battle-gear b {top:1px;left:1px;bottom:auto}
+.battle-traits {overflow:auto;max-height:100%;width:max(12vw,136px);padding:.55em;background:#0a1722cf}
+.battle-tools[data-rail="1"] .battle-traits,.battle-tools[data-rail="0"] .battle-gear {display:none}
+
+@media (max-aspect-ratio:1/1) {
+  .arena {--island-w:196vw;--island-h:76.4vh;--hud-size:min(8vw,4.9vh)}
+  .arena.playing {--island-w:196vw;--island-h:96vh}
+  .arena .terrain,.arena.playing .terrain {left:47.5%}
+  .arena .field,.arena.playing .field {left:calc(47.5% - var(--island-w)*.191)}
+  .arena .bench {left:calc(47.5% - var(--island-w)*.22)}
+  .arena .prep-3d {inset:8% 0 32%}
+  .arena .hud {top:0;height:6%;padding:0 1%;gap:.18em}
+  .arena .hud .stage {top:0;width:29%;min-width:0;height:100%;padding:0 .8em;font-size:1em}
+  .arena .hud .stage .timer {height:.48em}
+  .arena .hud-end {gap:.1em}
+  .arena .hud .ib[data-a=leave] {width:var(--hud-size)}
+  .arena .hud .opponent,.arena .hud .suggest {position:static;min-width:0;width:var(--hud-size);padding:0;font-size:1.15em}
+  .arena .hud .opponent .ic {display:block}
+  .arena .hud .opponent span,.arena .hud .suggest span {display:none}
+  /* The inventory is fixed to the viewport on phones. A backdrop filter on
+     its parent would pin it inside the 5vh traits strip instead. */
+  .arena .glass {backdrop-filter:none}
+  .arena .hint {display:none}
+  .arena .spire,.arena.playing .spire {left:4%;top:45%}
+  .arena .spire-foe,.arena.playing .spire-foe {top:24%}
+  .arena.playing .spire {top:58%}
+  .arena.playing .spire-foe {top:29%}
+  .arena .companion {--hare:clamp(38px,10vw,62px)}
+  .arena.playing .battle-tools {top:7%;left:2%;height:7%;max-width:94%;gap:6px;align-items:center}
+  .battle-tabs,.battle-gear {display:flex;flex-direction:row;gap:4px}
+  .battle-tabs button {height:var(--tab-size)}
+  .battle-gear {width:auto;overflow-x:auto;max-width:60vw}
+  .battle-gear button {width:var(--item-size);flex:none;margin:0}
+  .battle-traits {position:absolute;top:100%;max-height:48vh}
+  .arena.playing .controls {bottom:4%;width:auto;white-space:nowrap;font-size:1.12em}
+}

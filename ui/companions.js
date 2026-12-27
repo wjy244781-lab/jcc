@@ -16,6 +16,9 @@ function createHare(field,player,side,position){
   field.append(el)
   const model=el.querySelector('.hare-model'),vital=el.querySelector('.hare-vital')
   vital.querySelector('b').textContent=player.level
+  const nickname=document.createElement('strong')
+  nickname.textContent=player.name
+  vital.append(nickname)
   const name=side?'对手小小英雄 · 霞团':'小小英雄 · 云团'
   function life(hp){
     el.setAttribute('aria-label',name+'　生命 '+hp)
@@ -32,8 +35,11 @@ function createHare(field,player,side,position){
     height=field.clientHeight
     if(position.home){
       const landscape=innerWidth>innerHeight
-      const x=side?(landscape?1.012:.872):(landscape?-.02:.052)
+      const playing=field.closest('.playing')
+      const atBench=playing&&!side&&!player.bench[6]&&!player.board[26]
+      const x=side?(landscape?1.012:.875):atBench?.745:landscape?1.025:.945
       position.x=position.tx=x
+      position.y=position.ty=side?.23:atBench?1.027:.91
     }
     state.size=stage.width*.415
     state.x=stage.width*.5

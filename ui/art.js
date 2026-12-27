@@ -1,4 +1,4 @@
-import { ITEMS,HEROES } from '../game/content.js'
+import { ITEMS,HEROES,TRAITS } from '../game/content.js'
 import { specialItemIcon } from './special-items.js'
 // The gallery is numbered by champion, independently of the 3D rig.
 export function portrait(id, className='') {
@@ -80,10 +80,32 @@ const marks = [
   'M2 19q9-3 11-15l8 7Q14 21 2 19ZM5 21l11-11',paths.eye,paths.gem,
   paths.xp,paths.chest,paths.card,paths.rank
 ]
-export const traitIcon = (id,className='') => svg(marks[id%marks.length], 'sigil '+className)
+// The source sheet is kept intact. Look up by trait name, not equipment ID:
+// 极客 comes before 统领 on the sheet. 炼金男爵 only has a trait in this patch.
+const crestTiles=new Map()
+for(const [y,names] of [
+  [224,['铁血征服者','蓝发小队','黑色玫瑰','家人']],
+  [459,['执法官','海克斯机械','试验品','野火帮']],
+  [767,['炮手','迅击战士','法师','先知']],
+  [1002,['哨兵','搏击手','格斗家','伏击专家']],
+  [1311,['皮城学院','极客','统领','狙神','监察','炼金男爵']]
+]){
+  names.forEach((name,i)=>{
+    const x=names.length===6?61+166*i:101+250*i
+    crestTiles.set(name,`${x*100/(1080-128)}% ${y*100/(1572-128)}%`)
+  })
+}
+function crestIcon(id,kind,className){
+  const name=TRAITS[id]?.name
+  const position=crestTiles.get(name)
+  if(!position)return svg(marks[id%marks.length],kind+' '+className)
+  return `<span class="${kind} s13-crest ${className}" data-crest="${name}" aria-hidden="true" style="background-position:${position}"></span>`
+}
+export const traitIcon = (id,className='') => crestIcon(id,'sigil',className)
 export function itemIcon(id,className='') {
   const item=ITEMS[id]
   if (!item) return ''
+  if (item.emblem!=null) return crestIcon(item.emblem,'relic',className)
   const source = item.base ?? item.id
   const slot = item.category==='冠冕' ? source-21 : source
   if (source>45 && item.category!=='冠冕') return specialItemIcon(item,className)

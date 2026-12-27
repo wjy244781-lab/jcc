@@ -1,0 +1,30 @@
+.combat-meter {
+  position:absolute;z-index:7;right:2%;top:10.6%;width:max(9.6%,82px);height:65%;
+  display:grid;grid-template-rows:auto minmax(0,1fr) max(2.6vw,28px);
+  background:#10192288;color:#fff8e7;font-size:max(1.17vw,11px);line-height:1.2;
+  font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #131723;
+}
+.cm-title {padding:.45em .48em .85em;color:#eeeae6;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 3px #000}
+.cm-list {overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;touch-action:pan-y}
+.cm-list::-webkit-scrollbar {width:3px}
+.cm-row {display:grid;grid-template-columns:30% 1fr;column-gap:3%;padding:0 9% .58em 6%;grid-template-rows:1fr auto;align-items:center}
+.cm-face {position:relative;grid-row:1/3;aspect-ratio:1;width:100%;border:1px solid #22180e;background:#4b3423;padding:max(.09em,1px);box-shadow:inset 0 0 0 1px #987341}
+.cm-face small {position:absolute;bottom:-.52em;left:50%;transform:translateX(-50%);color:#f5bb58;font-size:.5em;letter-spacing:-.08em;text-shadow:0 0 2px black,0 1px 1px #120900}
+.cm-row b {line-height:1.1}
+.cm-bar {height:.48em;display:flex;outline:1px solid #100f0d;background:#101c2585}
+.cm-bar i {background:#ee5b13}
+.cm-bar i:nth-child(2) {background:#36dbfc}
+.cm-bar i:nth-child(3) {background:#fffbed}
+.combat-meter[data-metric=healing] .cm-bar i {background:#62e49c}
+.cm-tabs {display:flex;background:#151d28bc;gap:1px;padding:1px}
+.cm-tabs button,.cm-toggle {flex:1;display:grid;place-items:center;border:1px solid #101820;box-shadow:inset 0 0 0 1px #ffffff30;color:#aeb3b8;background:linear-gradient(#27313e,#1e2733)}
+.cm-tabs button[aria-pressed=true] {color:#fff4cf;background:linear-gradient(#684921,#b3873d);box-shadow:inset 0 0 0 1px #f7d382}
+.cm-tabs button svg {width:1.06em;height:1.06em;min-width:15px;min-height:15px}
+.combat-meter .cm-toggle {display:none}
+@media (orientation:portrait) {
+  .combat-meter {top:16%;width:36px;height:36px;font-size:14px}
+  .combat-meter .cm-toggle {display:grid;position:absolute;top:0;right:0;width:36px;height:36px;color:var(--gold)}
+  .combat-meter:not(.cm-open)>:not(.cm-toggle) {display:none}
+  .combat-meter.cm-open {width:min(42%,185px);height:46%;grid-template-rows:38px minmax(0,1fr) 38px;background:#131e29eb}
+  .cm-title {align-self:center;padding:.45em}
+}

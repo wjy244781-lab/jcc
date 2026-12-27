@@ -1,3 +1,5 @@
+import { islandAir } from './island-air.js'
+import { rowScale } from './board-space.js'
 import { HEROES, grades, AUGMENTS, ITEMS, MUTATIONS, TRAITS, synergies, starHp, starPower, skillText } from '../game/content.js'
 import { isComponent } from '../game/gear.js'
 import { mutationTargets, odds, xpNeed, sellValue, income, recipe } from '../game/match.js'
@@ -31,12 +33,13 @@ function field(g,selected,playing){
       const cell=row*7+col,k=cell<28?27-cell:cell-28
       slots+=playing?'<div class="slot"></div>':slot(k,cell<28?g.enemy?.board[k]:g.players[0].board[k],selected,cell<28,cell>=28&&labs.includes(k),cell>=28&&k===24&&g.players[0].augments.includes(106))
     }
-    s+=`<div class="hexrow ${row<4?'enemy':''}">${slots}</div>`
+    const scale=rowScale(row)
+    s+=`<div class="hexrow ${row<4?'enemy':''}" style="width:${scale*100}%;left:${(1-scale)*50}%">${slots}</div>`
   }
   return `<div class="field">${s}${playing?'<div id="replay"></div>':''}</div>`
 }
-function bench(p,selected){
-  return `<div class="bench">${p.bench.map((u,i)=>slot(i+28,u,selected)).join('')}</div>`
+function bench(p,selected,battle){
+  return `<div class="bench" ${battle?'inert':''}>${p.bench.map((u,i)=>slot(i+28,u,selected)).join('')}</div>`
 }
 function seasonProgress(s,id,level){
   if(!s)return ''
@@ -58,6 +61,20 @@ function traitList(p){
     return `<button class="trait l${level}" data-a="traits" data-i="${id}" title="${t.desc}"><span>${traitIcon(id)}</span><b>${count}</b>${t.name}
     <small>${t.levels.map((n,i)=>`<em class="${i+1===level?'lit':''}">${n}</em>`).join(' ')}</small>${progress?`<i>${progress}</i>`:''}</button>`
   }).join('')||'<small>上阵棋子以激活羁绊</small>'
+}
+function battleTools(p){
+  const count=new Map()
+  for(const id of p.items)count.set(id,(count.get(id)||0)+1)
+  const goods=Array.from(count,([id,n])=>`<button data-a="items" data-i="${id}" aria-label="${ITEMS[id].name} × ${n}" title="${ITEMS[id].name}　${ITEMS[id].desc}">${itemIcon(id)}${n>1?`<b>${n}</b>`:''}</button>`).join('')
+  return `<aside class="leftbar battle-tools" data-rail="1">
+    <div class="battle-tabs">
+      <button data-a="rail" data-i="0" aria-pressed="false" aria-label="羁绊" title="羁绊"><svg viewBox="0 0 32 32"><path d="M16 2 28 9v14l-12 7-12-7V9Z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 9 22 12v8l-6 3-6-3v-8Z"/></svg></button>
+      <button data-a="rail" data-i="1" aria-pressed="true" aria-label="装备栏" title="装备栏"><svg viewBox="0 0 32 32"><path d="m9 3 7 5 7-5 4 4-5 5H10L5 7ZM4 8l5 6H4l-3-2Zm24 0-5 6h5l3-2ZM7 16l4-2h10l4 2-1 8-8 5-8-5Zm1 10 8 5 8-5-8 2Z"/></svg><b>${count.size}</b></button>
+      ${btn('items','装备百科','book')}
+    </div>
+    <div class="battle-gear">${goods}</div>
+    <div class="battle-traits"><button class="encounter" data-a="encounter">${icon('gem')}开场奇遇${icon('right')}</button>${traitList(p)}</div>
+  </aside>`
 }
 function sidebar(g,selected,item){
   const p=g.players[0],u=unitAt(p,selected),c=p.items[item]
@@ -131,15 +148,18 @@ function market(g){
 export function arena(g,selected=-1,item=-1){
   const battle=g.phase==='battle',p=g.players[0]
   const hint=p.idle?'假装摸鱼 · 本轮仅可开始战斗':p.closed?'延迟开始 · 商店暂时关闭':p.benchLimit===1?'运力不足 · 本阶段仅开放第一个备战位':p.glitch?'商店故障 · 每 2.5 秒刷新，剩余 '+p.glitch+' 次':item!==-1?'点棋子穿戴装备，或点另一件散件合成':selected!==-1?'点击目标位置移动或交换棋子':g.round===1?'点击商店招募棋子，拖动或点击备战席棋子上阵':''
-  return `<section class="arena ${battle?'playing':''}">
-    <div class="terrain skin${user.skin}"></div>
-    <div class="hud">${btn('leave','存档并返回大厅','back')}${btn('heroes','图鉴','book')}
-      <button class="stage" data-a="timeline" title="查看本局历程"><strong>${g.stage}</strong><span>${battle?'战斗中':'备战中'}</span></button>
-      <button class="opponent" ${g.pve?'data-a="monsters"':'data-a="scout" data-i="'+g.opponent+'"'}>${icon(g.pve?'gem':'fight')} ${esc(g.enemy?.name||'镜像对手')}${g.battle?.ghost?' · 镜像':''}</button>
-      <div class="hud-end">${!battle&&!p.idle?'<button data-a="arrange" class="suggest" title="根据当前棋子预览推荐站位">'+icon('card')+' <span>布阵建议</span></button>':''}${g.lastBattle?btn('report','上一轮战报','rank'):''}${btn('help','玩法说明','help')}${btn('settings','设置','gear')}</div></div>
-    ${field(g,selected,battle)}${spire(p)}${g.pve||!g.enemy?'':spire(g.enemy,true)}${battle?'':'<div class="prep-3d" aria-hidden="true"></div>'}${sidebar(g,selected,item)}${ranking(g)}
-    ${battle?`<div class="controls"><b id="clock">0.0 s</b><button data-a="pause">${icon('pause')} 暂停</button><button data-a="speed">${user.speed}×</button><button data-a="skip">${icon('skip')} 跳过</button><div class="timer"><i></i></div></div>`:
-    bench(p,selected)+market(g)}
+  return `<section class="arena ${battle?'playing':''} ${selected>=0?'placing':''}">
+    <div class="terrain skin${user.skin}">${islandAir}</div>
+    <div class="hud">
+      ${btn('help','玩法说明','help')}${btn('heroes','图鉴','book')}
+      <button class="opponent" ${g.pve?'data-a="monsters"':'data-a="scout" data-i="'+g.opponent+'"'}>${icon(g.pve?'gem':'fight')} <span>${esc(g.enemy?.name||'镜像对手')}${g.battle?.ghost?' · 镜像':''}</span></button>
+      <button class="stage" data-a="timeline" title="查看本局历程"><strong>${g.stage}</strong>
+        ${battle?`<span class="timer"><i></i></span><b id="clock">${Math.ceil(g.battle.duration)}</b>`:'<span>备战中</span>'}${icon('down')}</button>
+      <div class="hud-end">${!battle&&!p.idle?'<button data-a="arrange" class="suggest" title="根据当前棋子预览推荐站位">'+icon('card')+' <span>布阵建议</span></button>':''}${g.lastBattle?btn('report','上一轮战报','rank'):''}${battle?btn('standings','切换排名和战斗统计','list'):''}${btn('settings','设置','gear')}${btn('leave','存档并返回大厅','close')}</div>
+    </div>
+    ${field(g,selected,battle)}${spire(p)}${g.pve||!g.enemy?'':spire(g.enemy,true)}${battle?battleTools(p):'<div class="prep-3d" aria-hidden="true"></div>'+sidebar(g,selected,item)}${ranking(g)}
+    ${bench(p,selected,battle)}
+    ${battle?`<div class="controls"><button data-a="pause">${icon('pause')} 暂停</button><button data-a="speed">${user.speed}×</button><button data-a="skip">${icon('skip')} 跳过</button></div>`:market(g)}
     ${hint&&!battle?`<div class="hint">${hint}</div>`:''}
     <button class="drop-sell" data-a="drop-sell">拖到此处出售棋子</button>
   </section>`

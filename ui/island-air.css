@@ -1,0 +1,89 @@
+.island-air {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+}
+.air-scene {
+  position:relative;
+  left:50%;
+  transform:translateX(-50%);
+  width:var(--air-width,100%);
+  height:100%;
+  container-type:size;
+  font-size:clamp(7px,.62vw,15px);
+}
+@media (max-aspect-ratio:1/1) {
+  .air-scene { width:var(--air-width,139%) }
+}
+
+/* The sky occupies the upper right corner and the narrow strip beyond the cliff. */
+.air-scene::before, .air-scene::after {
+  content:"";
+  position:absolute;
+  right:0;
+}
+.air-scene::before {
+  top:0;
+  width:32%;
+  height:20%;
+  background:radial-gradient(ellipse at 73% 6%,#fff4bc40,transparent 69%);
+}
+.air-scene::after {
+  top:12%;
+  width:21%;
+  height:60%;
+  background:
+    radial-gradient(ellipse 58% 10% at 53% 25%,#fff9eb36,transparent),
+    radial-gradient(ellipse 38% 7% at 34% 29%,#fffbf32b,transparent),
+    radial-gradient(ellipse 57% 12% at 61% 71%,#eaffff38,transparent);
+  animation:island-mist 18s ease-in-out infinite alternate;
+}
+@keyframes island-mist {
+  from { transform:translate(12%,3%); opacity:.48 }
+  to { transform:translate(-4%,-2%); opacity:.94 }
+}
+
+.air-petal, .air-dust {
+  position:absolute;
+  width:var(--size);
+  aspect-ratio:1;
+  animation:petal-drift var(--period) ease-in-out var(--phase) infinite;
+}
+.air-petal::before {
+  content:"";
+  position:absolute;
+  inset:12% 0;
+  border-radius:60% 40% 64% 36% / 73% 32% 68% 27%;
+  background:linear-gradient(155deg,#fff6ef 8%,#ffbbd3 50%,#d77399 57%,#ffcad9 88%);
+  animation:petal-spin calc(var(--period) * .36) linear var(--phase) infinite;
+}
+.air-petal:nth-child(even)::before { animation-direction:reverse }
+@keyframes petal-drift {
+  0% { transform:translate(0,0); opacity:0 }
+  18% { opacity:.9 }
+  36% { transform:translate(-4cqw,-7cqh) }
+  65% { transform:translate(-6cqw,-4cqh); opacity:.8 }
+  100% { transform:translate(-11cqw,-1cqh); opacity:0 }
+}
+@keyframes petal-spin {
+  from { transform:perspective(40px) rotateZ(15deg) rotateX(30deg) rotateY(20deg) }
+  to { transform:perspective(40px) rotateZ(375deg) rotateX(390deg) rotateY(20deg) }
+}
+
+.air-dust {
+  border-radius:50%;
+  background:#fff9bc;
+  box-shadow:0 0 .36em #ffe779;
+  animation-name:island-dust;
+}
+@keyframes island-dust {
+  0% { transform:translate(0,0); opacity:0 }
+  45% { opacity:.72 }
+  100% { transform:translate(-1cqw,-5cqh); opacity:0 }
+}
+
+body.reduced .island-air { display:none }
+@media (prefers-reduced-motion:reduce) {
+  .island-air { display:none }
+}

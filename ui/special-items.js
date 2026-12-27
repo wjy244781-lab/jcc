@@ -1,28 +1,3 @@
-import {traitIcon} from './art.js'
-
-// Jewel hue and setting, indexed by emblem item ID from 46.
-const jewels = [
-  [355,'gold'], [206,'silver'], [335,'rose'], [26,'rose'], [219,'gold'],
-  [187,'gold'], [108,'silver'], [158,'gold'], [16,'silver'], [43,'gold'],
-  [268,'gold'], [178,'silver'], [213,'silver'], [3,'rose'], [32,'gold'],
-  [293,'silver'], [202,'gold'], [262,'rose'], [67,'gold'], [161,'silver'], [232,'gold']
-]
-
-function crest(item, className) {
-  const [hue, metal] = jewels[item.id - 46]
-  return `<span class="relic jewel-crest crest-${metal} ${className}" style="--jewel:${hue}" title="${item.name}">
-    <span class="crest-rim"><span class="crest-cut"></span></span>
-    <svg class="crest-inlay" viewBox="0 0 100 100" aria-hidden="true">
-      <path fill="#24182d" d="M50 0 65 9 50 20 35 9ZM50 100 65 91 50 80 35 91Z"/>
-      <path fill="var(--rim-lit)" d="M50 1 63 9 50 17 37 9ZM50 99 63 91 50 83 37 91ZM1 50 10 39 16 50 10 61ZM99 50 90 39 84 50 90 61Z"/>
-      <path fill="var(--rim-dark)" d="M37 9H63L50 17ZM37 91H63L50 99ZM1 50H16L10 61ZM84 50H99L90 61Z"/>
-      <path fill="hsl(var(--jewel) 90% 42%)" d="M50 4 58 9 50 14 42 9ZM50 86 58 91 50 96 42 91Z"/>
-      <path fill="#fff9" d="M50 4 48 9H42ZM50 86 48 91H42Z"/>
-    </svg>
-    ${traitIcon(item.emblem,'crest-shadow')}${traitIcon(item.emblem,'crest-mark')}
-  </span>`
-}
-
 // Atlas cell, hue rotation and optional silhouette. Cell numbers follow
 // the artwork itself, which differs from the recipe order.
 const art = {
@@ -116,7 +91,6 @@ const forms = {
 }
 
 export function specialItemIcon(item, className='') {
-  if (item.emblem != null) return crest(item, className)
   const id = item.id
   const series = id >= 160 && id <= 183
   const tier = series ? (id - 160) % 3 + 1 : 0
