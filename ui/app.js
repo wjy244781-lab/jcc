@@ -27,6 +27,17 @@ let previousDuel,returnMatch
 let spirits,updateMeter,rail=0,folded=false,standings=true,rewatching=false
 let lastRoll=-Infinity
 const rollInterval=1200
+let rollTimer=null
+function stopRolling(){
+  clearTimeout(rollTimer)
+  rollTimer=null
+}
+function rollWhileHeld(){
+  if(document.hidden||drag||!active())return stopRolling()
+  const delay=rollTimer===null?350:160
+  if(!action('roll'))return stopRolling()
+  rollTimer=setTimeout(rollWhileHeld,delay)
+}
 const me=()=>g?.players[0]
 const active=()=>g?.phase==='prep'&&!overlay.firstChild&&!$('.codex-library,.showcase')
 const canGear=()=>active()||g?.phase==='battle'&&replay?.canEdit&&!rewatching&&!overlay.firstChild&&!$('.codex-library,.showcase')
@@ -60,7 +71,7 @@ function updateGlitch(){
     glitchRound=g.round
     clearInterval(glitchTimer)
     glitchTimer=setInterval(()=>{
-      if(!active()||document.hidden||drag)return
+      if(!active()||document.hidden||drag||rollTimer!==null)return
       if(!act(g,'glitch')){lastRoll=-Infinity;cache();render()}
     },2500)
   }
@@ -77,6 +88,7 @@ function close(){
   if(back)back()
 }
 function panel(title,body,{wide=false,back=null,locked=false}={}){
+  stopRolling()
   $('#toast').classList.remove('on')
   replay?.pause(true)
   backAction=back
@@ -240,7 +252,7 @@ function doAction(type,...args){
   const rank=id=>Math.max(0,...myUnits().filter(u=>u?.id===id).map(u=>u.star))
   const bought=type==='buy'?p.shop[args[0]]:null
   const old=bought!=null?rank(bought):0
-  const streak=type==='roll'&&performance.now()-lastRoll<=rollInterval
+  const streak=type==='roll'&&(rollTimer!==null||performance.now()-lastRoll<=rollInterval)
   const auto=streak?rapidRoll(g):null
   const error=auto?null:act(g,type,...args)
   lastRoll=type==='roll'&&!error?performance.now():-Infinity
@@ -265,6 +277,7 @@ function doAction(type,...args){
   if(g.phase==='choice')decisions()
   else if(g.phase==='prep'&&me().season.offers.length)panel(...seasonChoice(g),{locked:true,wide:true})
   if(g.phase==='end')end()
+  if(type==='roll')return active()&&!auto?.held&&!auto?.error
 }
 function changeMode(step){
   const list=Object.keys(modes)
@@ -328,7 +341,7 @@ function inspect(a,i){
   if(id!=null)openLibrary('heroes',id,u?.star)
 }
 function action(a,i,el){
-  if(a!=='roll')lastRoll=-Infinity
+  if(a!=='roll'){stopRolling();lastRoll=-Infinity}
   if(['heroes','traits','items','augments','mutations','plans','help'].includes(a)){
     openLibrary(a,Number.isFinite(i)?i:null,Number(el?.dataset.star)||1);return
   }
@@ -514,6 +527,7 @@ window.yunhaiBack=()=>{
   return true
 }
 function suspendPlay(){
+  stopRolling()
   lastRoll=-Infinity
   if(drag)drop({pointerId:drag.pointer,clientX:0,clientY:0,type:'pointercancel'})
   if(g?.phase==='battle'&&replay&&!paused)action('pause')
@@ -522,7 +536,10 @@ function suspendPlay(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendPlay()})
 window.addEventListener('yunhaihide',suspendPlay)
 window.addEventListener('pagehide',suspendPlay)
+window.addEventListener('blur',stopRolling)
+window.addEventListener('keyup',e=>{if(e.code==='KeyD')stopRolling()})
 document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.key==='Escape')stopRolling()
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||$('.codex-library,.showcase'))return
   if(e.key==='Escape'){
     if(overlay.firstChild){if($('.veil').dataset.locked!=='true')close();return}
@@ -532,7 +549,11 @@ document.addEventListener('keydown',e=>{
   if(!g||overlay.firstChild||drag)return
   if(e.code==='Space'){e.preventDefault();return action(g.phase==='battle'?'pause':'start')}
   if(!active())return
-  if(e.code==='KeyD')action('roll')
+  if(e.code==='KeyD'){
+    e.preventDefault()
+    if(rollTimer===null)rollWhileHeld()
+    return
+  }
   if(e.code==='KeyF')action('xp')
   if(e.code==='KeyE'&&unitAt(me(),hover))action('sell',hover)
 })
