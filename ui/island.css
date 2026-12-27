@@ -133,3 +133,77 @@
   .arena .companion {--hare:clamp(38px,10vw,62px)}
   .arena.playing .controls {bottom:4%;width:auto;white-space:nowrap;font-size:1.12em}
 }
+
+/* Reserve a narrow strip between the last stone of the bench and the shop.
+   Terrain, models and input cells all follow the same island height. */
+.arena:not(.playing,.folded) {
+  --pool-h:clamp(30px,5.2vh,68px);
+  --island-h:min(89.3vh,calc((77.5vh - var(--pool-h)) / .853))
+}
+@media (aspect-ratio > 1/1) {
+  .arena:not(.playing,.folded) .rightbar.glass {height:calc(67.5vh - var(--pool-h))}
+  .arena:not(.playing,.folded) .leftbar.battle-tools {height:calc(67vh - var(--pool-h))}
+  .arena:not(.playing,.folded) .rightbar .rank {--diameter:min(3.32vw,6.65vh)}
+  .arena:not(.playing,.folded) .rightbar .rank.self {--diameter:min(4.61vw,8.95vh)}
+}
+@media (max-aspect-ratio:1/1) {
+  .arena:not(.playing,.folded) {--island-h:min(76.4vh,calc((71.2vh - var(--pool-h)) / .853))}
+}
+.pool-strip {
+  position:absolute;bottom:100%;left:0;width:100%;height:var(--pool-h);padding-inline:1.35%;
+  display:flex;align-items:center;gap:1.05em;white-space:nowrap;
+  background:linear-gradient(180deg,#11323af7,#081b24fa 86%,#0c232c);
+  border-top:1px solid #d7bb7dba;box-shadow:0 -3px 10px #06171e54;
+  color:#e8f2ed;font-size:clamp(11px,min(.98vw,1.72vh),24px);line-height:1.05
+}
+.pool-strip:active:not(:disabled) {transform:none}
+.pool-strip>.ic {color:var(--gold);width:1em}
+.pool-caption,.pool-tier,.pool-entry {display:flex;align-items:center}
+.pool-caption {gap:.32em;color:var(--gold);font-weight:700}
+.pool-caption .ic {font-size:1.16em}
+.pool-strip .pool-tier {flex:1 0 auto;justify-content:space-around;gap:.36em;height:100%}
+.pool-strip .pool-tier:last-of-type {flex-grow:.4;border-left:1px solid #dbce9244;padding-left:.85em;height:68%}
+.pool-tier strong {color:var(--tier);font-weight:800;letter-spacing:.03em}
+.pool-entry {gap:.35em;line-height:1.1}
+.pool-entry .portrait {
+  border:1px solid var(--tier);box-shadow:0 1px 3px #0008,inset 0 0 0 1px #100e1566;
+  width:var(--face);height:var(--face);border-radius:16%;flex:none
+}
+.pool-strip .pool-entry {--face:min(2.1em,calc(var(--pool-h) - 8px));height:100%}
+.pool-entry b {font:700 1.32em/1 Arial,sans-serif;color:var(--tier);font-variant-numeric:tabular-nums}
+.pool-entry.scarce b {color:#ffb05d}
+.pool-entry.depleted .portrait {filter:saturate(0);opacity:.51}
+.pool-entry.depleted .pool-name {color:#90a4aa}
+.pool-entry.depleted b {color:#ff7169}
+@media (max-width:1100px) {
+  .pool-strip {font-size:clamp(11px,1.55vw,17px);gap:.6em}
+  .pool-strip .pool-name {display:none}
+  .pool-strip .pool-entry {--face:min(2.15em,calc(var(--pool-h) - 6px))}
+}
+@media (max-width:680px) {
+  .pool-strip {gap:1vw;padding-inline:1vw}
+  .pool-caption,.pool-strip>.ic {display:none}
+  .pool-strip .pool-tier {gap:.3vw}
+  .pool-strip .pool-tier:last-of-type {padding-left:.6vw}
+  .pool-strip .pool-entry {gap:.12em;--face:min(4.3vw,calc(var(--pool-h) - 6px))}
+}
+@media (max-width:510px) {
+  .pool-strip .pool-entry {position:relative;--face:min(6.65vw,calc(var(--pool-h) - 7px))}
+  .pool-strip .pool-entry b {
+    position:absolute;bottom:calc(50% - var(--face)*.5 - 2px);right:-2px;
+    min-width:1.12em;padding:.06em .12em;background:#07141df5;border-radius:3px;
+    font-size:clamp(11px,3.1vw,15px);box-shadow:0 0 0 1px #c6bd8b70
+  }
+  .pool-strip .pool-tier strong {width:1em;white-space:normal;line-height:1.15}
+}
+.pool-detail .pool-tier {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1em 1.25em;margin-bottom:1.35em}
+.pool-detail strong {grid-column:1/-1;display:flex;align-items:center;gap:.75em}
+.pool-detail strong:after {content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--tier),transparent);opacity:.35}
+.pool-detail .pool-entry {position:relative;--face:2.5em;gap:.4em;padding-bottom:.58em}
+.pool-detail .pool-name {flex:1;white-space:nowrap}
+.pool-detail small {white-space:nowrap}
+.pool-detail i {position:absolute;bottom:0;width:100%;height:.27em;background:linear-gradient(to right,var(--tier) var(--left),#031721 var(--left));border-radius:2px}
+.pool-detail p {font-size:.93em}
+@media(max-width:760px) {
+  .pool-detail .pool-tier {grid-template-columns:repeat(2,minmax(0,1fr));font-size:min(3.25vw,15px)}
+}

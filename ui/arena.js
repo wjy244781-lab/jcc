@@ -4,7 +4,7 @@ import { HEROES, AUGMENTS, ITEMS, MUTATIONS, TRAITS, synergies, starHp, starPowe
 import { goldenRemover, isRemover } from '../game/gear.js'
 import { railView, seasonProgress } from './rail-view.js'
 import { hexChoice } from './hex-choice.js'
-import { mutationTargets, odds, xpNeed, sellValue, income, recipe } from '../game/match.js'
+import { mutationTargets, odds, xpNeed, sellValue, income, recipe, POOL_SIZES } from '../game/match.js'
 import { portrait, rarity, icon, coin, itemIcon, traitIcon, escapeHTML as esc } from './art.js'
 import { btn, user, modes } from './profile.js'
 import { getPlan } from './library.js'
@@ -95,10 +95,35 @@ function ranking(g){
       </button>`
     }).join('')}</div></aside>`
 }
+// Shops and draft cards already reserve copies in g.pool. Buying a reserved
+// card changes its owner, but does not remove another copy from the pool.
+const poolGroups=[5,6].map(cost=>({
+  cost,heroes:HEROES.filter(h=>h.cost===cost).map(({id,name})=>({id,name,face:portrait(id)}))
+}))
+function poolRows(g,detail=false){
+  return poolGroups.map(({cost,heroes})=>{
+    const total=POOL_SIZES[cost]
+    const entries=heroes.map(({id,name,face})=>{
+      const n=g.pool[id]
+      const state=n===0?' depleted':n<=2?' scarce':''
+      return `<span class="pool-entry${state}" data-id="${id}" title="${name} · 牌库剩余 ${n} / ${total} 张">
+        ${face}<span class="pool-name">${name}</span><b>${n}</b>${detail?`<small>/ ${total}</small><i style="--left:${100*n/total}%"></i>`:''}
+      </span>`
+    }).join('')
+    return `<span class="pool-tier" style="--tier:${rarity[cost-1]}"><strong>${cost}费</strong>${entries}</span>`
+  }).join('')
+}
+export function poolDetail(g){
+  return `<div class="pool-detail">${poolRows(g,true)}
+    <p>余牌是共享牌库中还能抽到的张数。所有玩家持有的棋子和商店、选秀中预留的棋子都已扣除。刷新商店时，未购买的棋子会归还牌库。</p></div>`
+}
 function market(g){
   const p=g.players[0], board=all(p).filter(Boolean)
   const goal=getPlan(),rates=odds(p.level,g.stage,g.encounter),money=income(p),max=p.maxLevel??10
   return `<div class="dock">
+   <button class="pool-strip" data-a="pool" aria-label="查看五费和六费棋子的牌库余量" aria-haspopup="dialog">
+     <span class="pool-caption">${icon('card')}余牌</span>${poolRows(g)}${icon('up')}
+   </button>
    <div class="eco">
      <div class="levelbox"><span>等级 <b>${p.level}</b></span><small>${p.level>=max?'满级':p.xp+' / '+xpNeed(p.level)}</small></div>
      <div class="xpbar"><i style="width:${p.level>=max?100:p.xp/xpNeed(p.level)*100}%"></i></div>

@@ -10,7 +10,7 @@ import { autoSlot, suggestedTeam } from '../game/ai.js'
 import { icon, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
 import { openLibrary, getPlan } from './library.js'
 import { lobby, user, modes, readSave, writeSave, saveUser, record, themes, packs, btn, profile, history, quests, claim, store, payments } from './profile.js'
-import { arena, bench, equipmentFocus, forgePanel, seasonChoice, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
+import { arena, bench, equipmentFocus, forgePanel, seasonChoice, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm, poolDetail } from './arena.js'
 import { createReplay } from './replay.js'
 import { mountMeter } from './combat-meter.js'
 import { sound,volume } from './sound.js'
@@ -438,6 +438,7 @@ function action(a,i,el){
     case 'unequip':return doAction('unequip',selected,i)
     case 'dummies':return panel('战场造物',me().season.dummies.map(d=>`<div class="feat"><div><strong>${esc(d.name)}</strong><small>开战时自动上场，不占用上阵人口。</small><small>${d.items.map(i=>ITEMS[i].name).join(' · ')}</small></div></div>`).join(''))
     case 'encounter':return panel('开局奇遇 · '+g.encounter.name,'<p>'+g.encounter.desc+'</p>')
+    case 'pool':return panel('共享牌库 · 剩余张数',poolDetail(g),{wide:true})
     case 'income':return panel('预计收入',incomeInfo(me()))
     case 'monsters':case 'scout':{
       const p=a==='monsters'?g.enemy:g.players[i]
