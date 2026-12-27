@@ -2,7 +2,7 @@
 // baked into one indexed, articulated surface per distinct character.
 import * as T from 'three'
 const colors = new Map()
-const orb = new T.SphereGeometry(1,10,7)
+const orb = new T.SphereGeometry(1,12,9)
 const block = new T.BoxGeometry()
 export function group(parent,x=0,y=0,z=0){
   const g=new T.Group()
@@ -69,9 +69,10 @@ export function loft(parent,color,rings,n=12){
   }
   return mesh(parent,color,surface(verts,indices))
 }
-export function poly(parent,color,vertices,faces){
+export function poly(parent,color,vertices,faces,smooth=false){
   const indices=[]
   for(const f of faces)for(let i=1;i<f.length-1;i++)indices.push(f[0],f[i],f[i+1])
+  if(smooth)return mesh(parent,color,surface(vertices.flat(),indices))
   const g=surface(vertices.flat(),indices).toNonIndexed()
   g.computeVertexNormals()
   return mesh(parent,color,g)

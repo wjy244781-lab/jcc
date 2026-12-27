@@ -16,7 +16,10 @@ export function drawCPU(stage) {
     mesh.updateMatrix()
     const matrices=stage.matrices??=rig.bones.map(()=>new Matrix4())
     for(let j=0;j<rig.bones.length;j++)matrices[j].multiplyMatrices(mesh.matrix,rig.bones[j].matrixWorld)
-    const {position,normal,joint,paint}=mesh.geometry.attributes
+    const {position,normal,joint,paint,flex}=mesh.geometry.attributes
+    const blink=mesh.material.uniforms.blink.value
+    const breeze=mesh.material.uniforms.breeze.value
+    const tips=rig.tips.matrix.elements
     const rgb=paint.array,n=position.count,verts=position.array,axes=normal.array
     if(!stage.coords || stage.coords.length<3*n){
       stage.coords=new Float32Array(3*n)
@@ -25,7 +28,24 @@ export function drawCPU(stage) {
     const {coords,light}=stage
     const inv=1/(mesh.scale.x*32767)
     for(let i=0,j=0;i<n;i++,j+=3){
-      const m=matrices[joint.array[i]].elements,x=verts[j],y=verts[j+1],z=verts[j+2]
+      const index=joint.array[i],m=matrices[index].elements
+      let x=verts[j],y=verts[j+1],z=verts[j+2]
+      if(index===2)y+=flex.array[i]*blink
+      if(index===3 && flex.array[i]>0){
+        const phase=breeze.x+4.7*y+3.1*x,weight=breeze.y*flex.array[i]
+        z+=weight*.78*Math.sin(1.46*phase+x)
+        x+=weight*Math.sin(phase)
+        y+=weight*.46*Math.cos(phase)
+      }
+      if(index===14 && flex.array[i]>0){
+        const weight=flex.array[i]
+        const tx=tips[0]*x+tips[4]*y+tips[8]*z
+        const ty=tips[1]*x+tips[5]*y+tips[9]*z
+        const tz=tips[2]*x+tips[6]*y+tips[10]*z
+        x+=(tx-x)*weight
+        y+=(ty-y)*weight
+        z+=(tz-z)*weight
+      }
       coords[j]=m[0]*x+m[4]*y+m[8]*z+m[12]+w/2
       coords[j+1]=h/2-m[1]*x-m[5]*y-m[9]*z-m[13]
       coords[j+2]=m[2]*x+m[6]*y+m[10]*z+m[14]

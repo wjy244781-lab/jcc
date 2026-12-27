@@ -1,3 +1,4 @@
+import {insignia,pauldron,biasBand,mantle,tassets,greaves,train,uniform,sleeves} from './regalia.js'
 import {ball, box, group, loft, poly, rod, tube} from './mini.js'
 import {band, brass, buckle, charcoal, clasp, facet, fit, leather, patch, pelt, sides, steel, tau} from './cuts.js'
 import {aircraft, beast, coils, crab, mermaid, robot, spirit} from './chassis.js'
@@ -65,10 +66,10 @@ const gauntlets = new Set([28,31,33,37,48,59,62])
 function tailor(node,p) {
   const {hero:id,female,shirt,skin}=p
   const shaped=female && ![7,11,12,22,30,49,51].includes(id)
-  const waist=shaped ? .112 : p.heavy ? .142 : .132
+  const waist=shaped ? .103 : p.heavy ? .146 : .128
   const neckZ=p.anatomy.neckZ/p.anatomy.width
   const form=[
-    [-.087,.151,.109],[.015,.175,.128],[.084,.154,.114],[.168,waist,.088],
+    [-.087,.151,.109],[.015,.175,.128],[.084,.154,.114],[.168,waist,shaped?.082:.091],
     [.231,waist+.009,.095],[.328,.173,.119,.014],[.397,.189,.136,.012],
     [.462,.195,.12,.009],[.509,.218,.102],[.552,.18,.088],[.579,.088,.068]
   ]
@@ -87,7 +88,7 @@ function tailor(node,p) {
   loft(node,neck,[[.52,.079,.065],[.617,.056,.055,0,neckZ*.5],[.769,.058,.057,0,neckZ]],10)
   if([17,58,60].includes(id))band(node,p.gold,.646,.065,.064,.022,0,neckZ*.69)
   const hip=id===35 ? 0x257685 : id===29 ? 0x7a203c : id===61 ? ivory : trousers[id]??p.dark
-  loft(node,hip,[[-.101,.151,.115],[.015,.181,.133],[.099,.165,.127]],12)
+  loft(node,hip,[[-.101,.151,.115],[.015,shaped?.187:.181,.133],[.099,shaped?.151:.165,.127]],12)
   if(crop.has(id)){
     const top=id===53 ? .508 : .552
     const low=id===48 ? .226 : .29
@@ -108,10 +109,10 @@ function tailor(node,p) {
   if(plate.has(id))armor(node,p,cloth)
   if(gowns.has(id))corset(node,p,cloth)
   if(belts.has(id)||bareChest.has(id)){
-    band(node,leather,.096,.185,.142,.07).rotation.z=id===53 ? .187 : -.079
+    biasBand(node,leather,.096,.185,.142,.07).rotation.z=id===53 ? .187 : -.079
     buckle(node,p.gold,0,.095,.146,p.heavy ? 1.19 : 1)
-    if([3,5,8,9,12,14,25,26,30,39,42,48,53,54].includes(id)){
-      const s=[3,14,30,53].includes(id) ? -1 : 1
+    if([3,5,8,9,12,14,25,26,30,39,42,48,54].includes(id)){
+      const s=[3,14,30].includes(id) ? -1 : 1
       const pouch=group(node,s*.172,.011,.092)
       pouch.rotation.set(-.07,s*.59,-s*.12)
       box(pouch,leather,0,0,0,.134,.133,.066)
@@ -120,6 +121,8 @@ function tailor(node,p) {
     }
   }
   details(node,p,cloth)
+  uniform(node,p,cloth)
+  insignia(node,p)
 }
 
 function jacket(node,p,cloth){
@@ -245,11 +248,10 @@ function details(node,p,cloth) {
     band(node,scarf,.61,.144,.126,.043)
     facet(node,scarf,[-.028,.608,.131],[.042,.331,.211],.153,.019)
   }
-  if([8,22,25,26,30,39,53].includes(id)){
-    const k=id===53?3:2
+  if([8,22,25,26,30,39].includes(id)){
     const ammo=group(node,-.081,.069,.137)
-    ammo.rotation.z=id===53 ? -.301 : -.13
-    for(let i=0;i<k;i++){
+    ammo.rotation.z=-.13
+    for(let i=0;i<2;i++){
       const x=-i*.045
       rod(ammo,leather,[x,-.06,0],[x,.041,0],.021)
       rod(ammo,[8,25,30,39].includes(id) ? p.gem : gold,[x,-.045,0],[x,.034,0],.023)
@@ -259,7 +261,7 @@ function details(node,p,cloth) {
   if(id===0){
     for(let i=0;i<7;i++){
       const h=.035+i*.074
-      band(node,i%2 ? light : 0xa98968,h,.188,.153,.079).rotation.z=(i%2 ? 1 : -1)*.213
+      biasBand(node,i%2 ? light : 0xa98968,h,.188,.153,.079).rotation.z=(i%2 ? 1 : -1)*.213
     }
     facet(node,gold,[0,.498,.14],[0,.143,.176],.133,.071)
     facet(node,p.gem,[0,.442,.192],[0,.246,.199],.072,.055)
@@ -297,8 +299,8 @@ function details(node,p,cloth) {
     const knot=group(node,.156,.117,.083)
     ball(knot,color,.008,.007,0,.052,.044,.052)
     for(const s of sides){
-      const length=s<0 ? .291 : .437
-      patch(knot,color,2,5,(u,t)=>[.038+.241*t+.077*u*s+.05*sin(t*5),-length*t-.09*u*t*t,-.021-s*.14*t-.23*t*t])
+      const length=s<0 ? .127 : .194
+      patch(knot,color,2,5,(u,t)=>[.021+.107*t+.077*u*s+.05*sin(t*5),-length*t-.09*u*t*t,-.021-s*.14*t-.23*t*t])
       tube(node,p.dark,[[s*.172,.526,.033],[s*.07,.57,.069],[s*.022,.51,.119],[s*.022,.411,.173]],.007)
     }
     if(id===14||id===25)clasp(node,brass,color,.075,.135,.161,.026)
@@ -323,7 +325,7 @@ function drape(node,p) {
   const pleats=id===4 || id===16
   const full=[4,6,7,11,16,56,61].includes(id)
   const raincoat=[8,9,24,37,38,42,46,52].includes(id)
-  const flare=pleats ? .173 : satin.has(id) ? .261 : raincoat ? .21 : .151
+  const flare=pleats ? .209 : satin.has(id) ? .261 : raincoat ? .21 : .151
   const gap=full ? 0 : id===13 || id===43 ? .55 : raincoat ? .812 : .768
   const panels=pleats ? 14 : torn.has(id) ? 9 : 8
   const split=(u,t,d)=>{
@@ -364,9 +366,9 @@ function drape(node,p) {
       const silk=id===61 ? j===1 ? 0xfcebd9 : 0xead4b5 : j===1 ? p.primary : p.dark
       const fold=(u,t,d)=>{
         const a=(u-.5)*1.58+(j-1)*.71-.78*t
-        const radius=.182+.228*t+d
-        const length=.44+.18*j-.19*u
-        return [radius*sin(a),.124-t*length-t*t*.176*sin(PI*u),radius*.885*cos(a)+.021*t]
+        const radius=.182+.18*t+.041*sin(PI*t)+.022*t*sin(10*u+3*t)+d
+        const length=.45+.202*j-.284*u
+        return [radius*sin(a),.124-t*length-t*t*.187*sin(PI*u)**.71,radius*.885*cos(a)+.021*t]
       }
       patch(node,silk,9,4,(u,t)=>fold(u,t,j*.007))
       patch(node,gold,9,1,(u,t)=>fold(u,.963+.037*t,j*.007+.004))
@@ -374,7 +376,7 @@ function drape(node,p) {
   }
   if(!full&&[1,2,10,19,27,40,44,51,57,58].includes(id)){
     const panel=(u,t,d)=>[(u-.5)*(.16+t*.08)+.03*sin(t*PI),
-      .113-t*(length*(id===57 ? .883 : .831))-.128*t*t*sin(PI*u),.14+.129*t+.067*t*t+d]
+      .113-t*(length*(id===57 ? .883 : .831))-.128*t*t*sin(PI*u),.14+(id===44?.078:.129)*t+.067*t*t+d]
     patch(node,id===19 ? crimson : cloth,6,5,(u,t)=>panel(u,t,0))
     for(const i of [0,1])tube(node,gold,[0,.354,.703,.98].map(t=>panel(i,t,.002)),.009,4)
     facet(node,id===57 ? ivory : gold,panel(.5,.108,.012),panel(.5,.778,.018),.054,.031)
@@ -412,6 +414,7 @@ function legs(r,p,i,s) {
     loft(thigh,trouser,[[-.447,.048,.052,0,.013],[-.399,.061,.069,0,.014],
       [-.263,.075,.084],[-.123,.093,.102],[-.045,.101,.107],[.04,.087,.089]],11)
   }
+  greaves(thigh,shin,p,s)
   if(id===15){
     const steelTip=0xb9c7df
     for(const side of sides){
@@ -481,7 +484,7 @@ function legs(r,p,i,s) {
     const cuff=id===53 || id===7 ? primary : id===49 ? 0xc383dc : id===25 ? 0xe8d933 : gold
     band(shin,boots,-.341,.074,.085,.079)
     band(shin,cuff,-.291,.078,.08,.029)
-    if([2,5,7,12,22,25,48,49,53].includes(id)){
+    if([2,5,7,12,22,25,48,49].includes(id)){
       for(let j=0;j<3;j++){
         const h=-.137-j*.045
         rod(shin,cuff,[-.048,h,.067],[.048,h-.03,.068],.008,.007,4)
@@ -489,7 +492,7 @@ function legs(r,p,i,s) {
       }
     }
   }
-  const shoe=group(shin,0,-.525,0)
+  const shoe=group(fit(r.feet[i],a.width,a.leg),0,-.113,0)
   shoe.rotation.y=s*.115
   const heel=satin.has(id)||tall
   const wideBoot=id===0||sneaker
@@ -517,6 +520,7 @@ function shoulder(node,p,s) {
     const color=id===1||id===58 ? 0x48434a : id===16||id===52 ? ivory : primary
     const shell=group(node,s*.021,0,0)
     shell.scale.setScalar(large ? 1.105 : .91)
+    pauldron(shell,p,s)
     for(let j=large ? 2 : 1;j>=0;j--){
       const h=.027-.071*j
       loft(shell,j===0 ? color : dark,[[h-.047,.136,.14,s*.036],[h+.012,.128,.123,s*.034],[h+.091,.061,.072,s*.018]],8)
@@ -563,7 +567,7 @@ function arms(r,p,i,s) {
     band(upper,dark,-.249,.109,.123,.06)
     for(let j=0;j<2;j++){
       const a=j===1 ? -.177 : -.098
-      band(upper,id===49?dark:light,a,.124,.129,.023).rotation.z=s*.265
+      biasBand(upper,id===49?dark:light,a,.124,.129,.023).rotation.z=s*.265
     }
   }else if([5,8,18,20,31,42,48,52,54].includes(id)){
     band(upper,id===8||id===52?ivory:light,-.204,.087,.092,.072)
@@ -583,7 +587,7 @@ function arms(r,p,i,s) {
     band(forearm,gold,-.229,.127,.14,.021,0,-.057)
     facet(forearm,silk,[s*.06,-.062,-.026],[s*.084,-.43,-.357],.12,.064,[s*.92,.011,.2])
   }else if(wrap){
-    for(let j=0;j<4;j++)band(forearm,j%2 ? light : ivory,-.032-j*.052,.072-j*.005,.073-j*.005,.05).rotation.z=.16*s
+    for(let j=0;j<4;j++)biasBand(forearm,j%2 ? light : ivory,-.032-j*.052,.072-j*.005,.073-j*.005,.05).rotation.z=.16*s
   }else if(bracer){
     const enamel=id===1||id===58 ? steel : primary
     band(forearm,gold,-.031,.078,.081,.029)
@@ -594,6 +598,7 @@ function arms(r,p,i,s) {
     band(forearm,dark,-.195,.058,.06,.086)
     band(forearm,gold,-.231,.061,.063,.017)
   }
+  sleeves(upper,forearm,p,s)
   const palm=bare||[7,11,12,20,22,31,52].includes(id) ? skin : dark
   // Open palms for the two floating sigils. Keep the fingertips clear of the
   // light rings so the player can read the gesture when the hands diverge.
@@ -625,14 +630,17 @@ export function sculptBody(r,palette) {
   const {width,torso,leg}=r.shape
   // Collar and spine plate move with the mantle, including on figures without a cape.
   const collar=fit(r.back,width,torso)
+  mantle(r.back,p)
   band(collar,p.coat??p.dark,.062,.157,.078,.078,0,.048)
   band(collar,p.gold,.092,.163,.08,.014,0,.046)
   if([28,55].includes(id)){robot(r,p);return}
   if([34,36,62,65].includes(id)){beast(r,p);return}
   const body=fit(r.body,width,torso)
   tailor(body,p)
-  const hem=fit(r.body,width,leg)
+  const hem=fit(r.skirt,width,leg)
   drape(hem,p)
+  train(hem,p)
+  tassets(hem,p)
   if(id===17)spirit(hem,p)
   if(id===23)crab(r,p)
   if(id===29)coils(r,p)

@@ -26,7 +26,7 @@ export function patch(node, color, columns, rows, sample) {
       if (i && j) faces.push([n-columns-2, n-columns-1, n, n-1])
     }
   }
-  return poly(node, color, points, faces)
+  return poly(node, color, points, faces, true)
 }
 
 // A hard-edged raised facet with an offset ridge. Use outward normals for

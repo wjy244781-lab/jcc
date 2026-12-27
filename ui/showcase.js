@@ -40,6 +40,18 @@ export function openModel(initial,art=false){
   const preview=trial(view)
   let roster=HEROES.map(h=>h.id)
   let id,frame=0,angle,tilt,zoom,spin=false,hold=null,mode='idle',start=0,last=0,dirty=false
+  let blend=null,combatView=0
+  function switchAction(next){
+    const actor=stage.actors.get(0)
+    const now=performance.now()
+    if(actor&&user.motion&&!art){
+      const pose=actor.rig.bones.map(b=>({position:b.position.clone(),rotation:b.quaternion.clone()}))
+      blend={pose,start:now,from:combatView}
+    }
+    mode=next
+    start=now
+    art=false
+  }
   function paint(now){
     if(art)return
     const dt=clamp((now-last)*.001,0,.1)
@@ -48,13 +60,24 @@ export function openModel(initial,art=false){
     const w=stage.width,h=stage.height
     const elapsed=Math.max(0,(now-start)*.001)
     const attacking=mode==='attack'||mode==='skill'
-    const scale=attacking?Math.min(w*.31,h*.317):Math.min(w*.35,h*(id===60?.328:.349))
+    const progress=blend?clamp((now-blend.start)/215,0,1):1
+    const mix=progress*progress*(3-2*progress)
+    if(progress===1)blend=null
+    combatView=blend?blend.from*(1-mix)+Number(attacking)*mix:Number(attacking)
+    const fullHeight=[0,11,22,26,34,41,45].includes(id)?.432:[60,57,17,35].includes(id)?.34:.379
+    const standing=Math.min(w*.425,h*fullHeight)
+    const scale=standing+(Math.min(w*.32,h*.326)-standing)*combatView
+    const aimOffset=id===53?1.03:id===54?.59:id===44?-.47:0
+    const heading=angle+aimOffset*combatView
     const y=h*.856+scale*(zoom-1)*1.55
-    const spell=preview({id,mode,elapsed,w,h,y,angle,size:scale*zoom})
-    const action=spell?.action??(mode==='attack'?Math.min(1,elapsed%1.85/.82):0)
+    const shift=id===53||id===54?Math.sin(heading)*combatView*.115*w:0
+    const x=w*.5-shift
+    const spell=preview({id,mode,elapsed,w,h,x,y,angle:heading,size:scale*zoom})
+    const action=spell?.action??(mode==='attack'?Math.min(1,elapsed%1.7/.97):0)
     if(view.style.getPropertyValue('--foot')!==y+'px')view.style.setProperty('--foot',y+'px')
-    stage.draw([{id,key:0,x:w*.5,y,size:scale*zoom,heading:angle,tilt,action,
-      offHand:mode==='attack'&&Math.floor(elapsed/1.85)%2===1,phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:!!spell,castTint:spell?.ink}])
+    stage.draw([{id,key:0,x,y,size:scale*zoom,heading,tilt,action,blend:blend?.pose,mix,
+      offHand:mode==='attack'&&Math.floor(elapsed/1.7)%2===1,phase:id*.31,time:user.motion||mode!=='idle'?now*.001:0,move:mode==='walk'?1:0,cast:!!spell,castTint:spell?.ink}])
+    spell?.paint(stage.actors.get(0))
   }
   function schedule(){
     if(!frame&&!art&&!document.hidden&&(dirty||user.motion||mode!=='idle'||spin))
@@ -88,7 +111,9 @@ export function openModel(initial,art=false){
     schedule()
   }
   function startingAngle(hero){
-    if([5,22,47,53,54].includes(hero))return -.64
+    if(hero===53)return -.18
+    if(hero===54)return .18
+    if([5,22,47].includes(hero))return .5
     return [6,11,49,61].includes(hero)?-.095:-.29
   }
   function reset(){
@@ -96,6 +121,7 @@ export function openModel(initial,art=false){
     controls()
   }
   function change(next){
+    blend=null
     if(!spin&&angle===startingAngle(id))angle=startingAngle(next)
     id=next
     const hero=HEROES[id],style=palette(id)
@@ -158,7 +184,7 @@ export function openModel(initial,art=false){
     if(k==='reset')return reset()
     if(k==='plus'||k==='minus')return magnify(k==='plus'?.17:-.17)
     if(k==='spin')spin=!spin
-    if(k in actions){art=false;mode=k;start=performance.now()}
+    if(k in actions)switchAction(k)
     controls()
   })
   select('.reel').addEventListener('wheel',e=>{

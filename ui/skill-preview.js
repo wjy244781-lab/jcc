@@ -1,6 +1,8 @@
 import { HEROES } from '../game/content.js'
 import { spellStyle } from './incantations.js'
 import { drawSpell } from './spell-fx.js'
+import { firingPoint } from './studio.js'
+import { Vector3 } from 'three'
 
 function layer(view,name) {
   const canvas=document.createElement('canvas')
@@ -29,7 +31,8 @@ export function trial(view){
   caption.className='trial-caption'
   view.append(caption)
   let current,shown=false
-  return ({id,mode,elapsed,w,h,y,angle,size})=>{
+  const point=new Vector3()
+  return ({id,mode,elapsed,w,h,x,y,angle,size})=>{
     if(mode!=='skill'){
       if(shown){
         shown=false
@@ -50,15 +53,26 @@ export function trial(view){
     const p=(elapsed%2.06)/(1.15+current.life*.44)
     const under=ground(w,h),over=light(w,h)
     const d=Math.min(w*.185,h*.247,size*.82)
-    const a={x:w*.5,y:y-d*1.06}
+    const caster={x,y:y-d*1.06}
     const right=Math.sin(angle+.55)<0?-1:1
     const aim=(distance,lift)=>({
-      x:a.x+Math.min(distance*d,w*.346)*right,
-      y:Math.min(h*.76,Math.max(h*.22,a.y+lift*d))
+      x:x+Math.min(distance*d,w*.346)*right,
+      y:Math.min(h*.76,Math.max(h*.22,caster.y+lift*d))
     })
     const b=aim(1.3,-.19)
     const targets=[aim(1,.68),aim(1.08,-.81),{x:w-b.x,y:b.y+.27*d}]
-    drawSpell(under,over,{...current,p,d,a,b,targets,detail:1,preview:true,seed:id*13+no%4})
-    return {action:Math.min(1,p/.81),ink:current.ink}
+    // Resolve the firing point after this frame's IK and camera transforms.
+    // The glyph on the floor stays at the actor's feet as the barrel recoils.
+    function paint(actor){
+      let a=caster
+      if(firingPoint(actor,point)){
+        point.applyMatrix4(actor.mesh.matrix)
+        a={x:w*.5+point.x,y:h*.5-point.y}
+        b.x=Math.min(w*.94,Math.max(w*.06,a.x+right*d*.84))
+        b.y=Math.max(h*.14,a.y-d*.109)
+      }
+      drawSpell(under,over,{...current,p,d,a,b,caster,targets,detail:1,preview:true,seed:id*13+no%4})
+    }
+    return {action:Math.min(1,p/.81),ink:current.ink,paint}
   }
 }

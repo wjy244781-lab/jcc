@@ -30,7 +30,7 @@ class Stage{
   resize(){
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight
     if(!(w*h))return
-    const quality=this.studio?1.45:w<220&&h<220?2:1
+    const quality=this.studio?1.65:w<220&&h<220?2:1
     const ratio=this.renderer?Math.max(1,Math.min(2,Math.max(quality,window.devicePixelRatio||1),Math.sqrt(2200000/(w*h)))):1
     if(this.width===w&&this.height===h&&this.ratio===ratio)return
     this.width=w; this.height=h; this.ratio=ratio
@@ -82,6 +82,7 @@ class Stage{
       if(this.renderer){
         this.renderer.setDrawingBufferSize(1,1,1)
         this.studio?.target.dispose()
+        this.studio?.contact.dispose()
       }else{
         this.canvas.width=this.canvas.height=1
         this.pixels=this.depth=this.coords=this.light=null

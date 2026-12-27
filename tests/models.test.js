@@ -144,6 +144,60 @@ test('同名棋子共享网格但状态独立，退场、复用及销毁不会�
   second.dispose()
 })
 
+test('枪炮与重剑以主手为基准，副手在出手期间保持贴合握柄', () => {
+  const grip = new Vector3(), support = new Vector3()
+  for (const id of [5, 22, 44, 47, 53, 54]) {
+    const f = new Figurine(id), primary = id === 53 ? 1 : 0
+    const [weapon, other] = [f.rig.hands[primary], f.rig.hands[1 - primary]]
+    for (let n = 0; n <= 100; n++) {
+      // 金克丝与凯特琳在待机时单手持械，瞄准后才用副手托枪。
+      if ((id === 53 || id === 54) && (n < 35 || n > 46)) continue
+      f.set({ ...idle, action: n / 100, time: n / 100 }, 1024, 768)
+      grip.set(0, id === 44 ? -.125 : 0, id === 44 ? 0 : .32).applyMatrix4(weapon.matrixWorld)
+      support.setFromMatrixPosition(other.matrixWorld)
+      assert.ok(grip.distanceTo(support) < .001, HEROES[id].name + ' 第 ' + n + ' 帧')
+    }
+    f.dispose()
+  }
+})
+
+test('行进时脚掌和足爪不穿过地面，支撑脚贴地', () => {
+  const point = new Vector3()
+  for (const id of [0, 5, 22, 28, 34, 36, 44, 53, 54, 55, 62]) {
+    const f = new Figurine(id)
+    const { position, joint } = f.mesh.geometry.attributes
+    const feet = f.rig.feet.map(bone => f.rig.bones.indexOf(bone))
+    const vertices = []
+    for (let i = 0; i < joint.count; i++) if (feet.includes(joint.getX(i))) vertices.push(i)
+    assert.ok(vertices.length > 0)
+    for (let n = 0; n < 32; n++) {
+      f.set({ ...idle, move: 1, gait: n * Math.PI / 16 }, 1024, 768)
+      let low = Infinity
+      for (const i of vertices) {
+        const matrix = f.rig.bones[joint.getX(i)].matrixWorld
+        low = Math.min(low, point.fromBufferAttribute(position, i).applyMatrix4(matrix).y)
+      }
+      assert.ok(low > -.001 && low < .005, HEROES[id].name + ' 脚底高度 ' + low)
+    }
+    f.dispose()
+  }
+})
+
+test('眨眼、发梢与披风形变按部位独立生效', () => {
+  for (const [id, jointId] of [[53, 2], [53, 14], [54, 3]]) {
+    const { joint, flex } = modelData(id).geo.attributes
+    assert.equal(flex.count, joint.count)
+    assert.ok(flex.array.every(Number.isFinite))
+    assert.ok(flex.array.some((weight, i) => joint.getX(i) === jointId && Math.abs(weight) > .001))
+  }
+  const actor = new Figurine(53)
+  frame(actor, { phase: 0, time: 1.3 })
+  assert.ok(actor.mesh.material.uniforms.blink.value > .99)
+  frame(actor, { phase: 0, time: 1.5 })
+  assert.equal(actor.mesh.material.uniforms.blink.value, 0)
+  actor.dispose()
+})
+
 test('浏览整个图鉴时释放冷门网格，始终保留场上与其他窗口共用的网格', () => {
   const active = new Figurine(0), preview = new Figurine(0)
   const retained = new Set()

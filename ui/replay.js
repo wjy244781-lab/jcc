@@ -430,7 +430,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       // Face the target on this attack, or the adjacent hex while walking.
       const aiming=v.motion&&age<v.motion.span
       const target=aiming?points[v.motion.b]:walk.target
-      const dx=target.x-a.x,dy=target.y-a.y
+      const dx=target.x-walk.x,dy=target.y-walk.y
       if(dx||dy){
         const delta=Math.atan2(dx,dy)-v.heading
         const dt=Math.min(.095,Math.max(0,clock-v.turnedAt))

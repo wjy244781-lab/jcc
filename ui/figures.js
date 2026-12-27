@@ -2,6 +2,7 @@ import {forge} from './relics.js'
 import {hareId,poseHare,sculptHare} from './spirit.js'
 import * as T from 'three'
 import {createRig,palette,pose} from './rig.js'
+import {deform,eyelidPose} from './deform.js'
 import {sculptBody} from './sculpt.js'
 import {sculptHead} from './heads.js'
 import {equipModel} from './arsenal.js'
@@ -20,8 +21,8 @@ function trimCache(keep){
     if(cache.size<=maxCached)break
   }
 }
-// Each vertex has a single, rigid joint. Store it locally instead of repeating
-// the mesh every frame. One draw per unit, including its weapon and ornaments.
+// Positions are joint-local. Keep the whole unit, weapon and ornaments in one
+// draw, including the extra weights for blinking and trailing locks.
 export function modelData(id) {
   if(cache.has(id)){
     const data=cache.get(id)
@@ -47,17 +48,21 @@ export function modelData(id) {
       if(!o.isMesh)return
       const g=o.geometry
       if(!g.attributes.normal)g.computeVertexNormals()
-      parts.push({g,joint,matrix:inverse.clone().multiply(o.matrixWorld),color:o.material.color})
+      const matrix=inverse.clone().multiply(o.matrixWorld)
+      parts.push({g,joint,matrix,color:o.material.color,eye:o.userData.eyelid,cloth:subtree.userData.cloth})
       n+=g.attributes.position.count
       count+=g.index?.count??g.attributes.position.count
     })
   }
   const xyz=new Float32Array(3*n),orient=new Int16Array(3*n),joints=new Uint8Array(n)
+  const flex=new Float32Array(n),lids=[]
+  const sole={heel:0,toe:0}
+  let lidTop=-Infinity,lidBottom=Infinity
   const rgb=new Uint8Array(4*n),tri=n>65535?new Uint32Array(count):new Uint16Array(count)
   const vec=new T.Vector3(),norm=new T.Matrix3(),gold=new T.Color(p.gold)
   const gem=new T.Color(p.gem),skin=new T.Color(p.skin),hair=new T.Color(p.hair)
   let vi=0,ii=0
-  for(const {g,joint,matrix,color} of parts){
+  for(const {g,joint,matrix,color,eye,cloth} of parts){
     const {position,normal}=g.attributes
     const srgb=color.clone().convertLinearToSRGB()
     // The fourth byte indexes material response, independent of brightness.
@@ -67,34 +72,52 @@ export function modelData(id) {
     const offset=vi
     for(let i=0;i<position.count;i++,vi++){
       vec.fromBufferAttribute(position,i).applyMatrix4(matrix).toArray(xyz,3*vi)
+      let blush=0
+      if(joint===2 && finish===62){
+        const dx=(Math.abs(vec.x)-.076)/.052,dy=(vec.y+.064)/.034
+        blush=.16*Math.exp(-dx*dx-dy*dy)*T.MathUtils.smoothstep(vec.z,.01,.079)
+      }
+      if(joint===14 && id!==41)flex[vi]=T.MathUtils.smoothstep(-vec.y,.12,1.43)
+      if(joint===15||joint===16){
+        sole.heel=Math.min(sole.heel,vec.z)
+        sole.toe=Math.max(sole.toe,vec.z)
+      }
+      if(cloth)flex[vi]=T.MathUtils.smoothstep(-vec.y,.05,1.38)
+      if(joint===2 && eye){
+        lids.push(vi)
+        lidTop=Math.max(lidTop,vec.y)
+        lidBottom=Math.min(lidBottom,vec.y)
+      }
       vec.fromBufferAttribute(normal,i).applyNormalMatrix(norm)
       orient[vi*3]=vec.x*32767
       orient[vi*3+1]=vec.y*32767
       orient[vi*3+2]=vec.z*32767
       joints[vi]=joint
       rgb[vi*4]=Math.round(srgb.r*255)
-      rgb[vi*4+1]=Math.round(srgb.g*255)
-      rgb[vi*4+2]=Math.round(srgb.b*255)
+      rgb[vi*4+1]=Math.round(srgb.g*(1-blush)*255)
+      rgb[vi*4+2]=Math.round(srgb.b*(1-blush*.52)*255)
       rgb[vi*4+3]=finish
     }
     if(g.index)for(const i of g.index.array)tri[ii++]=offset+i
     else for(let i=0;i<position.count;i++)tri[ii++]=offset+i
   }
   const geo=new T.BufferGeometry()
+  const lidLine=lidBottom*.58+lidTop*.42
+  for(const i of lids)flex[i]=(lidLine-xyz[i*3+1])*.94
   geo.setIndex(new T.BufferAttribute(tri,1))
   geo.setAttribute('position',new T.BufferAttribute(xyz,3))
   geo.setAttribute('normal',new T.BufferAttribute(orient,3,true))
   geo.setAttribute('paint',new T.BufferAttribute(rgb,4,true))
   geo.setAttribute('joint',new T.BufferAttribute(joints,1))
-  const data={geo,p:{...p,id,skinId:p.id},type}
+  geo.setAttribute('flex',new T.BufferAttribute(flex,1))
+  const data={geo,p:{...p,id,skinId:p.id,sole},type}
   cache.set(id,data)
   trimCache(geo)
   return data
 }
 
 const vertexShader=`
-uniform mat4 bones[15];
-attribute float joint;
+${deform}
 attribute vec4 paint;
 varying vec4 dye;
 varying vec3 surface;
@@ -102,10 +125,11 @@ varying float altitude;
 #ifdef EXHIBIT
 uniform mat4 fromSun;
 varying vec3 sunUV;
+varying vec3 viewUV;
 #endif
 void main(){
-  mat4 bone = bones[int(joint)];
-  vec4 point = bone * vec4(position,1.);
+  mat4 bone = jointTransform();
+  vec4 point = bone * localVertex();
   surface=normalMatrix * mat3(bone) * normal;
   dye=paint;
   altitude=point.y;
@@ -113,6 +137,9 @@ void main(){
     sunUV=(fromSun * modelMatrix * point).xyz*.5+.5;
   #endif
   gl_Position = projectionMatrix * modelViewMatrix * point;
+  #ifdef EXHIBIT
+    viewUV=gl_Position.xyz*.5+.5;
+  #endif
 }`
 const fragmentShader=`
 varying vec4 dye;
@@ -125,6 +152,25 @@ uniform float charge;
 uniform float muted;
 #ifdef EXHIBIT
   varying vec3 sunUV;
+  varying vec3 viewUV;
+  uniform vec3 projectionScale;
+  uniform sampler2D viewDepth;
+  // Reconstruct distances in model space so zooming in preserves the size
+  // of seams and contact shadows. Only neighbours above the tangent plane
+  // occlude the surface, and distant parts fade out of the calculation.
+  float contact(vec3 n){
+    vec2 direction=vec2(.92388,.38268);
+    float sum=0.;
+    for(int i=0;i<12;i++){
+      vec2 offset=(.014+float(i)*.009)*direction;
+      float sampleDepth=texture2D(viewDepth,viewUV.xy+offset*projectionScale.xy).r;
+      vec3 delta=vec3(offset,(viewUV.z-sampleDepth)*projectionScale.z);
+      float d=length(delta);
+      sum+=max(0.,(dot(n,delta)-.004)/d)*(1.-smoothstep(.044,.211,d));
+      direction=mat2(-.73737,.67549,-.67549,-.73737)*direction;
+    }
+    return clamp(sum*.13,0.,.58);
+  }
   uniform sampler2D shadeMap;
   float visibility(float incidence){
     vec3 uvw=sunUV;
@@ -148,28 +194,36 @@ void main(){
   #ifdef EXHIBIT
     direct=visibility(sun);
   #endif
-  float sky=smoothstep(-.29,.39,sun);
+  float sky=smoothstep(-.26,.57,sun);
   float edge=pow(1.-N.z,2.65);
   float spec=max(0.,dot(N,normalize(light+vec3(0.,0.,1.))));
   float metal=1.-step(.1,abs(dye.a-.74));
   float crystal=step(.95,dye.a);
   float skin=1.-step(.1,abs(dye.a-.24));
   float hair=1.-step(.1,abs(dye.a-.49));
-  vec3 shade=mix(vec3(.50,.52,.69),vec3(.91,.89,.87),sky)+max(0.,sun)*vec3(.24,.23,.18);
-  shade+=skin*vec3(.16,.067,.04)*(1.-sky);
+  vec3 shade=mix(vec3(.46,.48,.67),vec3(.91,.89,.87),sky)+max(0.,sun)*vec3(.22,.21,.16);
+  shade+=skin*vec3(.24,.10,.055)*(1.-sky);
+  shade+=vec3(.088,.036,.012)*max(0.,-N.y);
   vec3 ink=dye.rgb*shade;
-  float sheen=pow(max(0.,1.-abs(N.y-.41)),8.)*hair;
-  ink+=vec3(.09,.1,.12)*(pow(spec,19.)+.8*sheen);
-  ink+=metal*(vec3(.83,.73,.49)*pow(spec,32.)+dye.rgb*.22*smoothstep(.1,.25,N.y));
+  float hairBand=N.y+.14*N.x-.37;
+  float sheen=exp(-hairBand*hairBand*67.)*hair;
+  ink+=mix(vec3(.094,.12,.16),vec3(.11,.065,.049),skin)*pow(spec,17.);
+  ink+=sheen*(dye.rgb*.12+vec3(.064,.084,.13));
+  vec3 reflection=reflect(vec3(0.,0.,-1.),N);
+  float horizon=smoothstep(-.22,-.16,reflection.y)-smoothstep(-.16,.23,reflection.y);
+  ink+=metal*(vec3(.84,.75,.55)*pow(spec,43.)+dye.rgb*(
+    .22*smoothstep(.06,.29,N.y)+.17*horizon-.18*smoothstep(.2,.28,-reflection.y)));
   #ifdef EXHIBIT
-    ink*=mix(vec3(.61,.6,.73),vec3(1.),direct);
+    vec3 shadow=mix(vec3(.60,.59,.73),vec3(.84,.73,.79),skin);
+    ink*=mix(shadow,vec3(1.),direct);
+    ink*=1.-vec3(.9,1.,.86)*contact(N);
     ink+=.14*vec3(.6,.87,1.)*max(0.,-N.x-N.z*.86)*(.9+edge);
   #endif
-  ink+=vec3(.26,.18,.094)*smoothstep(.56,.82,N.x+N.y*.5)*(.5+metal*.6);
+  ink+=vec3(.35,.218,.11)*smoothstep(.57,.95,N.x+N.y*.5)*(.51+metal*.57);
   ink+=vec3(.078,.14,.21)*smoothstep(.51,.95,-N.x-N.z*.6);
   ink*=.77+.23*smoothstep(-.05,1.12,altitude);
   ink+=edge*(vec3(.084,.13,.17)+accent*(highlight*.56+charge*.7));
-  ink+=crystal*(dye.rgb*.45+vec3(.31)*pow(spec,5.));
+  ink+=crystal*(dye.rgb*.61+vec3(.39)*pow(spec,5.));
   ink+=charge*.16*accent+flash*vec3(.58,.31,.25);
   ink=mix(ink,vec3(dot(ink,vec3(.3,.6,.1))),muted);
   gl_FragColor=vec4(ink,1.);
@@ -188,6 +242,8 @@ export class Figurine {
 
       uniforms:{
         bones:{value:this.rig.bones.map(b=>b.matrixWorld)},
+        blink:{value:0},
+        breeze:{value:new T.Vector2()},
         accent:{value:new T.Color(p.gem).convertLinearToSRGB()},
         highlight:{value:0},flash:{value:0},charge:{value:0},muted:{value:0}
       }
@@ -195,6 +251,8 @@ export class Figurine {
     if(studio){
       material.uniforms.fromSun={value:studio.matrix}
       material.uniforms.shadeMap={value:studio.target.depthTexture}
+      material.uniforms.viewDepth={value:studio.contact.depthTexture}
+      material.uniforms.projectionScale={value:studio.scale}
     }
     this.mesh=new T.Mesh(geo,material)
     this.mesh.name='hero-'+id
@@ -205,8 +263,17 @@ export class Figurine {
     const {x,y,tilt=.46,heading=0,size,selected,hit,action,cast,stun,fall=0}=state
     if(p.hero===hareId||p.hero===hareId+1)poseHare(rig,state)
     else pose(rig,p,type,state)
+    if(state.blend){
+      for(const [index,bone] of rig.bones.entries()){
+        const previous=state.blend[index]
+        bone.position.lerp(previous.position,1-state.mix)
+        bone.quaternion.slerp(previous.rotation,1-state.mix)
+      }
+    }
     rig.root.updateMatrixWorld(true)
     const u=mesh.material.uniforms
+    u.blink.value=state.time?eyelidPose(state.time,state.phase??0):0
+    u.breeze.value.set((state.time??0)*3.3+(state.phase??0),.042+.069*(state.move??0)+.083*(action?Math.sin(Math.PI*action):0))
     u.flash.value=hit||0
     u.highlight.value=selected?1:0
     u.muted.value=stun?.7:0

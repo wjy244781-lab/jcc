@@ -11,14 +11,32 @@ export function spirit(node,p) {
     }
     patch(node,[p.dark,p.primary,0x275da2,p.light][i],8,13,spiral)
     patch(node,i===2 ? p.gem : p.light,2,12,(u,t)=>spiral(u*.056+.07,t,.008))
+    // Slim separate wisps peel away from the vortex as the spiral tapers.
+    patch(node,i%2 ? p.light : 0x367fb5,2,15,(u,t)=>{
+      const [x,y,z]=spiral(.36+.149*u*(1-.76*t),t,.014)
+      const a=4*t+i*1.5+2.69,r=.139*Math.sin(t*Math.PI)**2
+      return [x+Math.cos(a)*r,y-.089*t,z+Math.sin(a)*r]
+    })
   }
 }
 
 export function mermaid(node,p) {
   const sea=0x257685, aqua=0x71d0d0
-  loft(node,sea,[[-.68,.034,.05,.279,-.234],[-.56,.062,.064,.098,-.179],
+  const profile=[[-.68,.034,.05,.279,-.234],[-.56,.062,.064,.098,-.179],
     [-.39,.096,.093,-.028,-.086],[-.19,.137,.121,-.065,-.032],
-    [-.043,.171,.13],[.104,.162,.114],[.17,.11,.094]],14)
+    [-.043,.171,.13,0,0],[.104,.162,.114,0,0],[.17,.11,.094,0,0]]
+  loft(node,sea,profile,14)
+  // The scales follow the bent centreline, including the narrow tail tip.
+  for(let i=1;i<=4;i++){
+    for(let j=-6;j<=7;j++){
+      patch(node,(i+j)%2 ? 0x429795 : 0x348689,4,3,(u,v)=>{
+        const a=(u+j-.5)*tau/14
+        const t=.26*(1-Math.abs(2*u-1))+.7*v
+        const [y,w,d,x,z]=profile[i+1].map((n,k)=>n+(profile[i][k]-n)*t)
+        return [x+(w+.006)*Math.sin(a),y,z+(d+.009)*Math.cos(a)]
+      })
+    }
+  }
   for(const s of sides){
     tube(node,p.gold,[[s*.118,.149,.033],[s*.168,.027,.039],[s*.134-.055,-.18,.024],
       [s*.087-.026,-.374,-.053],[.111+s*.046,-.556,-.136],[.269,-.669,-.212]],.011,5)
@@ -28,10 +46,6 @@ export function mermaid(node,p) {
       facet(node,i%2 ? 0xdbc8c4 : 0xeff3cb,[.286,-.659,-.18],tip,.019,.017,[0,.26,1])
     }
     facet(node,aqua,[s*.103,.121,.041],[s*.37,-.165,-.198],.1,.036,[s*.34,.17,1])
-    for(let j=0;j<5;j++){
-      const m=(.14-.011*j)*s,h=.09-.066*j
-      facet(node,j%2 ? p.primary : p.light,[-.011*j,h,.128-j*.009],[m-.017*j,h-.136,.047-j*.009],.035,.016)
-    }
   }
 }
 
@@ -58,9 +72,22 @@ export function coils(r,p) {
   }
   patch(r.root,obsidian,12,58,loop)
   for(let i=0;i<30;i++){
-    patch(r.root,i%3===0 ? p.gold : 0x5b3445,8,1,(u,v)=>loop(u,(i+v*.067+.39*Math.sin(u*tau))/31+.014,.009))
+    const gold=i%3===0
+    patch(r.root,gold ? p.gold : 0x5b3445,16,gold ? 3 : 1,(u,v)=>{
+      const raised=gold ? (v===0||v===1 ? -.006 : .024) : .009
+      return loop(u,(i+v*(gold ? .136 : .067)+.39*Math.sin(u*tau))/31+.014,raised)
+    })
   }
   patch(r.root,0x64253e,2,58,(u,t)=>loop(.153+u*.128,t,.004))
+  for(let i=0;i<31;i++){
+    for(const u of [-.038,.055,.148]){
+      const t=(i+.5)/32
+      patch(r.root,i%2 ? 0x5b2b42 : 0x492638,4,3,(v,w)=>{
+        const edge=1-Math.abs(v*2-1)
+        return loop(u+.087*v,t+.026*w+.006*edge,.011+.009*edge*Math.sin(w*Math.PI))
+      })
+    }
+  }
   const tip=loop(.3,1)
   rod(r.root,p.gold,tip,[tip[0]+.124,.26,tip[2]],.041,.002,6)
 }
@@ -90,13 +117,20 @@ export function aircraft(r,p) {
     for(const a of [-.7,.7])box(wing,rim,s*.46,.025,.049,.222,.02,.043).rotation.y=a
     rod(wing,steel,[s*.565,-.124,-.099],[s*.565,-.124,.206],.09,.111)
     rod(wing,iron,[s*.565,-.124,.193],[s*.565,-.124,.259],.114,.101)
-    rod(wing,p.gold,[s*.565,-.124,.26],[s*.565,-.124,.297],.079,.053)
+    port(wing,s*.565,-.124,.277,.091,p.gold,0x4f798a)
+    port(wing,s*.565,-.124,-.112,.093,steel,0xe77132).rotation.y=Math.PI
+    for(let j=0;j<4;j++){
+      const x=s*(.38+j*.18),h=.021-j*.014
+      rod(wing,rim,[x,h-.033,-.086],[x,h,-.086],.012,.014,6)
+    }
+    for(let j=0;j<3;j++)box(fuselage,iron,s*.284,.041,-.041+j*.071,.039,.142,.04).rotation.x=-.26
     const upper=[s*.146,-.116,-.095],lower=[s*.161,-.339,.12]
     rod(r.legs[i],steel,[0,.003,0],upper,.042,.028)
     rod(r.legs[i],iron,upper,lower,.037,.032)
     const wheel=group(r.knees[i],s*.16,.02,.119)
     rod(wheel,iron,[-.048,0,0],[.048,0,0],.112)
     rod(wheel,p.gold,[s*.047,0,0],[s*.059,0,0],.057)
+    rod(wheel,steel,[s*.058,0,0],[s*.072,0,0],.029,.022)
   }
   const tail=group(r.back,0,-.316,-.598)
   ball(tail,red,0,.107,-.033,.044,.228,.135).rotation.x=-.33
@@ -105,6 +139,8 @@ export function aircraft(r,p) {
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4,x=.142*Math.sin(a),y=.142*Math.cos(a)
     rod(fuselage,iron,[x,y,.486],[x,y,.564],.062,.054)
+    rod(fuselage,steel,[x,y,.563],[x,y,.571],.026,.019,6)
+    rod(fuselage,brass,[x*1.65,y*1.65,.48],[x*1.65,y*1.65,.517],.014,.016,6)
   }
   // In the pilot's rig the trailing-hair slot is a rotor axle on the nose.
   const prop=group(r.hair)
@@ -117,18 +153,40 @@ export function aircraft(r,p) {
   rod(prop,iron,[0,0,.054],[0,0,.15],.11,.04)
 }
 
+// A recessed mouth, with an annular lip so the cavity remains visible at an angle.
+function port(node,x,y,z,r,metal,core) {
+  const socket=group(node,x,y,z)
+  socket.scale.setScalar(r)
+  rod(socket,charcoal,[0,0,-.44],[0,0,.11],1,.95,10)
+  patch(socket,metal,10,3,(u,t)=>{
+    const i=Math.round(t*3),radius=[1,1,.74,.69][i]
+    return [Math.sin(u*tau)*radius,Math.cos(u*tau)*radius,[-.12,.44,.44,.07][i]]
+  })
+  rod(socket,core,[0,0,.115],[0,0,.151],.44,.39,8)
+  return socket
+}
+
 function hydraulic(node,x1,y1,x2,y2) {
   const midX=(x1+x2)*.5,midY=(y1+y2)*.5
   rod(node,charcoal,[x1,y1,0],[x2,y2,0],.064)
   for(const s of sides){
-    const z=s*.046
-    rod(node,steel,[x1,y1,z],[midX,midY,z],.027)
+    const z=s*.059
+    rod(node,0xc2c9d4,[x1,y1,z],[midX,midY,z],.027)
     rod(node,brass,[midX,midY,z],[x2,y2,z],.04)
+    rod(node,charcoal,[midX,midY,z],[midX+.19*(x2-midX),midY+.19*(y2-midY),z],.046)
   }
 }
 
 export function crab(r,p) {
   const g=r.body
+  const pump=group(g,-.246,.518,-.195)
+  pump.rotation.z=.235
+  loft(pump,p.dark,[[-.186,.113,.117],[.076,.149,.158],[.223,.113,.123]],9)
+  band(pump,p.gold,.178,.148,.155,.053)
+  port(pump,0,.218,0,.104,p.gold,p.gem).rotation.x=-Math.PI/2
+  port(pump,0,.025,-.15,.109,p.gold,p.gem).rotation.y=Math.PI
+  tube(g,p.dark,[[-.246,.476,-.294],[-.045,.537,-.343],[.179,.33,-.227],[.196,.075,-.148]],.049)
+  tube(g,p.gem,[[-.234,.476,-.329],[-.057,.537,-.38],[.184,.33,-.266],[.196,.075,-.171]],.02)
   loft(g,p.dark,[[-.274,.219,.213],[-.089,.377,.315],[.11,.35,.274],[.194,.279,.244]],12)
   band(g,steel,.169,.304,.249,.047)
   for(let i=0;i<6;i++){
@@ -137,6 +195,7 @@ export function crab(r,p) {
     tank.rotation.y=a
     rod(tank,p.gem,[0,-.08,0],[0,.117,0],.074)
     for(const h of [-.096,.113])band(tank,p.gold,h,.097,.087,.051)
+    box(tank,0xdffa8c,-.031,.018,.07,.012,.126,.013)
     for(const s of sides)box(tank,p.dark,s*.077,.001,.012,.036,.275,.101)
   }
   for(const [i,s] of sides.entries()){
@@ -146,8 +205,13 @@ export function crab(r,p) {
       const elbow=[s*.411,.026,0],knee=[s*.56,-.29,0],end=[s*.642,-.854,.037]
       hydraulic(support,0,0,elbow[0],elbow[1])
       rod(support,p.dark,elbow,knee,.122,.079,6)
+      rod(support,p.gold,[s*.494,-.158,0],[s*.516,-.194,0],.11,.109,6)
       rod(support,p.primary,knee,end,.104,.007,5)
+      facet(support,0x574d42,[s*.506,-.114,.112],[s*.647,-.593,.053],.071,.051)
       facet(support,steel,[s*.474,-.146,.095],end,.061,.04)
+      facet(support,p.gold,[s*.562,-.243,.103],[s*.652,-.779,.053],.025,.021)
+      port(support,knee[0],knee[1],.084,.076,p.gold,steel)
+      tube(support,charcoal,[[s*.291,.079,0],[s*.445,.136,0],[s*.571,-.06,0],knee],.026)
       clasp(support,charcoal,brass,elbow[0],elbow[1],.057,.115)
     }
     const thigh=r.legs[i],shin=r.knees[i]
@@ -156,6 +220,7 @@ export function crab(r,p) {
     clasp(thigh,steel,brass,s*.266,.05,.065,.117)
     rod(shin,p.primary,[s*.39,.044,0],[s*.532,-.529,.055],.112,.009,6)
     facet(shin,steel,[s*.38,.059,.066],[s*.532,-.529,.056],.056,.034)
+    port(shin,s*.39,.034,.081,.082,p.gold,steel)
   }
 }
 
@@ -168,10 +233,21 @@ function machineLeg(r,p,i,s) {
     [[-.401,.102,.11],[-.193,.119,.142],[-.044,.139,.15],[.032,.093,.104]],8)
   facet(leg,frame ? p.primary : steel,[0,.02,.142],[s*.018,-.341,.143],.11,.034)
   band(leg,p.gold,-.36,.129,.124,.057)
-  loft(leg,charcoal,[[-.511,.153,.224,0,.074],[-.451,.156,.209,0,.065],[-.369,.123,.173,0,.028]],8)
-  band(leg,p.gold,-.492,.159,.224,.038,0,.076)
+  tube(leg,charcoal,[[s*.091,.016,-.042],[s*.159,-.109,-.079],[s*.144,-.298,-.091],[s*.068,-.373,-.03]],.022)
+  port(leg,s*.014,-.036,.147,.083,p.gold,frame ? p.gem : steel)
+  if(!frame){
+    loft(thigh,p.primary,[[-.305,.094,.109],[-.158,.119,.142],[-.072,.106,.129]],8)
+    band(thigh,p.dark,-.273,.113,.132,.044)
+    for(let j=0;j<3;j++)box(thigh,charcoal,0,-.129-.04*j,.136,.109,.02,.018)
+  }
+  const shoe=fit(r.feet[i],1,a.leg)
+  loft(shoe,charcoal,[[-.113,.161,.224,0,.074],[-.05,.156,.209,0,.065],[.052,.123,.173,0,.028]],8)
+  band(shoe,frame ? p.gold : steel,-.089,.163,.226,.041,0,.076)
+  port(shoe,s*.138,.016,.003,.069,brass,charcoal).rotation.y=s*Math.PI/2
   for(let j=-1;j<=1;j++){
-    box(leg,frame ? p.primary : steel,j*.086,-.415,.206,.078,.106,.14).rotation.x=.31
+    const toe=group(shoe,j*.094,0,.188-.026*Math.abs(j))
+    loft(toe,frame ? p.gold : steel,[[-.09,.054,.121],[-.052,.054,.116],[.061,.045,.076,0,-.042]],6)
+    box(toe,frame ? p.primary : charcoal,0,-.039,.101,.071,.022,.021)
   }
 }
 
@@ -182,18 +258,35 @@ export function robot(r,p) {
   if(frame){
     loft(body,p.primary,[[.099,.226,.243],[.204,.346,.294],[.371,.406,.342],
       [.519,.389,.327],[.684,.287,.227],[.74,.148,.147]],14)
-    clasp(body,p.gold,0x497cae,0,.449,.344,.171)
-    clasp(body,0x468aff,p.gem,0,.449,.403,.108)
-    facet(body,p.light,[0,.513,.444],[0,.296,.444],.069,.059)
+    clasp(body,0x775033,0x274389,0,.449,.339,.179)
+    port(body,0,.449,.384,.139,p.gold,p.gem)
+    clasp(body,0x468aff,p.gem,0,.449,.427,.091)
+    for(let j=0;j<8;j++){
+      const x=Math.sin(j*tau/8),y=Math.cos(j*tau/8)
+      facet(body,p.gold,[x*.114,.449+y*.114,.446],[x*.227,.449+y*.227,.303],.051,.029)
+    }
     band(body,p.gold,.711,.264,.202,.034)
+    const motor=port(body,0,.413,-.377,.213,p.gold,0x26416d)
+    motor.rotation.y=Math.PI
+    for(let j=0;j<8;j++){
+      const vane=group(motor)
+      vane.rotation.z=j*tau/8
+      facet(vane,steel,[0,.101,.174],[.35,.631,.242],.131,.109)
+    }
+    clasp(motor,p.gold,p.gem,0,0,.287,.237)
     for(const s of sides){
-      for(let j=0;j<4;j++)facet(body,p.gold,[s*.12,.331-.047*j,.314-j*.013],[s*(.302-.012*j),.558-.062*j,.186],.036,.024,[s*.4,.1,1])
-      facet(body,p.dark,[s*.019,.325,.36],[s*.065,.01,.287],.061,.045)
+      for(let j=0;j<4;j++)facet(body,p.gold,[s*.119,.367-.044*j,.343-j*.013],[s*(.329-.012*j),.573-.062*j,.211],.036,.024,[s*.4,.1,1])
+      facet(body,0x23356b,[s*.019,.325,.36],[s*.065,.01,.287],.076,.045)
+      rod(body,p.gold,[s*.13,.336,.323],[s*.062,.008,.288],.012)
+      tube(body,p.gold,[[s*.145,.624,-.11],[s*.242,.799,-.15],[s*.223,.893,-.198]],.019)
+      for(let j=0;j<4;j++)facet(body,p.gold,[s*(.178+.018*j),.659+.047*j,-.139],[s*(.312-.005*j),.749+.054*j,-.138],.035,.026)
     }
   }else{
     loft(body,p.primary,[[.103,.214,.27],[.307,.399,.321],[.524,.421,.314],[.555,.427,.307]],10)
     band(body,steel,.552,.432,.319,.036)
     box(body,0x8e362c,0,.343,.31,.451,.244,.034)
+    box(body,p.dark,0,.35,-.311,.344,.241,.059)
+    for(let j=0;j<4;j++)box(body,steel,0,.269+j*.053,-.343,.298,.027,.041).rotation.x=.31
     for(const x of [-.193,.193])for(const h of [.252,.434])rod(body,p.gold,[x,h,.319],[x,h,.349],.016)
     for(let i=0;i<5;i++){
       const x=.076*(i-2)
@@ -201,6 +294,14 @@ export function robot(r,p) {
     }
     loft(body,leather,[[.48,.184,.154],[.701,.169,.103],[.829,.071,.052]])
     for(const s of sides){
+      const exhaust=group(body,s*.326,.451,-.225)
+      exhaust.rotation.z=-s*.28
+      loft(exhaust,p.dark,[[0,.077,.077],[.182,.071,.071],[.305,.059,.059]],8)
+      for(const y of [.112,.231])band(exhaust,brass,y,.084,.084,.037)
+      port(exhaust,0,.303,0,.083,steel,p.gem).rotation.x=-Math.PI/2
+      tube(body,charcoal,[[s*.324,.448,-.231],[s*.468,.291,-.208],[s*.392,.088,-.084],[s*.168,.024,-.031]],.041)
+      for(let j=0;j<3;j++)box(body,p.dark,s*.301,.435-.051*j,.213,.117,.029,.042).rotation.y=s*.708
+      for(const h of [.274,.486])rod(body,brass,[s*.25,h,.197],[s*.259,h,.27],.017,.022,6)
       tube(body,brass,[[s*.132,.54,.074],[s*.112,.732,.089],[s*.136,.723,-.038],[s*.144,.591,-.093]],.022)
       rod(body,p.dark,[s*.126,.693,0],[s*.223,.568,.195],.057,.045)
       rod(body,charcoal,[s*.178,.509,.186],[s*.216,.654,.201],.021)
@@ -215,8 +316,9 @@ export function robot(r,p) {
       band(shoulder,p.gold,.001,.217,.213,.043)
       band(shoulder,p.dark,-.056,.209,.21,.056)
       facet(shoulder,p.gold,[0,.175,.092],[s*.126,-.094,.184],.059,.026)
+      port(shoulder,0,.026,.198,.071,p.gold,0x274389)
     }else{
-      clasp(shoulder,p.dark,brass,0,-.024,.031,.117)
+      port(shoulder,0,-.024,.068,.123,brass,steel)
       tube(shoulder,charcoal,[[s*.061,0,0],[s*.143,-.094,-.023],[s*.129,-.215,0],[s*.05,-.263,0]],.021)
     }
     hydraulic(shoulder,0,-.063,0,-.275)
@@ -243,14 +345,45 @@ function rider(back) {
 }
 
 function paw(node,p) {
-  const monster=p.hero===34, fur=p.hero===62 ? 0x393442 : p.skin
-  const base=monster ? p.primary : fur
-  loft(node,base,[[.005,.108,.127,0,.053],[.054,.125,.151,0,.058],
+  const monster=p.hero===34, wolf=p.hero===62
+  const base=monster ? p.dark : wolf ? 0x393442 : 0x51413c
+  loft(node,base,[[0,.108,.127,0,.053],[.054,.125,.151,0,.058],
     [.104,.108,.099,0,.008],[.162,.069,.079]],10)
   for(let j=-1;j<=1;j++){
     const x=j*.076,z=.172-.022*Math.abs(j)
-    loft(node,base,[[.004,.046,.051,x,z],[.055,.052,.072,x,z],[.093,.029,.041,x,z-.01]],7)
-    rod(node,monster ? p.gold : 0xe2cfad,[x,.055,z+.039],[x*1.25,.009,z+.139],.03,.002,5)
+    loft(node,base,[[0,.046,.051,x,z],[.055,.052,.072,x,z],[.093,.029,.041,x,z-.01]],7)
+    const nail=monster ? p.gold : wolf ? 0xd5c8b0 : 0xb1a18a
+    loft(node,nail,[[.005,.002,.003,x*1.28,z+.146],[.061,.028,.043,x*1.14,z+.092],
+      [.081,.035,.036,x,z+.045],[.093,.012,.014,x,z+.024]],7)
+    facet(node,monster ? p.primary : p.skin,[x,.113,z-.046],[x,.065,z+.059],.035,.019,[0,1,.23])
+  }
+}
+
+function wolfMantle(r,p){
+  const g=r.back
+  // The arch shares its mantle joint with the three lower tanks.
+  const arch=group(g,0,.515,-.219)
+  for(const [z,c] of [[-.039,0x638327],[.005,p.gem]]){
+    tube(arch,c,[[-.327,-.024,z],[-.18,.061,z],[0,.095,z],[.18,.061,z],[.327,-.024,z]],.05,8)
+  }
+  for(const x of [-.188,0,.188]){
+    const brace=group(arch,x,x===0 ? .093 : .056,0)
+    brace.rotation.z=Math.PI/2-Math.sign(x)*.39
+    band(brace,0x966d4a,0,.068,.089,.047,0,-.016)
+  }
+  for(const s of sides){
+    const vessel=group(g,s*.268,.349,-.218)
+    vessel.rotation.z=-s*.344
+    loft(vessel,p.gem,[[-.141,.08,.08],[.113,.079,.079],[.157,.061,.061]],10)
+    for(const y of [-.127,.091,.152])band(vessel,0x9e764d,y,.096,.096,.036)
+    tube(vessel,p.gem,[[s*.04,-.12,0],[s*.141,-.164,.039],[s*.152,-.259,.137],[s*.074,-.304,.304],[-s*.039,-.325,.361]],.019)
+    rod(vessel,brass,[s*.066,-.306,.307],[s*.014,-.318,.344],.036,.033)
+    for(let j=0;j<6;j++){
+      const y=.445-.054*j,x=.114+.033*j
+      const tip=[s*(x+.23),y+.094-.041*j,-.186+.044*j]
+      facet(g,j%2?p.primary:p.dark,[s*x,y-.121,.198],tip,.131,.096,[s*.61,.45,.62])
+      facet(g,0x645c70,[s*(x+.069),y-.033,.191],tip,.042,.036,[s*.51,.42,.74])
+    }
   }
 }
 
@@ -265,11 +398,22 @@ export function beast(r,p) {
   ball(body,belly,0,.316,.068,.187,yeti ? .401 : .301,.132)
   if(yeti){
     rider(r.back)
+    for(let i=0;i<3;i++){
+      const y=.596-i*.166
+      for(let j=-2;j<=2;j++)facet(body,(i+j)%2 ? fur : 0x627c40,
+        [j*.049,y,-.147],[j*.079+.023*Math.cos(i+j),y-.26+.037*Math.sin(i+j*3),-.213+.021*Math.abs(j)],
+        .063,.048,[j*.21,.11,-1])
+    }
     for(const s of sides){
       const armJoint=group(r.body,s*.271,.315,-.094)
       rod(armJoint,fur,[0,0,0],[s*.284,-.174,-.119],.126,.111)
       rod(armJoint,belly,[s*.284,-.174,-.119],[s*.367,-.367,.056],.105,.089)
       ball(armJoint,0x423a3c,s*.37,-.383,.076,.093,.121,.09)
+      for(let j=-1;j<=1;j++){
+        const x=s*.37+j*.052
+        rod(armJoint,0x423a3c,[x,-.372,.12],[x,-.457,.177],.037,.028,6)
+        rod(armJoint,0xbeb489,[x,-.457,.177],[x,-.509,.223],.031,.002,6)
+      }
       pelt(armJoint,fur,belly)
     }
     tube(body,leather,[[-.16,.021,.074],[-.092,.189,.196],[.041,.376,.193],[.191,.53,.099]],.011)
@@ -279,10 +423,18 @@ export function beast(r,p) {
     }
   }
   if(wolf){
+    wolfMantle(r,p)
+    for(const s of sides){
+      tube(body,leather,[[s*.166,.588,-.078],[s*.133,.399,-.149],[s*.071,.237,-.163],[s*.019,.073,-.147]],.026)
+      facet(body,0x544450,[s*.199,.565,-.077],[s*.077,.153,-.161],.064,.052,[s*.419,0,-1])
+      port(body,s*.084,.259,-.188,.028,brass,charcoal).rotation.y=Math.PI
+    }
     pelt(group(body,0,.626,-.06),0x342f3d,0x515269,.186)
     for(const s of sides)for(let j=0;j<3;j++){
-      facet(body,j===0 ? p.skin : belly,[s*.16,.56-.055*j,.104],
-        [s*.017,.388-.072*j,.201],.042,.03)
+      facet(body,j===0 ? p.skin : belly,[s*.161,.56-.055*j,.104],
+        [s*.009,.382-.072*j,.218],.044,.045)
+      facet(body,j%2 ? p.primary : 0x534752,[s*.119,.469-.061*j,.17],
+        [s*.204,.29-.069*j,.111],.048,.053,[s*.55,.169,.87])
     }
     band(body,leather,.072,.172,.156,.075)
     buckle(body,brass,0,.074,.172)
@@ -311,14 +463,26 @@ export function beast(r,p) {
     loft(forearm,p.skin,[[-.267,.047,.061],[-.126,.091,.089],[-.056,.098,.093],[.028,.061,.069]],9)
     if(beetle){
       ball(shoulder,p.primary,0,0,0,.091,.118,.119)
+      facet(shoulder,p.gold,[s*.022,.048,.119],[s*.139,-.168,.044],.081,.04)
+      facet(shoulder,p.gem,[s*.034,.016,.142],[s*.111,-.116,.092],.043,.029)
       band(shoulder,p.gold,-.061,.102,.109,.049)
       band(forearm,p.gold,-.17,.092,.092,.046)
     }else{
       pelt(shoulder,fur,wolf ? 0x5d5362 : belly,.198)
       pelt(group(forearm,0,-.014,-.019),wolf ? p.skin : fur,fur,.204)
       if(wolf){
-        band(forearm,p.gold,-.161,.096,.103,.061)
+        loft(forearm,0x54464a,[[-.23,.082,.084],[-.141,.098,.107],[-.066,.116,.118]],8)
+        band(forearm,brass,-.104,.121,.128,.029)
         band(forearm,p.gold,-.222,.078,.077,.029)
+        facet(forearm,brass,[0,-.024,.133],[0,-.248,.094],.092,.036)
+        facet(forearm,0x514858,[0,-.053,.151],[0,-.226,.112],.071,.035)
+        facet(forearm,p.gem,[0,-.074,.183],[0,-.183,.15],.014,.009)
+        for(let j=0;j<3;j++)facet(forearm,0x685968,[s*.068,-.189+.045*j,.07],
+          [s*(.157+.018*j),-.082+.054*j,.015],.037,.024)
+      }else if(yeti){
+        band(shoulder,leather,-.033,.139,.137,.051)
+        tube(forearm,0x5b4940,[[-.034,-.059,.081],[.006,-.124,.095],[.011,-.19,.075]],.009)
+        for(let j=0;j<3;j++)rod(forearm,leather,[-.041,-.063-.04*j,.088],[.019,-.091-.04*j,.087],.008)
       }
     }
     ball(hand,wolf ? fur : p.dark,0,0,0,.076,.078,.073)
@@ -333,10 +497,12 @@ export function beast(r,p) {
     if(beetle){
       band(shin,p.gold,-.092,.081,.098,.052)
       band(shin,p.gold,-.341,.075,.106,.057)
+      facet(shin,p.gold,[0,.031,.093],[s*.012,-.291,.083],.092,.055)
+      facet(shin,p.gem,[0,-.014,.128],[s*.012,-.21,.114],.047,.037)
     }else{
       pelt(group(thigh,0,-.071,0),fur,p.skin,.273)
       pelt(group(shin,0,-.117,-.058),fur,p.skin,.228)
     }
-    paw(group(shin,0,-.525,0),p)
+    paw(group(fit(r.feet[i],k,leg),0,-.113,0),p)
   }
 }
