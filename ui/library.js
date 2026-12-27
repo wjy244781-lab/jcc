@@ -1,7 +1,7 @@
 import {augmentBadge} from './spire.js'
 import {chapters} from '../game/handbook.js'
 import {openModel} from './showcase.js'
-import { HEROES, TRAITS, ITEMS, heirloom, marketBonusRule, AUGMENTS, OLD_AUGMENTS, grades, MUTATIONS, starHp, starPower, skillText, synergies } from '../game/content.js'
+import { HEROES, TRAITS, ITEMS, heirloom, marketBonusRule, AUGMENTS, OLD_AUGMENTS, grades, MUTATIONS, starHp, starPower, skillText, mythicRule, synergies } from '../game/content.js'
 import { equipmentRail, mountEquipment } from './equipment.js'
 import { ENCOUNTERS, POOL_SIZES, ROUND_DAMAGE, ROUND_LIMIT, odds, xpNeed } from '../game/match.js'
 import { portrait, itemIcon, traitIcon, rarity, fullArt, escapeHTML } from './art.js'
@@ -222,7 +222,7 @@ function planCards(expanded) {
       </article>`).join('')}</div>`
 }
 
-const damageRule=`玩家对战或挑战野怪落败固定扣 ${ROUND_DAMAGE} 点生命，胜方不扣，平局双方各扣 ${ROUND_DAMAGE} 点。阶段和敌方幸存棋子数不影响扣血。回血和濒死保护另行结算。`
+const damageRule=`常规结算时，玩家对战或挑战野怪落败扣 ${ROUND_DAMAGE} 点生命，胜方不扣，平局双方各扣 ${ROUND_DAMAGE} 点。阶段和敌方幸存棋子数不影响扣血。三星沃里克的直伤、回血和濒死保护另行结算。`
 const guide = [
   ['01', '组建队伍', '右键点击棋盘可指挥小小英雄移动，手机上轻触空地。拖动棋子可预览其攻击范围。点击商店中的棋子购买，拖动或依次点击棋子与目标格上阵、换位。等级决定上阵人数。近战挡在前排，远程放在后排。', '商店共享卡池。凑齐三名同星同名棋子就会自动升星，最高三星。能立即合成时，备战席已满也能购买。'],
   ['02', '羁绊与装备', '同名棋子只计一次。外交官只在恰好一人或四人时激活，组队羁绊需要选中同名强化并同时上阵两人。双形战士的技能随前两排、后两排站位切换。试验品要站在高亮试验格上才能共享加成。', '点图鉴棋子卡右上角的「＋」可标记招募目标。先点装备，再点棋子穿戴。两件散件自动合成一件成装，每人最多装备三件。开局获得金制装备拆卸器。备战和战斗时都能免费拆装。点棋子逐件卸下，或用金制拆卸器一键全部卸下，次数不限。'],
@@ -244,6 +244,7 @@ function shopTable(stage) {
 }
 
 const localRules=[
+  {title:'三星五费与六费绝技',chapters:[1,2],text:[53,60,61,62].map(id=>HEROES[id].name+' · '+mythicRule(HEROES[id])).join('\n')},
   {title:'回合扣血',chapters:[1],text:damageRule},
   {title:heirloom.name,chapters:[5],text:heirloom.desc},
   {title:'炼金男爵 · 黑市收菜',chapters:[2,5,8],text:marketBonusRule},

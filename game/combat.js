@@ -1,4 +1,4 @@
-import { HEROES, ITEMS, AUGMENTS, MUTATIONS, starHp, starPower } from './content.js'
+import { HEROES, ITEMS, AUGMENTS, MUTATIONS, starHp, starPower, mythicDamage, melHeal, wolfDamage } from './content.js'
 
 import { prepareTraits, TraitRules } from './traits.js'
 import { setupSkill, setupSkills, useSkill, skillAttack, skillTick, skillDeath, skillHit } from './spells.js'
@@ -628,8 +628,22 @@ class Battle {
     a.casts++
     a.mana=0
     const e=this.event('cast',a,b,0,false,true)
+    // Keep the original target cells even if the native skill moves or kills a target.
+    const wave=a.champion && a.star===3 && !a.clone && (!a.summon || a.heirloom) && mythicDamage[a.hero.cost]
+    const targets=wave && this.teams[1-a.side].filter(t=>living(t) && !(t.absentUntil>this.tick))
+    if (wave && e) e.mythic=targets.map(t=>t.pos)
     if (!a.champion) a.summonCast?.(a,b)
     else useSkill(this,a,b,e)
+    if (wave) {
+      for (const t of targets) this.damage(a,t,wave,'true','spell',e)
+      const result=this.season[a.side]
+      if (a.id===60) {
+        this.victor=a.side
+        result.victoryTick=this.tick
+      }
+      if (a.id===61) result.melHeal=(result.melHeal??0)+melHeal
+      if (a.id===62) result.wolfDamage=(result.wolfDamage??0)+wolfDamage
+    }
     this.traits.cast(a,b,cost)
     for(const effects of this.modifiers)effects.cast?.(a,b,cost)
     if (e && e.origin!==a.pos) e.landing=a.pos
@@ -721,7 +735,7 @@ class Battle {
     if (a.bolts) b=enemies[Math.floor(this.random()*enemies.length)]
     a.target=b
     const ready=!a.noMana && a.mana>=a.maxMana && !a.manaLock && !(a.counter && a.id===25)
-    const ranged=a.traitDashUntil>this.tick || a.bolts
+    const ranged=a.traitDashUntil>this.tick || a.bolts || (ready && a.star===3 && a.hero.cost===6 && !a.summon)
     const reach=ranged?99:ready?Math.min(a.castReach??99,a.reach):a.reach
     if (a.runner && !ready) {
       const path=neighbors[a.side][a.pos].filter(i=>!this.occupied[i] && i!==a.previous)
@@ -749,6 +763,17 @@ class Battle {
 
   run() {
     const order = this.order = [...this.units]
+    const openingViktor=u=>u.champion && u.id===60 && u.star===3 && !u.summon && living(u) && !u.absentUntil
+    // A player can sell their entire board. Viktor casts at the arena even
+    // when there is no opposing actor to lock onto.
+    if (!this.survivors.every(Boolean)) {
+      const opener=order.find(openingViktor)
+      if(opener){
+        this.tick++
+        this.cast(opener,opener)
+        this.frame()
+      }
+    }
     while (this.survivors.every(Boolean) && this.tick < maxTicks) {
       this.tick++
       // At 30 seconds, ramp damage and suppress healing for up to 15 more.
@@ -757,15 +782,25 @@ class Battle {
       this.traits.tick()
       for(const effects of this.modifiers)effects.tick?.()
       this.shuffle(order)
+      // A seeded tie break if both sides open with a three-star Viktor.
+      if (this.tick===1) {
+        const opener=order.find(openingViktor)
+        if (opener) {
+          this.cast(opener,this.enemies(opener)[0]??opener)
+          this.frame()
+          break
+        }
+      }
       for (const u of order) if (living(u)) this.periodic(u)
-      for (const u of order) if (living(u) && this.survivors[1-u.side]) this.act(u)
+      for (const u of order) if (this.victor==null && living(u) && this.survivors[1-u.side]) this.act(u)
       this.changeGear()
       this.frame()
+      if(this.victor!=null)break
     }
     const [a,b] = this.survivors
-    const winner = a && !b ? 0 : b && !a ? 1 : -1
+    const winner = this.victor ?? (a && !b ? 0 : b && !a ? 1 : -1)
     // A summoned fighter can win combat, but never adds player damage.
-    const survivors=this.teams.map(team=>team.filter(u=>living(u)&&!u.summon).length)
+    const survivors=this.teams.map(team=>team.filter(u=>living(u)&&!u.summon&&!(u.absentUntil>this.tick)).length)
     return {winner, survivors, duration:this.tick/ticksPerSec,
       frames:this.frames, stats:this.stats, season:this.traits.result()}
   }

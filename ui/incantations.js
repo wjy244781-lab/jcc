@@ -47,6 +47,11 @@ export function spellStyle(id,{back=false,enhanced=false,castNo=1,variant=varian
 export function castCue(f,e,ordinal) {
   const u=f.units[e.from], v=f.units[e.to]
   const style=spellStyle(u.id,{...e,castNo:e.castNo||ordinal,back:u.back,sion:u.name==='赛恩'})
+  if(e.mythic){
+    style.life=style.cost===6?3:2.3
+    style.mythic=e.mythic
+    style.side=u.side
+  }
   const start=f.t-style.life*.30
   const a=e.origin??u.pos,b=e.target??v.pos
   const cells=new Set(e.targets||[])

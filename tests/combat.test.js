@@ -194,7 +194,13 @@ test('混合阵容回放不重叠，伤害、治疗、死亡、幸存和胜负�
     }
     const all=[0,1].map(side=>r.frames.at(-1).units.filter(u=>u.side===side && u.hp>0))
     assert.deepEqual(r.survivors,all.map(team=>team.filter(u=>!u.summon).length))
-    if (r.winner!==-1) assert.ok(all[r.winner].length>0 && all[1-r.winner].length===0)
+    const victory=r.season.findIndex(s=>s.victoryTick!=null)
+    if(victory>=0) {
+      assert.equal(r.winner,victory)
+      const last=r.frames.at(-1)
+      assert.ok(last.events.some(e=>e.type==='cast' && e.mythic && last.units[e.from].id===60 &&
+        last.units[e.from].star===3 && last.units[e.from].side===victory))
+    }else if (r.winner!==-1) assert.ok(all[r.winner].length>0 && all[1-r.winner].length===0)
   }
 })
 

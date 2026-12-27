@@ -53,9 +53,12 @@ function play(index, difficulty) {
       try { prepareBotForSimulation(g,p) } finally { g.difficulty = difficulty }
       check(g)
       assert.equal(act(g,'start'),null)
-      for(const {winner,ghost,damageA,damageB} of g.battle.results) {
-        assert.equal(damageA,winner===0?0:4)
-        assert.equal(damageB,ghost||g.pve||winner===1?0:4)
+      for(const {a,b,winner,ghost,damageA,damageB} of g.battle.results) {
+        const wolfHits=id=>ghost||g.pve ? 0 : g.battle.outcomes[id].stats
+          .filter(u=>u.id===62 && u.star===3 && !u.summon)
+          .reduce((hits,u)=>hits+u.casts,0)
+        assert.equal(damageA,(winner===0?0:4)+20*wolfHits(b))
+        assert.equal(damageB,(ghost||g.pve||winner===1?0:4)+20*wolfHits(a))
       }
       check(g)
       assert.equal(act(g,'next'),null)

@@ -66,13 +66,27 @@ export function synergies(player) {
   })).sort((a,b)=>b.level-a.level || b.count-a.count || a.id-b.id)
 }
 
+export const mythicDamage = {5:9999, 6:99999}
+export const melHeal = 10000
+export const wolfDamage = 20
+export function mythicRule(unit) {
+  if(unit.id===60)return `三星绝技　开场能量全满，立即施放混乱风暴。击飞全场敌人并造成 ${mythicDamage[6]} 点基础真实伤害，直接赢得整局比赛。`
+  const special = {
+    61:`每次施法为己方小小英雄回复 ${melHeal} 点生命，可突破上限。`,
+    62:`每次施法额外对交战中的敌方小小英雄造成 ${wolfDamage} 点伤害，野怪和镜像除外。`
+  }
+  return `三星绝技　${unit.cost===6?'开场满法力。':''}施法时对全场敌人追加 ${mythicDamage[unit.cost]} 点基础真实伤害。${special[unit.id]??''}`
+}
+
 export function skillText(unit, rank=1, boardIndex) {
   if (rank === 4 && unit.fourStar) return unit.fourStar
+  if (unit.id===60 && rank===3) return mythicRule(unit)
   const form = unit.back && boardIndex >= 14 && boardIndex < 28 ? unit.back : unit
-  return form.desc.replace(/\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?){2,3}/g, numbers => {
+  const text = form.desc.replace(/\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?){2,3}/g, numbers => {
     const levels = numbers.split('/')
     return levels[rank-1] ?? levels.at(-1)
   })
+  return rank===3 && mythicDamage[unit.cost] ? text+'\n'+mythicRule(unit) : text
 }
 
 export const ITEMS = index(seasonItems)

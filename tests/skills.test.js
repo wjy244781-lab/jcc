@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fight} from '../game/combat.js'
-import {AUGMENTS,HEROES,ITEMS} from '../game/content.js'
+import {AUGMENTS,HEROES,ITEMS,heirloom} from '../game/content.js'
 
 function player(entries,augments=[]) {
   const board=Array(28).fill(null)
@@ -179,8 +179,10 @@ test('兰博横排空弹按枚返蓝，剩下一名敌人时集中五弹',()=>{
 })
 
 test('玛尔扎哈传送门击杀后，五层感染能随死亡转移至非横排目标',()=>{
-  const r=fight(single(57,mana,3),player([[3,4],[21,18,3,hp]]),38)
+  // Enough health to observe the infection after the 9999 true damage wave.
+  const r=fight(single(57,mana,3),player([[3,4],[21,18,3,Array(3).fill(heirloom.id)]]),38)
   assert.equal(r.frames[1].units[1].hp,0)
+  assert.ok(r.frames[1].units[2].hp>0)
   assert.ok(r.frames[1].units[2].burn)
   const tick=r.frames.find(f=>f.t===1).events.find(e=>e.from===0 && e.to===2 && e.magic)
   assert.equal(tick.amount,Math.round(5*400*100/(100+HEROES[18].armor)))

@@ -6,6 +6,7 @@ import { headHeight,overheadItems,gauge,division } from './nameplate.js'
 import { walks,walkPose } from './stride.js'
 
 import { castCue, spellStyle } from './incantations.js'
+import { finishers } from './mythic.js'
 import { drawSpell, drawProc } from './spell-fx.js'
 
 const tau = Math.PI*2
@@ -51,6 +52,7 @@ export function compile(frames) {
         const n=(ordinals.get(e.from)||0)+1
         ordinals.set(e.from,n)
         cues.push(castCue(f,e,n))
+        if(e.mythic)cues.push({...args,type:'thunder',start:f.t,life:0})
       }else if (e.type === 'attack') {
         const windup=e.proc ? .185 : .145
         cues.push({...args,type:'strike',proc:e.proc,attackNo:e.attackNo,targets:e.targets,start:f.t-windup,life:windup+(e.proc?.275:.16),windup})
@@ -287,6 +289,7 @@ function teleport(under,over,point,d,p){
 function placeLabels(cues,points,d,width,height) {
   const reserved=[]
   for (const e of cues) {
+    if(e.mythic)continue // The full-screen title already names this skill.
     const skill=e.type==='cast'||e.type==='portal'
     if (!skill && (!e.amount || (e.type==='heal' && e.amount<12))) continue
     const damage=e.type==='hit', shield=e.type==='shield'
@@ -392,6 +395,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   layer.className='combat-3d'
   root.insertBefore(layer,roster)
   el.replaceChildren(root)
+  const epic=finishers(root,battle)
   miniatures.attach(layer)
 
   let width,height,d,points,marginX,marginY
@@ -399,6 +403,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   let padX=0,padY=0
   let index=frames[startTick]?startTick:0
   let clock=frames[index].t, multiplier=rate(speed), last=null, applied=-1
+  if(!index && motion)clock=Math.min(clock,cues.find(e=>e.mythic)?.start??0)
   let paused=false, closed=false, ended=false, raf=0, lastTick=-1, audioAt=-1
   let salvoTime=null
   const active=[]
@@ -416,8 +421,9 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       if(e.type==='strike'||e.type==='cast') {
         views[e.from].lastAct=e.start
         views[e.from].motion=e
-        if (e.type==='cast') chime='cast'
+        if (e.type==='cast' && chime!=='thunder') chime='cast'
       }
+      if(e.type==='thunder')chime='thunder'
       active.push(e)
     }
     if(!silent && chime && (audioAt<0 || now-audioAt>=85)) {
@@ -537,6 +543,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       miniatures.draw(models)
     }
     applied=index
+    epic.draw(active,clock,motion,miniatures.renderer?1:.66)
     if(motion){
       let casts=0
       for(const e of active)if(e.type==='cast')casts++
@@ -581,6 +588,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     d=Math.max(2,Math.round(Math.min(height/8*.89,width/7.5*.679)/2)*2)
     root.style.setProperty('--piece',d+'px')
     points=Array.from({length:56},(_,i)=>boardPoint(i,width,height))
+    epic.resize(points)
     // The stone bench shares the fighter canvas, but never the combat roster.
     reserveModels.length=0
     if(reserves.length){
@@ -635,11 +643,12 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       else raf=requestAnimationFrame(advance)
       return
     }
-    clock+=dt*multiplier
+    const cinematic=motion&&active.some(e=>e.mythic)
+    clock+=dt*(cinematic?Math.min(multiplier,1.5):multiplier)
     while(index+1<frames.length && frames[index+1].t<=clock) index++
     effects(now)
     draw()
-    const t=Math.min(end,clock)
+    const t=Math.max(0,Math.min(end,clock))
     if(t-lastTick>=.095 || (t===end && lastTick!==end)) {
       onTick?.(t,frames[index].units)
       lastTick=t
@@ -675,7 +684,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       placeLabels(cues,points,d,width,height)
       effects(performance.now(),true)
       draw(true)
-      onTick?.(clock,frames[index].units)
+      onTick?.(Math.max(0,clock),frames[index].units)
     },
     pause(value) {
       if(closed || ended || paused===Boolean(value)) return
@@ -705,6 +714,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       cancelAnimationFrame(raf)
       observer.disconnect()
       miniatures.clear()
+      epic.destroy()
       root.remove()
     }
   }

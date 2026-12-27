@@ -71,6 +71,7 @@ function burst(c,b,p,size,color){
 // when the report is accepted, so replaying the last salvo is safe.
 export function lifeVolley(g,hares,field){
   const b=g.battle
+  if(b.outcomes?.some(o=>o?.season?.victoryTick!=null))return
   const results=previewHealth(g)
   const arena=field.closest('.arena')
   const strikes=[]
@@ -83,7 +84,14 @@ export function lifeVolley(g,hares,field){
     const rank=arena.querySelector('.rank[data-i="'+p.id+'"]')
     const restored=hp-(saved?1:Math.max(0,p.hp-amount))
     if(!amount){
-      if(restored>0)heals.push({hare,rank,hp})
+      if(restored>0){
+        const label=document.createElement('strong')
+        label.className='life-loss recovered'
+        label.textContent='+'+restored
+        label.hidden=true
+        arena.append(label)
+        heals.push({hare,rank,hp,label})
+      }
       continue
     }
     const units=b.frames.at(-1).units.filter(u=>u.hp>0&&u.side!==side&&!u.summon)
@@ -142,7 +150,16 @@ export function lifeVolley(g,hares,field){
   }
   function paint(p){
     c.clearRect(0,0,width,height)
-    if(p>=.51)for(const s of heals.splice(0))displayHealth(s)
+    if(p>=.51)for(const s of heals){
+      if(s.label.hidden)displayHealth(s)
+      const target=point(s.hare.position),age=clamp((p-.51)/.49)
+      burst(c,target,age,size,'#89ffd2')
+      s.label.hidden=false
+      s.label.style.left=target.x+'px'
+      s.label.style.top=Math.max(height*.14,target.y-size*(1.32+age*.8))+'px'
+      s.label.style.transform='translate(-50%,-50%)'
+      s.label.style.opacity=Math.min(1,(1-age)*3)
+    }
     for(const s of strikes){
       const target=point(s.hare.position)
       const color=s.side?'#43ffed':'#ff684e'
@@ -173,7 +190,7 @@ export function lifeVolley(g,hares,field){
     update(p,skip){
       if(skip){
         progress=1
-        for(const s of heals.splice(0))displayHealth(s)
+        for(const s of heals){displayHealth(s);s.label.hidden=true}
         for(const s of strikes){
           if(!s.impacted)impact(s,true)
           s.label.hidden=true
@@ -195,7 +212,7 @@ export function lifeVolley(g,hares,field){
     },
     resize,destroy(){
       canvas.remove()
-      for(const s of strikes)s.label.remove()
+      for(const s of [...strikes,...heals])s.label.remove()
     }
   }
 }

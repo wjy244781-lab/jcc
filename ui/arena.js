@@ -201,7 +201,16 @@ export function forgeConfirm(a,b){
 export function report(b,canReplay,metric='damage',side=0){
   const rows=b.stats.filter(u=>u.side===side).sort((a,b)=>b[metric]-a[metric]),max=Math.max(1,...rows.map(u=>u[metric]))
   const r=b.rewards
+  const specials=[]
+  for(const [i,s] of (b.season??[]).entries()){
+    if(i&&(b.pve||b.ghost))continue
+    const team=i?'对手':'我方'
+    if(s.victoryTick!=null)specials.push(team+'维克托施放混乱风暴，直接夺冠')
+    if(s.melHeal)specials.push(team+'梅尔为小小英雄回复 '+s.melHeal+' 生命')
+    if(s.wolfDamage&&!b.ghost&&!b.pve)specials.push(team+'沃里克对敌方小小英雄额外造成 '+s.wolfDamage+' 点伤害')
+  }
   return `<div class="summary"><span>${b.stage}　${esc(b.name)}</span><span>${b.damage?'我方 −'+b.damage+' 生命':b.pve?'野怪已击败':b.ghost?'镜像已击败':'对手 −'+b.dealt+' 生命'}</span><span>${b.duration.toFixed(1)} 秒</span></div>
+   ${specials.length?'<p class="gold">'+specials.join('　·　')+'</p>':''}
    <div class="report-tabs"><button data-a="side" class="soft">${side?'敌方':'我方'} ⇄</button>${Object.entries({damage:'输出',taken:'承伤',healing:'治疗'}).map(([key,name])=>`<button class="${key===metric?'primary':'soft'}" data-a="metric" data-key="${key}">${name}</button>`).join('')}</div>
    <div class="results">${rows.map(u=>`<div class="score"><div>${portrait(actorId(u))}</div>${esc(u.name||HEROES[u.id].name)}<small>${stars(u.star)}</small><i><b style="width:${u[metric]*100/max}%"></b></i><strong>${Math.round(u[metric])}</strong></div>`).join('')||'<p>未上阵棋子</p>'}</div>
    <div class="reward">${coin}+${r.gold}　经验 +${r.xp}　${r.items.map(gearIcon).join('')}</div>
@@ -210,6 +219,7 @@ export function report(b,canReplay,metric='damage',side=0){
 export function podium(g){
   const h=user.history.find(v=>v.key===g.saveId)
   return `<div class="summary"><strong>${modes[g.difficulty]} · ${g.stage}</strong>${h?`<span>${coin}+${h.gold}</span><span>阅历 +${h.xp}</span><span>弈分 ${h.delta>0?'+':''}${h.delta}</span>`:''}</div>
+    ${g.victorId!=null?'<p class="gold">'+esc(g.players[g.victorId].name)+' 的三星维克托施放混乱风暴，直接夺冠。</p>':''}
     ${g.tiebreak?'<p>已达回合上限，存活弈师按剩余生命、胜场、座位顺序排名。</p>':''}
   <div class="final-ranks">${g.ranking.map(i=>{
     const p=g.players[i]

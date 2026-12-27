@@ -988,7 +988,7 @@ function outcome(g,p,opponent,won,loss,dealt,report,side) {
     for(let i=0;i<4;i++)rewards.items.push(component(g))
     rewards.items.push(itemId('杰作升级'))
   }
-  if(g.encounter.id===10 && p.hp-loss<=40 && !p.melLoot) {
+  if(g.encounter.id===10 && p.hp+(season.melHeal??0)-loss<=40 && !p.melLoot) {
     rewards.gold+=10
     rewards.items.push(pick(g,itemPool('光明装备')))
   }
@@ -1010,8 +1010,9 @@ function duel(g,pair,seed,changes=[],opening=null){
   const team=opening?{...left,board:left.board.map((u,i)=>u&&{...u,items:opening[i]})}:left
   const report=fight(team,right,seed,a===0,changes)
   const {winner}=report
-  const damageA=winner===0 ? 0 : ROUND_DAMAGE
-  const damageB=ghost||g.pve||winner===1 ? 0 : ROUND_DAMAGE
+  const direct=side=>ghost||g.pve ? 0 : report.season[side].wolfDamage??0
+  const damageA=(winner===0 ? 0 : ROUND_DAMAGE)+direct(1)
+  const damageB=(ghost||g.pve||winner===1 ? 0 : ROUND_DAMAGE)+direct(0)
   const home=outcome(g,left,b,winner===0,damageA,damageB,report,0)
   const away=ghost||g.pve?null:outcome(g,right,a,winner===1,damageB,damageA,report,1)
   const result={a,b,winner,damageA,damageB,ghost}
@@ -1091,8 +1092,15 @@ export function previewHealth(g) {
 function settle(g) {
   const active = alive(g)
   const lastHealth = g.players.map(p => p.hp)
+  let champion
   for (const p of active) {
-    const {won, opponent, loss, streak, rewards} = g.battle.outcomes[p.id]
+    const {won, opponent, loss, streak, rewards, season:result} = g.battle.outcomes[p.id]
+    if (result.victoryTick!=null && (!champion || result.victoryTick<champion.tick ||
+      (result.victoryTick===champion.tick && p.id<champion.id))) champion={id:p.id,tick:result.victoryTick}
+    if(result.melHeal) {
+      p.hp+=result.melHeal
+      p.maxHp=Math.max(p.maxHp??100,p.hp)
+    }
     p.hp -= loss
     if(g.encounter.id===10 && p.hp<=40)p.melLoot=true
     p.streak = streak
@@ -1108,7 +1116,6 @@ function settle(g) {
       if (has(p,21) && item<8)armory(p,'基础装备自助餐',shuffle(g,[0,1,2,3,4,5,6,7]).slice(0,4))
       else p.items.push(item)
     }
-    const result = g.battle.outcomes[p.id].season
     for (const id of afterFight(p,result,0,opponent,g.pve,g.stage)) gift(g,p,id)
     for(const id of settleMutation(p,result,g.pve))gift(g,p,id)
     augmentEvent(g,p,'end',tools,g.battle.outcomes[p.id])
@@ -1117,7 +1124,12 @@ function settle(g) {
 
   // Rank simultaneous knockouts by overkill, previous health and then wins.
   // Recycle cards, but retain the final board on the scoreboard.
-  active.sort((a,b) => a.hp - b.hp || lastHealth[a.id] - lastHealth[b.id] || a.wins - b.wins || b.id - a.id)
+  active.sort((a,b) => Number(a.id===champion?.id)-Number(b.id===champion?.id) ||
+    a.hp - b.hp || lastHealth[a.id] - lastHealth[b.id] || a.wins - b.wins || b.id - a.id)
+  if(champion) {
+    g.victorId=champion.id
+    for(const p of active) if(p.id!==champion.id)p.hp=0
+  }
   let rank = active.length
   for (const p of active) {
     if (p.hp > 0) break

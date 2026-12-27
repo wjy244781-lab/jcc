@@ -58,7 +58,7 @@ try{
     p.board[27]=unit(54)
     for(const [i,id] of [5,11,22,12,43,40,44].entries())p.bench[i]=unit(id,i===2?[3,16]:[])
     for(const [i,id] of [62,58,50,30,60,52,56,45].entries()){
-      q.board[[0,2,4,6,21,23,25,27][i]]=unit(id,i%2?[11,20,28]:[35,38],3)
+      q.board[[0,2,4,6,21,23,25,27][i]]=unit(id,i%2?[11,20,28]:[35,38],id>=60?2:3)
     }
     g.enemy=q
     localStorage.setItem(key,JSON.stringify(g))

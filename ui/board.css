@@ -147,6 +147,7 @@
 .companion.running .hare-vital { opacity:.62 }
 .companion.vital-below .hare-vital { bottom:auto;top:3px }
 .life-loss small { color:#8bffd2;font-size:.65em;text-shadow:0 1px 3px #063629;-webkit-text-stroke:.03em #153a2e }
+.life-loss.recovered {color:#b6ffda;text-shadow:0 2px 2px #034735,0 0 .3em #00e992;-webkit-text-stroke:.025em #0d473a}
 .waypoint { width:clamp(35px,4.3vw,86px);aspect-ratio:1;transform:translate(-50%,-50%) scaleY(.55);border:2px solid #9affec;box-shadow:0 0 10px #39eaec,inset 0 0 11px #78fff7;border-radius:50%;z-index:1 }
 .waypoint:before { content:"";position:absolute;inset:27%;transform:rotate(45deg);border:3px solid #b1fff2;box-shadow:0 0 8px #5bfeff }
 .waypoint:after { content:"";position:absolute;inset:44%;transform:rotate(45deg);background:white;box-shadow:0 0 9px 3px #69ffea }

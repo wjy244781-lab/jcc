@@ -95,7 +95,7 @@ export function setupSkill(B,a) {
     }
     case 62: a.stored=0; break
   }
-  a.mana=Math.min(a.maxMana,a.mana)
+  a.mana=a.star===3 && a.hero.cost===6 && !a.summon ? a.maxMana : Math.min(a.maxMana,a.mana)
 }
 
 // Effects which replace an attack return true so that the default physical
@@ -946,6 +946,7 @@ export function useSkill(B,a,b,e) {
       const list=targets()
       if (e) e.target=a.side===0?24:31
       for (const t of list) {mark(e,t); stun(t,sec)}
+      if(a.star===3 && !a.summon) break
       B.after(sec,()=>{
         for (const t of list) magic(t,M(175,700,9999)+t.maxHp*V(.03,.1,1))
       })

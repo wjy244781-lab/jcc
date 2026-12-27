@@ -1,6 +1,7 @@
 import { HEROES } from '../game/content.js'
 import { spellStyle } from './incantations.js'
 import { drawSpell } from './spell-fx.js'
+import { drawFinisher } from './mythic.js'
 import { firingPoint } from './studio.js'
 import { Vector3 } from 'three'
 
@@ -48,7 +49,7 @@ export function trial(view){
     if(current?.id!==id||current.castNo!==no){
       current=spellStyle(id,{back,castNo:no})
       view.style.setProperty('--magic',current.ink)
-      caption.textContent=(HEROES[id].back?(back?'后排 · ':'前排 · '):'')+current.name
+      caption.textContent=(current.cost>=5?'★★★  ':'')+(HEROES[id].back?(back?'后排 · ':'前排 · '):'')+current.name
     }
     const p=(elapsed%2.06)/(1.15+current.life*.44)
     const under=ground(w,h),over=light(w,h)
@@ -72,6 +73,7 @@ export function trial(view){
         b.y=Math.max(h*.14,a.y-d*.109)
       }
       drawSpell(under,over,{...current,p,d,a,b,caster,targets,detail:1,preview:true,seed:id*13+no%4})
+      if(current.cost>=5)drawFinisher(under,{...current,w,h,p,origin:a,targets:[b,...targets],detail:.65})
     }
     return {action:Math.min(1,p/.81),ink:current.ink,paint}
   }
