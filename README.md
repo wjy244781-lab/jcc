@@ -46,7 +46,7 @@
 
 v1.7.0 参照项目内的 63 张全身像细化了人物、机甲和猛兽。选金克丝，点左侧眼睛图标切换面部特写，拖动可查看眼神、发丝和侧脸。切回全身，拖到侧后方能看到三股编辫和弹药腰带，点击「普攻」看她从单手侧扛切换到双手托炮。选盖伦可查看双手举剑，选沃里克可查看鬃毛、化学管路和足爪。角色采用风格化低多边形造型，极近距离能看到发束和衣褶的棱面。
 
-[观看 23 秒实机演示](https://github.com/wjy244781-lab/jcc/releases/download/v1.7.0/Yunhai-1.7.mp4) · [查看建模与动作说明](docs/art-direction.md)
+[查看建模与动作说明](docs/art-direction.md)
 
 ![金克丝的 3D 模型](docs/screens/showcase.webp)
 
@@ -166,6 +166,8 @@ WEBGL=0 npm run test:effects
 ```
 
 运行 `npm run build:web` 可生成静态网站。将 `dist/web/index.html` 和命令最后输出的同名版本目录一起放在网站根目录。先上传资源目录再切换首页，版本目录可长期缓存，首页需重新验证。
+
+本项目只保留当前发布版。确认新首页和资源可用后，清理本地与服务器的旧构建、上传包及回滚文件，同步更新部署校验清单。GitHub 只保留最新的发布包和版本标签，Git 提交历史完整保留。
 
 浏览器测试会打开 dist/Yunhai.html，需要本机安装 Chrome 或 Chromium。可通过 CHROME_PATH 指定浏览器路径，设置 SCREENSHOTS 目录保存测试截图。运行 npm run build 可重新生成内嵌美术、字体、音乐和代码的离线文件。
 
