@@ -96,16 +96,14 @@ try {
   await frame(40)
   await frame(130)
   await click('[data-a=skip]')
-  // Shield/stun indicators can legitimately remain on the last combat
-  // frame. The transient spell circles and floating labels must be gone.
-  assert.equal(await pixels('.ground-fx'),0)
-  assert.equal(await pixels('.numbers'),0)
+  assert.equal(await page.locator('.ground-fx,.numbers,[data-a=next]').count(),0)
+  await click('[data-a=report]')
   await click('[data-a=again]')
   await frame(30)
   await frame(140)
   assert.ok(await pixels('.cast-fx')>100)
   await click('[data-a=skip]')
-  await click('[data-a=next]')
+  assert.equal(await page.locator('.yh-replay').count(),0)
   assert.deepEqual(errors,[])
   console.log('施法预览、变招、实战、暂停、缩放、加速、跳过与重播通过')
 } finally {

@@ -1,4 +1,5 @@
 import { ITEMS,HEROES,TRAITS } from '../game/content.js'
+import { lootIcon } from './loot-icons.js'
 import { specialItemIcon } from './special-items.js'
 // The gallery is numbered by champion, independently of the 3D rig.
 export function portrait(id, className='') {
@@ -106,6 +107,8 @@ export function itemIcon(id,className='') {
   const item=ITEMS[id]
   if (!item) return ''
   if (item.emblem!=null) return crestIcon(item.emblem,'relic',className)
+  const loot = lootIcon(item,className)
+  if (loot) return loot
   const source = item.base ?? item.id
   const slot = item.category==='冠冕' ? source-21 : source
   if (source>45 && item.category!=='冠冕') return specialItemIcon(item,className)

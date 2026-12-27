@@ -1,6 +1,6 @@
 {
   "name": "yunhai-yijing",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "云海弈境 · 单机八人自走棋",
   "type": "module",

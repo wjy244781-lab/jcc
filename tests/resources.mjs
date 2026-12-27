@@ -139,7 +139,7 @@ try{
   assert.deepEqual((await read()).players[0].bench,saved.players[0].bench)
   await click('[data-a=start]')
   await click('[data-a=skip]')
-  await click('[data-a=next]')
+  assert.equal(await page.locator('[data-a=next]').count(),0)
   assert.equal((await read()).stage,'1-3')
   assert.deepEqual(errors,[])
   console.log('已解码 63 张不同头像与 63 张不同全身像，画册、装备分类、强化、突变、手册、手机视口、商店、存档与战斗检查通过。')

@@ -39,13 +39,15 @@ try{
   await page.evaluate(key=>{
     const g=JSON.parse(localStorage.getItem(key))
     const p=g.players[0],q=g.players[1]
-    g.stage='4-3';g.round=19;g.tier=4;g.turn=3
+    for(const [i,hp] of [59,90,78,71,59,51,49,46].entries())g.players[i].hp=hp
+    g.ranking=[1,2,3,0,4,5,6,7]
+    g.stage='4-3';g.round=18;g.tier=4;g.turn=3
     g.pve=false;g.opponent=1;g.pairs=[{a:0,b:1},{a:2,b:3},{a:4,b:5},{a:6,b:7}]
     for(const player of [p,q]){
       player.board.fill(null);player.bench.fill(null);player.season.offers=[]
       player.level=8;player.capacity=8;player.gold=46
     }
-    p.items=[2,5,6,7,19,23];p.augments=[5,119,248];q.augments=[52,170,261]
+    p.items=[2,5,6,7,76,115,189];p.augments=[5,119,248];q.augments=[52,170,261]
     const unit=(id,items=[],star=1)=>({id,uid:g.uid++,star,items,mutation:null})
     p.board[1]=unit(48,[35,38],2)
     p.board[3]=unit(18,[],2)
@@ -74,6 +76,28 @@ try{
   const field=await rect('.field')
   await page.mouse.move(10,10)
   await shot('formation')
+  await click('[data-a=fold]')
+  await frame(300)
+  await page.setViewportSize({width:2363,height:1053})
+  await frame(230)
+  await shot('folded')
+  const checkPlates=async selector=>{
+    const plates=await page.locator(selector).evaluateAll(els=>els.map(el=>{
+      const bar=el.querySelector('.yh-gauge').getBoundingClientRect()
+      const pip=el.querySelector('.rank-pip').getBoundingClientRect()
+      const badges=[...el.querySelectorAll('.worn')].map(n=>n.getBoundingClientRect())
+      return bar.width>0&&pip.width>0&&badges.every(r=>r.top>=bar.bottom&&r.left>=pip.left-1&&r.right<=bar.right+1)
+    }))
+    assert.ok(plates.length>5&&plates.every(Boolean),'星级、血条、装备行的布局错误')
+  }
+  await checkPlates('.nameplate')
+  await click('.hex-spire:not(.spire-foe) .hex-coffer')
+  assert.equal(await page.locator('.battle-augments button:visible').count(),3)
+  await click('.battle-tabs [data-i="0"]')
+  await page.setViewportSize({width:1440,height:900})
+  await frame(230)
+  await click('.hud [data-a=fold]')
+  await click('[data-a=rail][data-i="1"]')
   await click('.goods [data-a=gear]')
   assert.ok(await page.locator('.wear-preview.blocked').count()>0)
   assert.ok(await page.locator('.wear-preview .relic').count()>0)
@@ -102,9 +126,9 @@ try{
     await shot('board-'+width)
     if(width<height){
       const inventory=await rect('.goods')
-      const bench=await rect('.bench')
-      const shop=await rect('.dock')
-      assert.ok(inventory.y>=bench.y+bench.height&&inventory.y+inventory.height<=shop.y)
+      const hud=await rect('.hud')
+      const arena=await rect('.field')
+      assert.ok(inventory.y>=hud.y+hud.height&&inventory.y+inventory.height<=arena.y)
       assert.ok(inventory.height>20)
     }
     const hud=await rect(width>height?'.hud':'.leftbar')
@@ -132,6 +156,7 @@ try{
   assert.equal(await page.locator('.yh-token .worn [data-crest="铁血征服者"]').count(),1)
   await frame(110)
   await shot('combat')
+  await checkPlates('.yh-token:not([hidden]) .yh-loadout:not([hidden])')
   for(const [width,height] of [[844,390],[390,844],[1440,900]]){
     await page.setViewportSize({width,height})
     await frame(40)
@@ -159,11 +184,40 @@ try{
   assert.equal(+(await page.textContent('.companion .hare-vital em')),remaining)
   assert.equal((await game()).players[0].hp,match.players[0].hp)
   for(let i=0;i<5;i++)await frame(140)
+  assert.equal(await page.locator('[data-a=next]').count(),0)
+  assert.equal((await game()).phase,'choice')
+  await click('.draft [data-a=choose]')
+  const advanced=await game()
+  assert.equal(advanced.phase,'prep')
+  await click('[data-a=report]')
   await click('[data-a=again]')
   assert.equal(+(await page.textContent('.companion .hare-vital em')),match.players[0].hp)
   await click('[data-a=skip]')
-  await click('[data-a=next]')
+  assert.deepEqual(await game(),advanced)
   assert.equal((await game()).players[0].hp,remaining)
+  // Use a mid-match snapshot to inspect three real gold augments at screen size.
+  await page.evaluate(key=>{
+    const g=JSON.parse(localStorage.getItem(key))
+    g.stage='4-2';g.quality[2]=2;g.players[0].augments=[5,119]
+    g.phase='choice';g.choice={type:'augment',tier:2,options:[207,171,69],
+      skipped:[],used:[0,1,0],rerolled:[false,true,false]}
+    localStorage.setItem(key,JSON.stringify(g))
+  },key)
+  await page.reload()
+  await frame(1200)
+  await click('[data-a=resume]')
+  for(const [width,height] of [[1920,864],[844,390],[390,844]]){
+    await page.setViewportSize({width,height})
+    await frame(400)
+    assert.equal(await page.locator('.hx-choice .hx-card:visible').count(),3)
+    assert.equal(await page.locator('.hx-roll:disabled').count(),1)
+    assert.ok(await page.locator('.hx-roll').last().evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight+1))
+    await shot('hex-'+width)
+  }
+  await click('.hx-roll:enabled')
+  assert.equal(await page.locator('.hx-roll:disabled').count(),2)
+  await click('.hx-card')
+  assert.equal((await game()).phase,'prep')
   assertClear()
   console.log('双方海克斯柱、头顶装备、右键移动、射程、战斗、伤害投射、重播与单次结算通过')
 }finally{

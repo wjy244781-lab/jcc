@@ -3,7 +3,7 @@ import {HEROES,ITEMS} from '../game/content.js'
 import {rarity,itemIcon} from './art.js'
 import {canCopy,wearPlan} from '../game/match.js'
 import {canUseConsumable} from '../game/gear.js'
-import {headHeight,overheadItems} from './nameplate.js'
+import {headHeight,rosterPlate} from './nameplate.js'
 import {hexDistance,openingReach} from '../game/combat.js'
 import {user} from './profile.js'
 
@@ -109,8 +109,7 @@ export function deployModels(g,selected,item) {
     const info=document.createElement('div')
     info.className='piece-info'+(enemy?' rival':'')+(bench?' reserve':'')+(u.mutation!=null?' awakened-unit':'')
     info.dataset.pos=pos
-    info.innerHTML=`<span class="piece-stars">${'★'.repeat(u.star)}</span>
-      <div class="nameplate"><div class="piece-items">${overheadItems(u.items)}</div><span class="piece-health"></span></div>`
+    info.innerHTML=rosterPlate(u,pos)
     info.style.setProperty('--rare',rarity[HEROES[u.id].cost-1])
     const shadow=document.createElement('div')
     shadow.className='mini-base'+(enemy?' rival':'')+(pos===selected&&!enemy?' highlighted':'')

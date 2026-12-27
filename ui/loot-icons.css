@@ -1,0 +1,6 @@
+/* Gold filigree and artifact marks are baked into the original cells. */
+.relic.loot-art {
+  background-image: url('../assets/relics.webp');
+  background-size: 1000% 700%;
+  background-repeat: no-repeat;
+}

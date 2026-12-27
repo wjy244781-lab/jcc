@@ -45,17 +45,6 @@
 }
 .arena .spire {left:calc(50% - var(--island-w)*.199);top:calc(var(--island-h)*.402)}
 .arena .spire-foe {left:calc(50% + var(--island-w)*.218);top:calc(var(--island-h)*.465)}
-.arena .spire:not(:has(.lit)) {font-size:calc(var(--socket)*.61);--crystal:#f7a444;--glow:#b871f1}
-.arena .spire:not(:has(.lit)) .spire-inlay {
-  margin:0 .32em;border-radius:40%;background:linear-gradient(90deg,#302751,#e0c1ff,#7b61d7);
-  box-shadow:0 0 .4em #9a78ff
-}
-.arena .spire:not(:has(.lit)) .socket {width:1.45em;margin:0 -.55em;height:.75em}
-.arena .spire:not(:has(.lit)) .socket.pending:before {display:none}
-.arena .spire:not(:has(.lit)) .socket>i {background:#fff39e;width:.17em;height:.17em}
-@media (min-aspect-ratio:3/2) {
-  .arena .spire:not(.spire-foe):not(:has(.lit)) {left:calc(50% - var(--island-w)*.182)}
-}
 .arena .companion {--hare:clamp(38px,min(5vw,10vh),126px)}
 .hare-vital strong {
   position:absolute;left:50%;bottom:116%;transform:translateX(-50%);color:white;font-weight:700;
@@ -63,7 +52,14 @@
 }
 .hare-vital span {width:3.25em;height:.66em}
 .hare-vital b {color:white;background:#1a2736}
-.hare-vital em {font-size:.9em}
+.arena .hare-vital {padding:0;gap:0;border-radius:0;border:2px solid #10121c;font-family:system-ui,sans-serif}
+.arena .hare-vital b {color:#f8fdf9;background:#122240;font-size:.92em;font-weight:700}
+.arena .hare-vital span {
+  width:4.25em;height:.8em;margin:.08em .1em;
+  background:linear-gradient(180deg,#ffffff65,transparent 44%,#1420344a),linear-gradient(90deg,var(--life-color) var(--life),#273040 var(--life));
+}
+.arena .companion:not(.visiting) {--life-color:#61d645}
+.hare-vital em {display:none}
 .vital-below .hare-vital strong {bottom:auto;top:116%}
 
 /* Top strip – the open edges keep the horizon visible. */
@@ -111,37 +107,6 @@
 .arena.playing:not(.show-ranks) .rightbar,.arena.playing.show-ranks .combat-meter {display:none}
 .arena.playing .rightbar {z-index:7}
 
-/* Battle inventory is read-only. Each stack links to its encyclopedia page. */
-.arena.playing .battle-tools {
-  --tab-size:max(3.35vw,32px);--item-size:max(4.5vw,42px);
-  position:absolute;left:3.6%;top:10.6%;height:65%;width:auto;padding:0;z-index:7;
-  display:flex;flex-direction:row;align-items:flex-start;gap:max(.7vw,6px);pointer-events:none
-}
-.battle-tabs,.battle-gear,.battle-traits {pointer-events:auto}
-.battle-tabs {display:flex;flex-direction:column;gap:max(1.6vw,11px)}
-.battle-tabs button {
-  display:grid;position:relative;place-items:center;
-  color:#eeeaddbd;width:var(--tab-size);height:calc(var(--tab-size)*1.35);
-  background:#0918246e;border-radius:4px;font-size:calc(var(--tab-size)*.36)
-}
-.battle-tabs svg {width:64%;height:auto;fill:currentColor}
-.battle-tabs .ib svg {fill:none}
-.battle-tabs [aria-pressed=true] {background:#152022a3;color:#fff9db}
-.battle-tabs [aria-pressed=true] svg {filter:drop-shadow(0 0 .35em #ffda72)}
-.battle-tabs b,.battle-gear b {
-  position:absolute;padding:.05em .23em;bottom:-.2em;background:#ffd647;color:#251a08;
-  font:800 1em/1.08 system-ui;border:1px solid #503816
-}
-.battle-gear {width:var(--item-size);max-height:100%;overflow:auto;scrollbar-width:none}
-.battle-gear button {
-  position:relative;display:block;width:100%;aspect-ratio:1;margin-bottom:.4em;padding:2px;
-  border:2px solid #100e0e;background:linear-gradient(135deg,#ffe19c,#53462b 55%,#e7c17d);font-size:calc(var(--item-size)*.27)
-}
-.battle-gear .relic {display:block;width:100%;height:100%;border-radius:0}
-.battle-gear b {top:1px;left:1px;bottom:auto}
-.battle-traits {overflow:auto;max-height:100%;width:max(12vw,136px);padding:.55em;background:#0a1722cf}
-.battle-tools[data-rail="1"] .battle-traits,.battle-tools[data-rail="0"] .battle-gear {display:none}
-
 @media (max-aspect-ratio:1/1) {
   .arena {--island-w:196vw;--island-h:76.4vh;--hud-size:min(8vw,4.9vh)}
   .arena.playing {--island-w:196vw;--island-h:96vh}
@@ -166,11 +131,5 @@
   .arena.playing .spire {top:58%}
   .arena.playing .spire-foe {top:29%}
   .arena .companion {--hare:clamp(38px,10vw,62px)}
-  .arena.playing .battle-tools {top:7%;left:2%;height:7%;max-width:94%;gap:6px;align-items:center}
-  .battle-tabs,.battle-gear {display:flex;flex-direction:row;gap:4px}
-  .battle-tabs button {height:var(--tab-size)}
-  .battle-gear {width:auto;overflow-x:auto;max-width:60vw}
-  .battle-gear button {width:var(--item-size);flex:none;margin:0}
-  .battle-traits {position:absolute;top:100%;max-height:48vh}
   .arena.playing .controls {bottom:4%;width:auto;white-space:nowrap;font-size:1.12em}
 }

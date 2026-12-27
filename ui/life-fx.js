@@ -125,7 +125,9 @@ export function lifeVolley(g,hares,field){
     s.hare.life(s.hp)
     if(s.rank){
       s.rank.querySelector('.rt b').textContent=s.hp
-      s.rank.querySelector('.rt i b').style.width=(100*s.hp/(s.hare.player.maxHp??100))+'%'
+      const width=Math.min(100,100*s.hp/(s.hare.player.maxHp??100))+'%'
+      s.rank.querySelector('.rt i b').style.width=width
+      s.rank.style.setProperty('--hp',width)
     }
   }
   function impact(s,skip){

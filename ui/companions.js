@@ -39,7 +39,7 @@ function createHare(field,player,side,position){
       const atBench=playing&&!side&&!player.bench[6]&&!player.board[26]
       const x=side?(landscape?1.012:.875):atBench?.745:landscape?1.025:.945
       position.x=position.tx=x
-      position.y=position.ty=side?.23:atBench?1.027:.91
+      position.y=position.ty=side?(landscape?.115:.23):atBench?1.027:.91
     }
     state.size=stage.width*.415
     state.x=stage.width*.5
@@ -99,7 +99,7 @@ export function companions(g){
   mark.hidden=true
   field.append(mark)
   let frame=0,covered=false,markUntil=0
-  const volley=g.phase==='battle'?lifeVolley(g,hares,field):null
+  let volley=null
   function draw(now){
     frame=0
     if(covered||document.hidden)return
@@ -140,7 +140,12 @@ export function companions(g){
       sound('waypoint')
       visibility()
     },
-    settle:volley?.update,
+    // The outcome may change right up to the final hit.
+    settle(progress,skip){
+      volley??=lifeVolley(g,hares,field)
+      volley?.update(progress,skip)
+      return !!volley
+    },
     destroy(){
       obs.disconnect()
       ro.disconnect()

@@ -5,9 +5,6 @@
 .mini-base.rival,.piece-info.rival{--team:#ff7760}
 .mini-base:before{content:"";position:absolute;left:-.71em;top:-.225em;width:1.42em;height:.45em;border-radius:100%;background:radial-gradient(ellipse,#06131bea 14%,#091a21a6 47%,transparent 63%,var(--team) 69%,transparent 72%);box-shadow:0 .055em .13em #051b20ab;opacity:.88}
 .mini-base.highlighted:before{box-shadow:0 0 .22em .12em #ffdf72;background:#e5912b63;border:2px solid #fff6b5}
-.piece-stars{position:absolute;font-size:max(.248em,8px);line-height:1;top:.04em;left:0;transform:translateX(-50%);white-space:nowrap;color:#ffdf7d;text-shadow:0 1px 1px black,1px 0 2px #000,0 0 5px #682900;letter-spacing:-.13em}
-.piece-health{position:absolute;top:-2.18em;left:-.56em;width:1.12em;height:max(3px,.094em);background:repeating-linear-gradient(90deg,#142f3366 0 1px,transparent 1px 20%),var(--team);box-shadow:0 0 0 1px #041722e6,0 2px #53bdff;overflow:hidden;border-radius:1px}
-.piece-info.reserve .piece-health{display:none}
 .piece-items{position:absolute;left:-.99em;bottom:.11em;display:flex;flex-direction:column;gap:1px;width:.38em}
 .piece-items .relic{aspect-ratio:1;border-radius:2px;height:auto;box-shadow:0 0 0 1px #04202b}
 .awakened-unit:after{content:"✦";font-size:.47em;position:absolute;bottom:3.5em;left:1.13em;color:#ffe492;text-shadow:0 0 6px #f56cff}

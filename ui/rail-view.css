@@ -1,0 +1,197 @@
+/* Leave both spires and the board outside the HUD hit targets. */
+.arena .leftbar.battle-tools {
+  --tab-size:clamp(30px,3.35vw,78px);
+  --item-size:clamp(34px,min(4.5vw,10vh),100px);
+  --crest:clamp(24px,min(2.92vw,6.7vh),78px);
+  position:absolute;z-index:7;top:10%;height:63.7%;left:2.95%;width:16.35%;padding:0;
+  display:flex;flex-direction:row;align-items:flex-start;gap:.85vw;pointer-events:none;
+  font:700 clamp(10px,min(1.20vw,2.7vh),30px)/1.2 system-ui,sans-serif;
+  text-shadow:0 1px 2px #06111b,0 0 3px #09111c,0 0 5px #09111c
+}
+.battle-tools button {text-shadow:inherit}
+.battle-tools>div {pointer-events:auto;max-height:100%;min-width:0}
+.battle-tools .battle-tabs {display:flex;flex:none;flex-direction:column;gap:2px}
+.battle-tools .battle-tabs button {
+  display:grid;place-items:center;position:relative;width:var(--tab-size);height:min(15vh,6.9vw);
+  border-radius:5px;background:#0b172359;color:#eeeaddbd;font-size:calc(var(--tab-size)*.36)
+}
+.battle-tools .battle-tabs button:nth-child(2) {padding-bottom:1.2em}
+.battle-tools .battle-tabs button:last-child {height:var(--tab-size);margin-top:4.9vh}
+.battle-tabs svg {width:64%;height:auto;fill:currentColor}
+.battle-tabs button[aria-pressed=true] {background:#111c2694;color:#fff9db}
+.battle-tabs [aria-pressed=true] svg {filter:drop-shadow(0 0 .2em #ffda72) drop-shadow(0 0 .42em #ffa527)}
+.battle-tools .battle-tabs b,.battle-tools .battle-gear button>b {
+  position:absolute;bottom:17%;padding:0 .17em;background:#ffd647;color:#251a08;
+  font:800 1em/1.1 system-ui;border-radius:3px;text-shadow:none;box-shadow:0 1px 3px #101313aa
+}
+.battle-tools .battle-traits,.battle-tools .battle-augments {
+  position:static;display:flex;flex-direction:column;align-items:stretch;gap:.34em;
+  width:100%;padding:.1em;background:none;overflow:auto;scrollbar-width:none
+}
+.battle-tools :is(.battle-traits,.battle-augments)>button {
+  display:flex;align-items:center;gap:.58em;min-height:2.1em;flex:none;text-align:left;
+  padding:.12em;color:#fff6dc;border-radius:4px;overflow-wrap:anywhere
+}
+.battle-tools :is(.battle-traits,.battle-augments)>button:hover {background:#07162766}
+.battle-tools :is(.battle-traits,.battle-augments)>small,
+.battle-tools .battle-traits>button:not(.rail-trait) {
+  background:linear-gradient(90deg,#0716279e,transparent);color:#ffe5aa;padding:.4em;font-size:.9em
+}
+.battle-tools .battle-augments .augment-badge {width:var(--crest);height:var(--crest);flex:none}
+.rail-trait small {display:block;margin-top:.17em;color:#d2ccc4;font-size:1.06em;white-space:nowrap;word-spacing:.02em}
+.rail-trait small .lit {color:#fff9e8}
+.rail-trait small.long {font-size:.84em;word-spacing:-.1em}
+.rail-trait small em {color:#ccc5b9}
+.rail-trait small .lit {color:#fff7e6}
+.rail-trait>span:last-child {white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:.09em #141519}
+.rail-trait>span:last-child small {font-variant-numeric:tabular-nums}
+.rail-trait>span:last-child small em {font-style:normal}
+.rail-trait:has(.long) small {letter-spacing:-.02em}
+.battle-tools .battle-tabs {background:#0c17223b}
+.battle-tools .battle-tabs button:nth-child(2) {border-top:1px solid #dbe5ef45}
+.battle-tools .battle-tabs button:nth-child(2) b:after {content:"";position:absolute;background:#f6cf4d;border-radius:100%;width:.46em;height:.46em;right:-.4em;top:-.23em}
+.battle-tools .battle-gear.goods:has(button:last-child:nth-child(-n+5)) {grid-template-columns:var(--item-size)}
+
+.rail-trait .rail-emblem {
+  position:relative;flex:none;display:grid;place-items:center;width:var(--crest);height:calc(var(--crest)*1.1);
+  isolation:isolate;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #000);
+  --rim:linear-gradient(135deg,#ffe0a8,#a16548,#f7b77e);--plate:linear-gradient(145deg,#89634e,#ae7f5a);
+  --hex:polygon(50% 0,98% 25%,98% 75%,50% 100%,2% 75%,2% 25%)
+}
+.rail-emblem:before,.rail-emblem:after {content:"";position:absolute;inset:0;clip-path:var(--hex);background:var(--rim)}
+.rail-emblem:after {inset:6%;background:var(--plate)}
+.rail-emblem .sigil {position:relative;z-index:1;width:82%;height:auto;aspect-ratio:1;clip-path:var(--hex)}
+.rail-trait .rail-emblem .sigil {color:#100d12;width:76%}
+.rail-trait .rail-emblem .s13-crest {
+  mix-blend-mode:multiply;filter:grayscale(1) invert(1) contrast(2.7)
+}
+.rail-trait .rail-emblem :is([data-crest=皮城学院],[data-crest=极客],[data-crest=统领],[data-crest=狙神],[data-crest=监察],[data-crest=炼金男爵]) {
+  filter:grayscale(1) contrast(3.4)
+}
+.rail-emblem b {
+  position:absolute;bottom:12%;right:-.26em;z-index:2;background:#191a20;border-radius:2px;
+  padding:.04em .2em;font-size:.8em;color:#fff
+}
+.rail-trait[data-tier="0"] .rail-emblem {--plate:#22222b;--rim:#666565}
+.rail-trait[data-tier="0"] .rail-emblem .sigil {color:#6e6c72}
+.rail-trait[data-tier="0"] .rail-emblem .s13-crest {
+  mix-blend-mode:screen;filter:grayscale(1) contrast(2.7) brightness(.32)
+}
+.rail-trait[data-tier="0"] .rail-emblem :is([data-crest=皮城学院],[data-crest=极客],[data-crest=统领],[data-crest=狙神],[data-crest=监察],[data-crest=炼金男爵]) {
+  filter:grayscale(1) invert(1) contrast(3.4) brightness(.32)
+}
+.rail-trait[data-tier="0"] b {display:none}
+.rail-trait[data-tier="2"] .rail-emblem {--plate:#829aa5;--rim:linear-gradient(135deg,white,#92a7b2,#edfcff)}
+.rail-trait[data-tier="3"] .rail-emblem {--plate:#d19533;--rim:linear-gradient(135deg,#fff9c6,#edab30,#fffad7)}
+.rail-trait:is([data-tier="4"],[data-tier="5"]) .rail-emblem {--plate:#bfb2ff;--rim:conic-gradient(#fff,#76f2ff,#ffaaf0,#fff5bc,#9cf4ff,#fff)}
+.rail-trait[data-tier=unique] .rail-emblem {--plate:linear-gradient(160deg,#ff8064,#ed6a20 44%,#ffbb56);--rim:linear-gradient(#ffb29a,#ff6542,#ffdb62)}
+
+.battle-tools .rail-stock {display:flex;flex-direction:column;gap:.3em}
+.battle-tools .battle-gear.goods {
+  display:grid;grid-template-columns:repeat(2,var(--item-size));gap:.4em;padding:.3em;
+  min-height:0;width:auto;height:auto;overflow:auto;scrollbar-width:none
+}
+.battle-tools .battle-gear button {
+  display:block;position:relative;width:var(--item-size);height:var(--item-size);
+  margin:0;padding:2px;border:1px solid #100e0e;background:linear-gradient(135deg,#ffe19c,#53462b 55%,#e7c17d);
+  font-size:calc(var(--item-size)*.27)
+}
+.battle-tools .battle-gear button.chosen {outline:2px solid #ffef75;outline-offset:0;box-shadow:0 0 .55em #ffd858}
+.battle-tools .battle-gear .relic {display:block;width:100%;height:100%;border-radius:0}
+.battle-tools .battle-gear button>b {top:1px;left:1px;bottom:auto}
+.rail-stock [data-a=items] {background:#101c2ba8;border-radius:3px;padding:.32em;color:#ffe5aa}
+.battle-tools:not([data-rail="0"]) .battle-traits,
+.battle-tools:not([data-rail="1"]) .rail-stock,
+.battle-tools:not([data-rail="2"]) .battle-augments {display:none}
+
+/* Rank rows keep their existing scout buttons and live health text. */
+.arena .rightbar.glass {
+  top:9.5%;height:68%;bottom:auto;right:1.5%;width:14.7%;padding:0;
+  border:0;background:none;box-shadow:none;backdrop-filter:none
+}
+.arena .rightbar h3,.rightbar .rankface small,.rightbar .rt i {display:none}
+.rightbar .ranks {grid-template-rows:none;grid-auto-rows:minmax(0,1fr);gap:0;overflow:visible}
+.rightbar .rank {
+  --ring:#ff7227;--diameter:min(3.32vw,7.38vh);
+  position:relative;flex-direction:row-reverse;padding:0;gap:.29em;border:none;
+  color:#fff2d8;background:none;text-shadow:0 1px 2px #000,0 0 3px #10121b,0 0 2px #10121b;
+  font:700 clamp(10px,min(1.04vw,2.31vh),28px)/1.18 system-ui
+}
+.rightbar .rank.self {--ring:#ffd432;--diameter:min(4.61vw,10.05vh)}
+.rightbar .rank.versus .rankface {box-shadow:0 0 .45em #ff9125,0 0 .85em #ffdb70}
+.rightbar .rankface {
+  width:var(--diameter);height:var(--diameter);padding:calc(var(--diameter)*.11);
+  background:conic-gradient(from 0deg,var(--ring) var(--hp,100%),#253043a3 0);
+  border:1px solid #18191e85;box-shadow:0 1px 3px #071526aa
+}
+.rightbar .rankface .portrait {box-shadow:0 0 0 1.5px #1a191d}
+.rightbar .rt {text-shadow:inherit;font-size:1em;line-height:1.12}
+.rightbar .rt>span {display:flex;flex-direction:column;align-items:flex-end}
+.rightbar .rank .rt em {display:block;max-width:100%;font-size:1em}
+.rightbar .rt b {
+  font-size:1.23em;text-align:right;padding-right:.07em;font-variant-numeric:tabular-nums
+}
+.rightbar .self .rt b {font-size:1.68em}
+.rightbar .self .rt em {display:none}
+.rightbar .rank-hp {position:relative;display:flex;align-items:center;justify-content:flex-end;gap:1.85em;padding:.07em 0;min-width:80%}
+.rightbar .rank-hp:before {
+  content:"";position:absolute;z-index:-1;inset:0 -1em 0 -.6em;
+  background:linear-gradient(100deg,transparent,#20202d41 23%,#11172287);
+  clip-path:polygon(0 0,100% 0,100% 100%,12% 100%)
+}
+.rightbar .rankface {z-index:1}
+.rightbar .rank {isolation:isolate}
+.rightbar .rank-hp .ic {width:.88em;height:.88em;filter:drop-shadow(0 1px 1px #02142e)}
+.rightbar .rank:is(.out,.self) .rank-hp .ic {display:none}
+@media(min-aspect-ratio:1/1){
+  .rightbar .ranks {display:flex;flex-direction:column}
+  .rightbar .rank .rt em {max-width:100%}
+  .arena .rail-trait {min-height:calc(var(--crest)*1.215)}
+  .arena .battle-traits {mask-image:linear-gradient(black calc(100% - .8em),transparent)}
+  .arena .battle-gear.goods {padding-top:0}
+  .rightbar .rank {flex:1}
+  .rightbar .rank.self {flex:1.36}
+}
+
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:3/2) {
+  .arena .leftbar.battle-tools {left:.8%;width:17.3%;gap:.5vw}
+  .arena .rightbar.glass {right:.45%;width:15.8%}
+}
+@media (min-aspect-ratio:1/1) and (max-width:730px) {
+  .arena .leftbar.battle-tools {left:.8%;width:17.7%;gap:.45vw}
+  .battle-tools .battle-gear.goods {grid-template-columns:var(--item-size)}
+  .battle-tools .rail-trait {font-size:9px}
+}
+@media (max-aspect-ratio:1/1) {
+  .arena .leftbar.battle-tools {
+    --tab-size:min(8vw,5.7vh);--item-size:min(10vw,6.4vh);--crest:min(7vw,5vh);
+    left:1%;top:6.6%;height:8%;width:98%;max-width:none;align-items:center;gap:.7vw;font-size:min(2.85vw,2vh)
+  }
+  .battle-tools .battle-tabs,.battle-tools .rail-stock {flex-direction:row;align-items:center;gap:2px}
+  .battle-tools .battle-tabs button:nth-child(n) {height:var(--tab-size);margin:0;padding:0}
+  .battle-tools .battle-tabs b {right:0;bottom:-.4em}
+  .battle-tools .battle-traits,.battle-tools .battle-augments,.battle-tools .battle-gear.goods {
+    display:flex;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;
+    scrollbar-width:none;gap:.55em;touch-action:pan-x
+  }
+  .battle-tools .battle-gear button {flex:none;touch-action:pan-x}
+  .battle-tools .battle-traits button,.battle-tools .battle-augments button {white-space:nowrap}
+  .battle-tools .rail-stock {width:100%}
+  .rail-stock [data-a=items] {width:var(--tab-size);height:var(--tab-size);flex:none}
+  .arena .rightbar.glass {top:15%;height:44%;width:11.2%;right:.3%}
+  .arena.playing .rightbar.glass {height:56%}
+  .rightbar .rank,.rightbar .rank.self {
+    --diameter:min(7.4vw,3.55vh);
+    flex-direction:column;justify-content:center;gap:0;font-size:clamp(8px,min(2.3vw,1.28vh),15px)
+  }
+  .rightbar .rank.self {--diameter:min(8.2vw,3.85vh)}
+  .rightbar .rankface {padding:calc(var(--diameter)*.085)}
+  .rightbar .rank-hp {position:static;padding:0;display:contents}
+  .rightbar .rank-hp .ic,.rightbar .rank-hp:before {display:none}
+  .rightbar .rt {position:static;transform:none;width:100%;flex:none}
+  .rightbar .rt>span {align-items:center}
+  .rightbar .rank .rt b {
+    position:absolute;right:0;bottom:1.1em;min-width:0;background:#061526ce;
+    font-size:1.06em;clip-path:none;color:#fff6cd;padding:0 .18em
+  }
+}

@@ -36,6 +36,7 @@ async function fits() {
   for(const [name,x,y,r,b,overflow] of sizes)assert.ok(Math.min(x,y)>=-1&&Math.max(r,b,overflow)<=1,name+' '+JSON.stringify(sizes))
 }
 try {
+  await page.addInitScript(()=>{Date.now=()=>21339})
   await page.goto(pathToFileURL(resolve('dist/Yunhai.html')).href,{waitUntil:'domcontentloaded'})
   await click('[data-a=heroes]')
   await click('nav [data-tab=items]')
@@ -48,13 +49,34 @@ try {
   assert.equal(ids.length,ITEMS.length)
   assert.deepEqual([...ids].sort((a,b)=>a-b),ITEMS.map(i=>i.id))
   assert.deepEqual(ids.slice(0,15),[0,1,2,3,4,7,5,44,6,45,14,10,11,12,15])
-  const assets=await sel(grid+' .equipment-art').evaluateAll(async icons=>{
-    const img=new Image()
-    img.src=getComputedStyle(icons[0]).backgroundImage.slice(5,-2)
-    await img.decode()
-    return [icons.length,img.width,img.height,new Set(icons.map(el=>el.style.backgroundPosition)).size]
-  })
-  assert.deepEqual(assets,[85,896,896,49])
+  async function atlas(selector,columns,rows,expected){
+    const assets=await sel(grid+' '+selector).evaluateAll(async icons=>{
+      const img=new Image()
+      img.src=getComputedStyle(icons[0]).backgroundImage.slice(5,-2)
+      await img.decode()
+      return [img.width,img.height,icons.map(el=>[
+        +el.closest('button').dataset.item,el.style.backgroundPosition,getComputedStyle(el).backgroundSize
+      ])]
+    })
+    assert.deepEqual(assets.slice(0,2),[128*columns,128*rows])
+    assert.equal(assets[2].length,expected.length)
+    assert.equal(new Set(assets[2].map(row=>row[1])).size,expected.length)
+    for(const [id,position,size] of assets[2]){
+      const n=expected.indexOf(id)
+      assert.ok(n>=0,'Unexpected atlas item '+id)
+      const [x,y]=position.split(' ').map(parseFloat)
+      assert.ok(Math.abs(x-n%columns*100/(columns-1))<.001&&Math.abs(y-Math.floor(n/columns)*100/(rows-1))<.001,ITEMS[id].name)
+      assert.equal(size,columns*100+'% '+rows*100+'%')
+    }
+  }
+  const groupIds=category=>ITEMS.filter(i=>i.category===category).map(i=>i.id)
+  await atlas('.equipment-art',7,7,[...ITEMS.slice(0,46).map(i=>i.id),...groupIds('冠冕')])
+  const forgeNames=['死亡之蔑','三相之力','魔蕴','金币收集者','中娅悖论','投机者之刃','大亨之铠','碎舰者',
+    '枯萎珠宝','鱼骨头','禁忌雕像','视界专注','巫妖之祸','光盾徽章','卢登的激荡','连指手套','疾射火炮',
+    '探索者的护臂','密银黎明','飞升护符','智慧末刃']
+  const forgeIds=forgeNames.map(name=>ITEMS.find(i=>i.category==='神器'&&i.name===name).id)
+  await atlas('.loot-art',10,7,[...groupIds('光明装备'),...forgeIds,155,188,189,190,191,192,193,194,195,196])
+  assert.equal(await sel(grid+' .loot-art.radiant').count(),36)
   const crests=await sel(grid+' .s13-crest').evaluateAll(async icons=>{
     const img=new Image()
     img.src=getComputedStyle(icons[0]).backgroundImage.slice(5,-2)
@@ -114,6 +136,12 @@ try {
   await click('nav [data-tab=items]')
   await go(4)
   await shot('artifact')
+  await click(item(115))
+  assert.equal(await title(),'大亨之铠')
+  await go(2)
+  await click(item(189))
+  assert.match(await title(),/金制.*拆卸器/)
+  await shot('remover')
   await click('[data-search]')
   await sel('.eq-input input').fill('汲取剑')
   await click('.eq-matches [data-id="15"]')
@@ -145,6 +173,7 @@ try {
   await page.setViewportSize({width:1440,height:900})
   await page.keyboard.press('Escape')
   await click('[data-a=new]')
+  await click('[data-a=rail][data-i="1"]')
   await click('[data-a=items]')
   assert.ok(await sel('.eq-list').evaluate(e=>{
     const {x,y,width,height}=e.getBoundingClientRect()
@@ -154,5 +183,5 @@ try {
   await page.keyboard.press('Escape')
   assert.equal(await sel('.codex-library').count(),0)
   assert.deepEqual(errors,[])
-  console.log('装备百科通过，204 条、49 张装备图、21 枚可用纹章和炼金男爵、100 个合成方向、全局搜索、矩阵、8 种视口和对局入口。')
+  console.log('装备百科通过，204 条、49 张基础和合成装备图、67 张光明及特殊装备图、21 枚可用纹章和炼金男爵、100 个合成方向、全局搜索、矩阵、8 种视口和对局入口。')
 }finally{await browser.close()}

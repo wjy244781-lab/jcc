@@ -1,0 +1,58 @@
+/* Anchor the pedestal to the island. Adding a perk only moves the box above it. */
+.arena .spire.hex-spire {
+  --facet:#a5daff;--ice:#e5f8ff;--shade:#315478;
+  font-size:clamp(18px,min(2.55vw,5.4vh),70px);
+  display:flex;align-items:center;flex-direction:column;justify-content:flex-end;
+  width:max-content;height:1.65em;pointer-events:none;
+  filter:drop-shadow(.035em .08em .055em #2a1a168c)
+}
+.arena .hex-spire:has(.lit) {--facet:#10daa4;--ice:#94ffce;--shade:#005d4e}
+.hex-spire .hex-pedestal {height:1.65em;flex:none;overflow:visible}
+.hex-spire button {pointer-events:auto}
+.hex-spire .hex-coffer {
+  width:1.33em;height:1.48em;flex:none;margin:0 0 .34em .13em;
+  filter:drop-shadow(0 0 .16em #ffcd776e)
+}
+.hex-coffer svg {display:block;width:100%;height:100%}
+@media(prefers-reduced-motion:no-preference) {
+  .hex-coffer svg {animation:coffer-float 3s ease-in-out infinite}
+  @keyframes coffer-float {50%{transform:translateY(-6%)}}
+}
+.hex-spire .hex-sockets {display:flex;gap:.1em;margin-bottom:-.08em}
+.hex-spire .hex-sockets .socket.lit {
+  width:1em;height:1em;margin:0;border-radius:9%;filter:none
+}
+.hex-spire .socket .augment-badge {
+  clip-path:none;border-radius:inherit;overflow:hidden;background:#070913;
+  box-shadow:0 .035em .04em #151430
+}
+.hex-spire .socket .augment-badge>i {
+  inset:5%;border-radius:inherit;background:linear-gradient(135deg,#222849,#151937 70%,#282653)
+}
+.hex-spire .socket .augment-badge.grade2 {--grade:#f2c642}
+.hex-spire .socket .augment-badge.grade1 {--grade:#b3c0df}
+.hex-spire .socket .augment-badge :is(.sigil,.ic) {width:88%;height:88%}
+.hex-spire .socket .sigil.s13-crest {mix-blend-mode:screen}
+.hex-spire .socket.lit:is(:hover,:focus-visible) {filter:brightness(1.18)}
+.hex-spire .rune-tip {width:min(28em,53vw);transform:translateY(-24%)}
+.arena .hex-spire:is(:hover,:focus-within) {z-index:8}
+
+/* Stay on the stone ledge, clear of the first column of combat targets. */
+@media (min-aspect-ratio:3/2) {
+  .arena .hex-spire:not(.spire-foe) {left:calc(50% - var(--island-w)*.186)}
+}
+/* On short islands pull the rows away from the standings and inventory. */
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:3/2) {
+  .arena .spire.hex-spire {font-size:clamp(16px,2.05vw,42px)}
+  .arena .hex-spire:not(.spire-foe) .hex-sockets {transform:translateX(.35em)}
+  .arena .hex-spire.spire-foe .hex-sockets {transform:translateX(-.55em)}
+}
+@media (max-aspect-ratio:1/1) {
+  .arena .spire.hex-spire {font-size:min(6vw,3.25vh);height:auto;transform:translate(-50%,-50%)}
+  .arena .hex-spire .hex-sockets {flex-direction:column;margin:0}
+  .arena .hex-spire .hex-coffer {width:1.18em;height:1.3em;margin:0 0 .1em}
+  .arena .hex-spire .hex-pedestal {height:1.25em}
+  .arena .hex-spire.spire-foe .rune-tip {right:auto;left:116%}
+  .arena .hex-spire .rune-tip {top:0;transform:none;width:76vw}
+  .arena .hex-spire:not(.spire-foe) .rune-tip {top:auto;bottom:0}
+}

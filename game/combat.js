@@ -74,6 +74,7 @@ function buildUnit(raw, key, side, index, player) {
     shield:0, attacks:0, next:0, stun:0, slow:0, slowUntil:0, shred:0, shredUntil:0,
     wounds:0, burns:new Map(), half:false, reborn:false,
     has:flag => flags.has(flag),
+    setSpellCrit:on=>on?flags.add('spellCrit'):flags.delete('spellCrit'),
     addFlag:flag=>flags.add(flag), layers:[], attackers:new Set(),
     healingCut:0, vulnerability:0, immune:0, swift:0, weakened:0, casts:0,
   }
@@ -94,8 +95,25 @@ function buildUnit(raw, key, side, index, player) {
   return u
 }
 
+const liveStats=['maxHp','ad','as','armor','resist','maxMana','start','reach','speed','ap','crit',
+  'critDmg','vamp','amp','reduction','bonusAd','bonusHp','manaHit','regen','immune','swift','flatBlock']
+
+// Cache random draws by origin, including duplicate slots. Rebuilding a board
+// must neither reroll another champion's gloves nor consume its random draws.
+function itemRandom(draw){
+  const rolls=new Map()
+  draw.forItem=(...keys)=>{
+    const key=keys.join(':')
+    if(!rolls.has(key))rolls.set(key,[])
+    const values=rolls.get(key)
+    let n=0
+    return ()=>values[n++]??=draw()
+  }
+  return draw
+}
+
 class Battle {
-  constructor(a, b, seed, record) {
+  constructor(a, b, seed, record, changes=[], projection=null) {
     this.seed = (Number(seed) >>> 0) || 0x61766e
     this.record = record
     this.frames = []
@@ -107,7 +125,9 @@ class Battle {
     this.occupied = Array(56).fill(null)
     this.jobs = []
     const random=()=>this.random()
-    this.players = prepareGear(prepareTraits([a,b],random),random)
+    if(changes.length)this.live={input:[a,b],changes,cursor:0,draw:itemRandom(random)}
+    this.projecting=!!projection
+    this.players = projection?.players??prepareGear(prepareTraits([a,b],random),random)
     this.teams = [[],[]]
     this.survivors = [0,0]
     this.season = [0,1].map(()=>({gold:0,tristana:{},trundle:{},kills:0}))
@@ -132,9 +152,101 @@ class Battle {
       if (u.has('formation')) { u.armor += nearby.length*8; u.resist += nearby.length*8; u.speed += nearby.length*5 }
     }
     this.traits.start()
+    if(projection){
+      for(const u of this.units.filter(u=>u.champion&&!u.summon)){
+        u.enhanced=projection.original.units[u.key].enhanced
+        if(u.id!==60)setupSkill(this,u)
+      }
+      this.gear.start()
+      this.augments.start()
+      return
+    }
     setupSkills(this)
     for (const effects of this.modifiers) effects.start?.()
+    this.changeGear()
     this.frame()
+  }
+
+  // Only compare persistent opening attributes. This private calculation
+  // never advances the live random stream, executes a turn or replays a cast.
+  projection(players) {
+    return new Battle(null,null,1,false,[],{players,original:this})
+  }
+
+  changeGear() {
+    const live=this.live
+    if(!live||live.changes[live.cursor]?.tick!==this.tick)return
+    const board=live.input[0].board.slice()
+    while(live.changes[live.cursor]?.tick===this.tick){
+      const {uid,items}=live.changes[live.cursor++]
+      const unit=this.teams[0].find(v=>!v.summon&&v.uid===uid&&living(v))
+      if(!unit||!Array.isArray(items)||items.some(id=>!Number.isInteger(id)||!ITEMS[id]))continue
+      board[unit.index]={...board[unit.index],items:items.slice()}
+    }
+    if(!board.some((raw,index)=>{
+      const old=live.input[0].board[index]?.items??[]
+      return raw&&(old.length!==(raw.items?.length??0)||old.some((id,j)=>id!==raw.items[j]))
+    }))return
+    live.input[0]={...live.input[0],board}
+    const old=live.base??this.projection(this.players)
+    const players=prepareGear(prepareTraits(live.input,live.draw),live.draw)
+    const next=live.base=this.projection(players)
+    const p=this.players[0]=players[0],side=this.traits.sides[0]
+    side.p=p
+    side.l=p.levels
+    side.maxHp+=next.traits.sides[0].maxHp-old.traits.sides[0].maxHp
+    for(const u of side.units){
+      if(!living(u))continue
+      const prev=old.units[u.key],now=next.units[u.key]
+      const maxHp=u.maxHp
+      // Exclude items awarded by kills from permanent slots. A new array
+      // keeps every previous replay frame and the caller's board immutable.
+      const extras=u.items.slice(prev.items.length)
+      u.items=[...now.items,...extras]
+      this.stats[u.key].items=u.items
+      this.gear.replace(u,prev.items,now.items)
+      u.tiers=now.tiers
+      if(!u.lab?.has('clone')&&now.lab?.has('clone')&&this.tick<40){
+        this.after((40-this.tick)/5,()=>{if(living(u)&&u.lab?.has('clone'))this.traits.clone(u)})
+      }
+      u.lab=now.lab
+      u.strength=now.strength
+      u.star+=now.star-prev.star
+      u.setSpellCrit(now.has('spellCrit')||u.equipment?.some(i=>ITEMS[i.id].passive==='spellCrit'))
+      for(const key of liveStats){
+        const delta=(now[key]??0)-(prev[key]??0)
+        if(delta)u[key]=(u[key]??0)+delta
+      }
+      u.manaGain=now.manaGain
+      u.noMana=now.noMana
+      u.noSlow=now.noSlow
+      u.fixedSpeed=now.fixedSpeed
+      u.trinity=now.trinity
+      u.maxHp=Math.max(1,u.maxHp)
+      if(maxHp!==u.maxHp)u.hp=u.hp/maxHp*u.maxHp
+      this.stats[u.key].star=u.star
+      this.stats[u.key].mutation=now.mutation
+      u.mana=Math.min(u.mana,u.maxMana)
+      if(u.mutation!==now.mutation)this.changeMutation(u,now.mutation)
+    }
+    if(side.l[1]!==old.players[0].levels[1]){
+      for(const v of this.traits.sides[1].units)v.wanted=next.units[v.key].wanted
+    }
+  }
+
+  changeMutation(u,id){
+    u.mutation=id
+    const units=this.mutations.units
+    if(id==null){
+      if(units.includes(u))units.splice(units.indexOf(u),1)
+      return
+    }
+    if(!units.includes(u))units.push(u)
+    if(!this.modifiers.includes(this.mutations))this.modifiers.push(this.mutations)
+    u.knifeHits??=new Map()
+    u.stationary=this.tick
+    u.growth??=0
+    u.baseGrowth??=Math.round(u.maxHp/1.12*.12)
   }
 
   dummy(d,side,p) {
@@ -631,6 +743,7 @@ class Battle {
       this.shuffle(order)
       for (const u of order) if (living(u)) this.periodic(u)
       for (const u of order) if (living(u) && this.survivors[1-u.side]) this.act(u)
+      this.changeGear()
       this.frame()
     }
     const [a,b] = this.survivors
@@ -643,8 +756,8 @@ class Battle {
 }
 
 // For bot pairings record=false avoids creating hundreds of unused frame snapshots.
-export function fight(a,b,seed=1,record=true) {
-  return new Battle(a,b,seed,record).run()
+export function fight(a,b,seed=1,record=true,changes=[]) {
+  return new Battle(a,b,seed,record,changes).run()
 }
 
 // Reuse opening effects for drag previews. Random temporary equipment is an

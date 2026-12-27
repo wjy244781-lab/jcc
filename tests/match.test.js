@@ -65,7 +65,8 @@ test('same seeds, different encounters and save/reload across both replay bounda
     const p=opening.players[0]
     assert.equal(opening.stage,'1-2')
     assert.equal(p.level,2)
-    assert.equal(p.gold,2)
+    assert.equal(p.gold,200)
+    assert.ok(opening.players.slice(1).every(bot=>bot.gold<200))
     assert.equal(p.hp,100)
     if(opening.encounter.id===0)assert.deepEqual(opening.quality,[2,2,2])
     if(opening.encounter.id===1)assert.deepEqual(opening.quality,[3,3,3])
@@ -225,7 +226,8 @@ test('1-2 至 2-1 收入、升级、共享卡池与胜利金币先计入利息',
     assert.equal(income(p).base,[2,3,4,5][i])
     if(i<3){
       run(g,'start')
-      assert.equal(g.battle.rewards.gold,[2,3,4][i])
+      assert.equal(income(p).interest,5)
+      assert.equal(g.battle.rewards.gold,[7,8,9][i])
       run(g,'next')
     }
   }

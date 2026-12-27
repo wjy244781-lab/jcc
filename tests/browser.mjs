@@ -134,7 +134,7 @@ try{
   await cell.dragTo(dest)
   assert.ok((await game()).players[0].board[idx])
   await page.waitForTimeout(110)
-  await click('gear',0);await click('cell',idx)
+  await click('rail',1);await click('gear',0);await click('cell',idx)
   assert.equal((await game()).players[0].board[idx].items.length,1)
   assert.equal(Number(await page.locator('.prep-3d canvas').getAttribute('data-count')),await page.locator('.slot.occupied').count())
   await click('cell',idx)
@@ -142,9 +142,10 @@ try{
   await model.waitFor()
   assert.equal(await systemBack(),true)
   await model.waitFor({state:'detached'})
-  // One gold remains after buying a card. Earn the removal fee, then exercise the actual controls.
+  // The permanent remover must still be available next round.
   await click('clear')
-  await click('start');await click('skip');await click('next')
+  await click('start');await click('skip')
+  assert.equal((await game()).stage,'1-3')
   await click('cell',idx)
   await click('unequip',0)
   assert.equal((await game()).players[0].board[idx].items.length,0)
@@ -178,8 +179,8 @@ try{
   await page.reload()
   await click('resume')
   assert.equal((await game()).phase,'battle')
-  await click('skip');await click('metric');await click('side')
-  await click('again');await click('skip');await click('next')
+  await click('skip');await click('report');await click('metric');await click('side')
+  await click('again');await click('skip')
   assert.equal((await game()).stage,'1-4')
   await click('report');await click('close')
   const seen=new Set()
@@ -250,8 +251,10 @@ try{
     await click('start')
     if(m.stage==='3-2'){await page.waitForTimeout(900);await snap('fight')}
     await click('skip')
-    if(m.stage==='3-2')await snap('report')
-    await click('next')
+    if(m.stage==='3-2'&&!await page.locator('.panel').count()){
+      await click('report');await snap('report');await click('close')
+    }
+    assert.equal(await act('next').count(),0)
   }
   assert.equal(await game(),null)
   assert.ok(seen.has('augment')&&seen.has('draft'))
@@ -295,7 +298,6 @@ try{
   await page.waitForSelector('.combat-3d canvas')
   await snap('forge')
   await click('skip')
-  await click('next')
   // A genuine touch swipe over a packed inventory must not combine items.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   mobile.on('pageerror',e=>errors.push(e.message))
@@ -309,11 +311,12 @@ try{
   })
   await mobile.reload()
   await mobile.tap('[data-a=resume]')
+  await mobile.tap('[data-a=rail][data-i="1"]')
   const box=await mobile.locator('.goods').boundingBox()
   const client=await mobile.context().newCDPSession(mobile)
   const touch=(type,x)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y:box.y+box.height/2}]})
-  await touch('touchStart',box.x+260)
-  for(let dx=235;dx>=10;dx-=25)await touch('touchMove',box.x+dx)
+  await touch('touchStart',box.x+box.width-5)
+  for(let dx=box.width-20;dx>=10;dx-=20)await touch('touchMove',box.x+dx)
   await touch('touchEnd')
   await mobile.waitForFunction(()=>document.querySelector('.goods').scrollLeft>15)
   assert.equal(await mobile.locator('.panel').count(),0)

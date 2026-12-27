@@ -42,7 +42,8 @@ export function meterTimeline(frames) {
 }
 
 export function mountMeter(arena,battle) {
-  arena.querySelector('.combat-meter')?.remove()
+  const previous=arena.querySelector('.combat-meter')
+  previous?.remove()
   const panel=document.createElement('aside')
   panel.className='combat-meter'
   panel.setAttribute('aria-label','我方战斗统计')
@@ -95,6 +96,7 @@ export function mountMeter(arena,battle) {
     }else if(button)select(button.dataset.metric)
   })
   rows=timeline(0)
-  select('damage')
+  select(previous?.dataset.metric||'damage')
+  if(previous?.classList.contains('cm-open'))toggle.click()
   return t=>{rows=timeline(t);paint()}
 }

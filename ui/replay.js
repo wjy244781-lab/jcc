@@ -2,7 +2,7 @@ import { actorId } from './appearance.js'
 import { battleStage } from './stage.js'
 import { boardPoint } from './board-space.js'
 import { HEROES } from '../game/content.js'
-import { headHeight,overheadItems } from './nameplate.js'
+import { headHeight,overheadItems,gauge,division } from './nameplate.js'
 import { walks,walkPose } from './stride.js'
 
 import { castCue, spellStyle } from './incantations.js'
@@ -18,12 +18,8 @@ function token(u) {
   const el = document.createElement('div')
   el.className = 'yh-token' + (u.side ? ' is-foe' : '')
   el.innerHTML = `<div class="yh-foot"></div>
-    <div class="yh-grade">${'★'.repeat(u.star)}</div>
-    <div class="yh-loadout"><div class="piece-items">${overheadItems(u.items)}</div>
-    <div class="yh-gauge">
-      <span><i class="yh-trail"></i><i class="yh-life"></i><i class="yh-protect"></i></span>
-      <span><i class="yh-power"></i></span>
-    </div></div>
+    ${u.summon?'<div class="yh-grade"></div>':''}
+    <div class="yh-loadout">${gauge(u.star,u.maxHp)}<div class="piece-items">${overheadItems(u.items)}</div></div>
     ${u.mutation!=null?'<i class="yh-awake"></i>':''}`
   return {
     el, life:el.querySelector('.yh-life'), shield:el.querySelector('.yh-protect'), trail:el.querySelector('.yh-trail'),
@@ -301,28 +297,46 @@ function conditions(c,u,x,y,d,t) {
   }
 }
 
-export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,sound,onSalvo,reserves=[]}={}) {
-  const frames=battle.frames
-  const end=battle.duration
+export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,sound,onSalvo,reserves=[],rosterSlots=[],startTick=0}={}) {
+  let frames=battle.frames,end=battle.duration,views=[],tail,cues
   const root=document.createElement('div')
   root.className='yh-replay'
-  root.setAttribute('aria-hidden','true')
   root.innerHTML='<canvas class="ground-fx"></canvas><div class="yh-roster"></div><canvas class="cast-fx"></canvas><canvas class="numbers"></canvas>'
   const under=root.firstElementChild.getContext('2d')
   const over=root.children[2].getContext('2d')
   const labels=root.lastElementChild.getContext('2d')
   const roster=root.children[1]
   // 召唤单位可能在战斗中途出现，预建所有槽位，首次出场前保持隐藏。
-  const paths=walks(frames)
-  const views=frames.at(-1).units.map(u=>{
-    const view=token(u)
-    view.path=paths[u.key]
-    view.el.hidden=true
-    if (!u.maxMana) view.mana.parentElement.hidden=true
-    if (u.summon) view.el.querySelector('.yh-grade').textContent=u.name
-    return view
-  })
-  for(const view of views) roster.append(view.el)
+  // A combatant's target travels with the animation. A moving unit is still
+  // identified by its original roster slot, even after a blink or swap.
+  function bindFrames(){
+    const paths=walks(frames)
+    views=frames.at(-1).units.map(u=>{
+      const view=token(u)
+      view.path=paths[u.key]
+      view.heading=views[u.key]?.heading??view.heading
+      view.el.hidden=true
+      if(!u.maxMana)view.mana.parentElement.hidden=true
+      if(u.summon)view.el.querySelector('.yh-grade').textContent=u.name
+      else if(!u.side){
+        const slot=rosterSlots.findIndex(unit=>unit?.uid===u.uid)
+        if(slot>=0){
+          const target=document.createElement('button')
+          target.className='combat-target'
+          target.dataset.a='cell'
+          target.dataset.i=slot
+          target.setAttribute('aria-label',HEROES[u.id].name+' · 换装')
+          view.el.append(target)
+          view.target=target
+        }
+      }
+      return view
+    })
+    roster.replaceChildren(...views.map(v=>v.el))
+    cues=compile(frames)
+    tail=cues.reduce((delay,e)=>e.type==='cast'?Math.max(delay,e.start+e.life-end):delay,.55)
+  }
+  bindFrames()
   const miniatures=battleStage()
   const layer=document.createElement('div')
   layer.className='combat-3d'
@@ -333,15 +347,14 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
   let width,height,d,points,marginX,marginY
   const reserveModels=[]
   let padX=0,padY=0
-  let clock=0, multiplier=rate(speed), last=null, index=0, applied=-1
+  let index=frames[startTick]?startTick:0
+  let clock=frames[index].t, multiplier=rate(speed), last=null, applied=-1
   let paused=false, closed=false, ended=false, raf=0, lastTick=-1, audioAt=-1
-  const cues=compile(frames)
-  const tail=cues.reduce((endDelay,e)=>e.type==='cast'?Math.max(endDelay,e.start+e.life-end):endDelay,.55)
   let salvoTime=null
   const active=[]
   let cueIndex=0
 
-  function effects(now) {
+  function effects(now,silent=false) {
     let chime=''
     while(cueIndex<cues.length && cues[cueIndex].start<=clock) {
       const e=cues[cueIndex++], v=views[e.to]
@@ -357,7 +370,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       }
       active.push(e)
     }
-    if(chime && (audioAt<0 || now-audioAt>=85)) {
+    if(!silent && chime && (audioAt<0 || now-audioAt>=85)) {
       sound?.(chime)
       audioAt=now
     }
@@ -387,6 +400,16 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
       if (fall===1 || (dead && v.death===Infinity)) { v.el.hidden=true; continue }
       v.el.hidden=false
       if(index!==applied) {
+        if(v.target)v.target.disabled=dead
+        if(v.maxHp!==u.maxHp){
+          v.maxHp=u.maxHp
+          v.gauge.style.setProperty('--division',division(u.maxHp))
+        }
+        if(v.star!==u.star){
+          v.star=u.star
+          v.gauge.dataset.star=u.star
+          v.gauge.setAttribute('aria-label',u.star+'星')
+        }
         const key=u.items.join(',')
         if(key!==v.itemKey){
           v.itemKey=key
@@ -569,7 +592,7 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
     if(clock>=end+(motion?tail:.18)){
       if(!onSalvo)return finish()
       salvoTime=0
-      onSalvo(0,!motion)
+      if(onSalvo(0,!motion)===false)return finish()
       raf=requestAnimationFrame(advance)
     }
     else if(!closed && !paused && !ended) raf=requestAnimationFrame(advance)
@@ -577,9 +600,28 @@ export function createReplay(el,battle,{speed=1,motion=true,onFinish,onTick,soun
 
   const observer=new ResizeObserver(resize)
   observer.observe(root)
+  if(index)effects(performance.now(),true)
   resize()
   raf=requestAnimationFrame(advance)
   return {
+    get tick(){return index},
+    get canEdit(){return !closed&&!ended&&salvoTime==null&&index<frames.length-1},
+    // Keep the canvas, 3D rigs, clock (including the fraction of a tick),
+    // speed and pause state. Only the simulated future and cues change.
+    refresh(){
+      if(frames===battle.frames)return
+      frames=battle.frames
+      end=battle.duration
+      bindFrames()
+      applied=-1
+      active.length=0
+      cueIndex=0
+      last=null
+      placeLabels(cues,points,d,width,height)
+      effects(performance.now(),true)
+      draw(true)
+      onTick?.(clock,frames[index].units)
+    },
     pause(value) {
       if(closed || ended || paused===Boolean(value)) return
       paused=Boolean(value)

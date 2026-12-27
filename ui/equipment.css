@@ -14,6 +14,9 @@
   background:linear-gradient(155deg,rgba(12,11,24,var(--surface)),rgba(24,26,41,var(--surface)) 55%,rgba(27,35,54,var(--surface)));
   backdrop-filter:blur(1px);
 }
+.codex-library[data-page=items].treasury {
+  background:linear-gradient(157deg,rgba(29,18,60,var(--surface)),rgba(43,25,75,var(--surface)) 42%,rgba(103,49,109,var(--surface)) 72%,rgba(160,61,125,var(--surface)));
+}
 .codex-library[data-page=items][data-opacity="1"] { --surface:.79 }
 .codex-library[data-page=items][data-opacity="2"] { --surface:1 }
 [data-page=items] .yb-shell {

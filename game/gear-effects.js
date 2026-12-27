@@ -40,7 +40,7 @@ function randomGear(list,random,raw,lucky) {
 // Player boards have already been copied by prepareTraits. Glove rolls,
 // donations and radiant upgrades last only for this one recorded battle.
 export function prepareGear(players,random){
-  for(const p of players) {
+  for(const [side,p] of players.entries()) {
     const active=p.board.filter(Boolean)
     const mutation=active.find(u=>u.mutation!=null)?.mutation??p.bench?.find(u=>u?.mutation!=null)?.mutation
     const lucky=hasAug(p,252)||hasAug(p,253)
@@ -50,8 +50,9 @@ export function prepareGear(players,random){
       const first=ITEMS[u.items[0]]
       if(first?.slots===3&&u.items.length===1){
         const pool=glovePool[first.name]
-        const x=randomGear(pool,random,u,lucky)
-        u.items.push(x,randomGear(pool.filter(i=>i.id!==x),random,u,lucky))
+        const draw=random.forItem?.(side,p.board.indexOf(u),'glove',first.id)??random
+        const x=randomGear(pool,draw,u,lucky)
+        u.items.push(x,randomGear(pool.filter(i=>i.id!==x),draw,u,lucky))
       } else if(hasAug(p,293)&&u.items.length===1&&first?.radiant!=null){
         u.items[0]=first.radiant
       }
@@ -67,7 +68,10 @@ export function prepareGear(players,random){
         const src=loaded.sort((x,y)=>dist(pos(x),pos(u))-dist(pos(y),pos(u)))[0]
         const choices=src.items.filter(i=>ITEMS[i].category==='普通成装'&&ITEMS[i].slots===1&&
           !(ITEMS[i].unique&&u.items.includes(i)))
-        if(choices.length)u.items.push(choices[Math.floor(random()*choices.length)])
+        if(choices.length){
+          const draw=random.forItem?.(side,pos(u),'donation',...choices)??random
+          u.items.push(choices[Math.floor(draw()*choices.length)])
+        }
       }
     }
   }
@@ -84,7 +88,7 @@ function createEffect(id) {
 const gear = u=>u.equipment??[]
 const equipped=(u,name)=>u.equipment?.find(i=>i.name===name)
 function refresh(B,u,state,stats,seconds) {
-  if(!state.expiry) B.buff(u,stats)
+  if(!state.expiry){B.buff(u,stats);state.buff=stats}
   state.expiry=B.tick+Math.round(5*seconds)
   B.after(seconds,()=>{
     if(state.expiry!==B.tick)return
@@ -92,10 +96,26 @@ function refresh(B,u,state,stats,seconds) {
     for(const [key,n] of Object.entries(stats))u[key]-=n
   })
 }
+// Keep earned stacks separate from the opening loadout and from spell buffs.
+function earn(i,u,stats) {
+  const bonuses=i.bonuses??=new Map()
+  if(!bonuses.has(u))bonuses.set(u,{})
+  const total=bonuses.get(u)
+  for(const [key,n] of Object.entries(stats)){
+    u[key]+=n
+    total[key]=(total[key]||0)+n
+  }
+}
+function earnHp(i,u,n){
+  const hp=Math.round(n)
+  earn(i,u,{maxHp:hp})
+  if(alive(u))u.hp+=hp
+}
 function titan(u,i){
   if(i.stacks>=25)return
-  ampStat(u,i.light?3:2)
-  if(++i.stacks===25)defense(u,i.light?50:20)
+  const n=i.light?3:2,d=i.light?50:20
+  earn(i,u,{ap:n,bonusAd:n})
+  if(++i.stacks===25)earn(i,u,{armor:d,resist:d})
 }
 function scorch(B,a,b,n,seconds) {
   if(!alive(b))return
@@ -146,28 +166,103 @@ export class GearRules {
     }
   }
 
-  apply(u,i){
-    const B=this.B, light=i.light, allies=B.allies(u)
-    const adjacent=allies.filter(v=>B.gap(u,v)<=1)
-    const row=n=>allies.filter(v=>sameRow(u,v)&&B.gap(u,v)<=n)
-    switch(i.name) {
-      case '鬼索的狂暴之刃': if(this.aug(u,290))defense(u,45);break
-      case '冕卫': {
-        const upgraded=this.aug(u,69)
-        const duration=upgraded?13:8
-        B.shield(u,u,u.maxHp*(light?.5:.25)*(upgraded?2:1),duration)
-        B.after(duration,()=>{if(alive(u))u.ap+=light?50:25})
-        break
+  // Retain the actual effect object for unchanged copies. A retired copy
+  // keeps its once-per-combat flags and cooldown, never its active bonuses.
+  replace(u,previous,items){
+    const existing=gear(u).slice(0,previous.length)
+    const awards=gear(u).slice(previous.length)
+    const fresh=[]
+    const next=items.map(id=>{
+      const index=existing.findIndex(i=>i.id===id)
+      if(index>=0)return existing.splice(index,1)[0]
+      const i=createEffect(id)
+      const slot=u.retired?.findIndex(old=>old.id===id)??-1
+      if(slot>=0){
+        const old=u.retired.splice(slot,1)[0]
+        for(const key of ['used','reborn','cool'])i[key]=old[key]
       }
+      fresh.push(i)
+      return i
+    })
+    if(existing.length){
+      this.fields[1-u.side]=this.fields[1-u.side].filter(([,i])=>!existing.includes(i))
+      for(const i of existing){
+        i.removed=true
+        for(const [v,changes] of i.bonuses??[])for(const [key,n] of Object.entries(changes))v[key]-=n
+        if(i.expiry){
+          for(const [key,n] of Object.entries(i.buff))u[key]-=n
+          i.expiry=0
+        }
+        for(const cancel of i.timers??[])cancel()
+        if(i.name==='无终恨意')u.shieldBase=0
+        if(i.name==='暗行者之爪'&&u.clawCrit){u.critDmg-=60;u.clawCrit=0}
+      }
+      u.retired??=[]
+      u.retired.push(...existing)
+    }
+    u.equipment=[...next,...awards]
+    if(u.equipment.length&&!this.units.includes(u))this.units.push(u)
+    for(const i of fresh)this.activate(u,i,true)
+  }
+
+  // Time-limited opening auras end at the original deadline. Switching
+  // items cannot grant another opening shield, mana, summon or teleport.
+  activate(u,i,live=false){
+    const B=this.B,light=i.light
+    const timed=(v,stats,duration)=>{
+      const remaining=duration*5-(live?B.tick:0)
+      if(remaining<=0)return
+      B.buff(v,stats)
+      let active=true
+      const cancel=()=>{
+        if(!active)return
+        active=false
+        for(const [key,n] of Object.entries(stats))v[key]-=n
+      }
+      i.timers??=[]
+      i.timers.push(cancel)
+      B.after(remaining/5,cancel)
+    }
+    switch(i.name){
       case '离子火花':
       case '薄暮法袍':
         i.radius=(light?3:2)+(i.name==='离子火花'&&this.aug(u,180)?3:0)
         this.fields[1-u.side].push([u,i])
         if(i.name==='薄暮法袍'){
           const n=light?70:25
-          B.buff(u,{armor:n,resist:n},light?20:15)
+          timed(u,{armor:n,resist:n},light?20:15)
         }
         break
+      case '水银':timed(u,{immune:1},light?45:18);break
+      case '无用大宝石':if(live)i.team=B.allies(u);break
+      case '军团圣盾':
+        for(const v of B.allies(u))if(B.gap(u,v)<=1&&(sameRow(u,v)||v.index>u.index))
+          timed(v,{speed:25,armor:15,resist:15},12)
+        break
+      case '女妖面纱':
+        for(const v of B.allies(u))if(sameRow(u,v)&&B.gap(u,v)<=1)timed(v,{immune:1},18)
+        break
+      case '钢铁烈阳之匣':
+        for(const v of B.allies(u))if(sameRow(u,v)&&B.gap(u,v)<=2)timed(v,{armor:20,resist:20},20)
+        break
+    }
+  }
+
+  apply(u,i){
+    const B=this.B, light=i.light, allies=B.allies(u)
+    const adjacent=allies.filter(v=>B.gap(u,v)<=1)
+    const row=n=>allies.filter(v=>sameRow(u,v)&&B.gap(u,v)<=n)
+    if(!B.projecting)this.activate(u,i)
+    else if(['冕卫','冥火之拥','诡术师之镜','幽魂弯刀','兹若特传送门','永恒烈焰','钢铁烈阳之匣'].includes(i.name))return
+    switch(i.name) {
+      case '鬼索的狂暴之刃': if(this.aug(u,290))defense(u,45);break
+      case '冕卫': {
+        const upgraded=this.aug(u,69)
+        const duration=upgraded?13:8
+        B.shield(u,u,u.maxHp*(light?.5:.25)*(upgraded?2:1),duration)
+        B.after(duration,()=>{if(!i.removed&&alive(u))earn(i,u,{ap:light?50:25})})
+        break
+      }
       case '适应性头盔':
         if(u.index<14)defense(u,light?60:40)
         else u.ap+=light?40:15
@@ -175,9 +270,8 @@ export class GearRules {
       case '正义之手':
         ampStat(u,light?35:15)
         u.vamp+=light?20:12
-        this.justice(u,i)
+        if(!B.projecting)this.justice(u,i)
         break
-      case '水银':B.buff(u,{immune:1},light?45:18);break
       case '投机者之刃': u.speed+=Math.max(0,Math.min(this.players[u.side].gold||0,30));break
       case '冥火之拥':this.doom(u);break
       case '碎舰者':if(adjacent.length===1){addHp(u,600);ampStat(u,20)}break
@@ -194,7 +288,7 @@ export class GearRules {
       case '幽魂弯刀':{
         const start=u.pos,dest=B.free(55-u.pos,u.side)
         if(dest!=null)B.move(u,dest)
-        B.after(8,()=>{const pos=B.free(start,u.side);if(alive(u)&&pos!=null)B.move(u,pos)})
+        B.after(8,()=>{const pos=B.free(start,u.side);if(!i.removed&&alive(u)&&pos!=null)B.move(u,pos)})
         break
       }
       case '黑曜石切割者':for(const v of allies)ampStat(v,8);break
@@ -208,17 +302,13 @@ export class GearRules {
         i.team=allies
         for(const v of allies)v.amp+=5
         break
-      case '军团圣盾':
-        for(const v of allies)if(B.gap(u,v)<=1&&(sameRow(u,v)||(v.index>u.index)))
-          B.buff(v,{speed:25,armor:15,resist:15},12)
-        break
-      case '女妖面纱':for(const v of row(1)){B.buff(v,{immune:1},18);v.speed+=25}break
+      case '女妖面纱':for(const v of row(1))v.speed+=25;break
       case '能量圣杯':for(const v of row(2)){v.ap+=25;B.mana(v,10)}break
       case '永恒烈焰':this.flame(u);break
-      case '钢铁烈阳之匣':for(const v of row(2)){B.shield(u,v,250,20);B.buff(v,{armor:20,resist:20},20)}break
+      case '钢铁烈阳之匣':for(const v of row(2)){B.shield(u,v,250,20)}break
       case '静止法衣':
         for(const v of allies)addHp(v,60)
-        for(const v of B.line(u,{pos:55-u.pos})) if(!v.manaShroud&&!v.counter){
+        if(!B.projecting)for(const v of B.line(u,{pos:55-u.pos})) if(!v.manaShroud&&!v.counter){
           v.manaShroud=Math.round(v.maxMana*.3)
           v.maxMana+=v.manaShroud
         }
@@ -250,10 +340,10 @@ export class GearRules {
     const high=ratio(u)===.5?null:ratio(u)>.5
     if(i.upper===high)return
     const n=i.light?35:15,vamp=i.light?20:12
-    if(i.upper)ampStat(u,-n)
-    if(i.upper===false)u.vamp-=vamp
-    if(high)ampStat(u,n)
-    else if(high===false)u.vamp+=vamp
+    if(i.upper)earn(i,u,{ap:-n,bonusAd:-n})
+    if(i.upper===false)earn(i,u,{vamp:-vamp})
+    if(high)earn(i,u,{ap:n,bonusAd:n})
+    else if(high===false)earn(i,u,{vamp})
     i.upper=high
   }
 
@@ -273,12 +363,13 @@ export class GearRules {
           if(nearest){scorch(B,u,nearest,l?.02:.01,l?30:10);i.cool=tick+(l?8:10)}
         }else if(i.name==='石像鬼石板甲'&&tick%5===1){
           const count=B.enemies(u).filter(v=>v.target===u).length
-          defense(u,(count-i.stacks)*(l?15:10))
+          const n=(count-i.stacks)*(l?15:10)
+          earn(i,u,{armor:n,resist:n})
           i.stacks=count
         }else if(i.name==='正义之手')this.justice(u,i)
         if(tick%5)continue
         switch(i.name){
-          case '大天使之杖':if(sec%(l?4:5)===0)u.ap+=l?40:30;break
+          case '大天使之杖':if(sec%(l?4:5)===0)earn(i,u,{ap:l?40:30});break
           case '离子火花':
           case '石像鬼石板甲':
           case '狂徒铠甲':if(l)B.heal(u,u,u.maxHp*.015);break
@@ -288,20 +379,20 @@ export class GearRules {
             refresh(B,v,v.redemption??={},{reduction:10},5)
           }break
           case '巨龙之爪':if(sec%2===0)B.heal(u,u,u.maxHp*(l?.10:.025));break
-          case '水银':if(sec<=18&&sec%2===0)u.speed+=l?7:3;break
+          case '水银':if(sec<=18&&sec%2===0)earn(i,u,{speed:l?7:3});break
           case '金锅铲冠冕':if(sec===10&&B.random()<.1)this.pay(u);break
           case '生命盔甲':B.heal(u,u,u.maxHp*.035);break
           case '冥火之拥':if(sec%13===0)this.doom(u);break
           case '大亨之铠':if(i.stacks===35&&tick>=i.cool){this.pay(u);i.cool+=40}break
           case '光盾徽章':if(sec%3===0)B.shield(u,B.allies(u).sort(low)[0],(u.armor+u.resist)*.7,5);break
-          case '飞升护符':if(sec===22){addHp(u,u.maxHp);u.amp+=120}break
-          case '无用大宝石':if(sec<=15)for(const v of i.team)v.amp++;break
+          case '飞升护符':if(sec===22){earnHp(i,u,u.maxHp);earn(i,u,{amp:120})}break
+          case '无用大宝石':if(sec<=15)for(const v of i.team)earn(i,v,{amp:1});break
           case '永恒烈焰':if(sec%5===0)this.flame(u);break
           case '月石再生器':if(sec%4===0)for(const v of B.allies(u).sort(low).slice(0,2))
             B.shield(u,v,Math.min(325,55+45*(this.stage-1)),4)
             break
           case '殉道美德':if(sec%5===0)for(const v of B.allies(u))B.heal(u,v,v.maxHp*.07);break
-          case '回收左轮枪':if(sec%5===0)u.ap+=10;break
+          case '回收左轮枪':if(sec%5===0)earn(i,u,{ap:10});break
           case '失稳炼金罐':if(i.cool&&tick>=i.cool){
             B.shield(u,u,u.maxHp*(t===3?.2:.1),30)
             i.cool+=t===3?20:40
@@ -364,8 +455,9 @@ export class GearRules {
   }
   shield(a,b,value){
     let bonus=this.heal(a,b)
-    if(equipped(b,'禁忌雕像')){
-      addHp(b,value*(1+bonus/100)*.5)
+    const idol=equipped(b,'禁忌雕像')
+    if(idol){
+      earnHp(idol,b,value*(1+bonus/100)*.5)
       bonus=(bonus-100)/2
     }
     if(equipped(b,'无终恨意'))b.shieldBase=(b.shield||0)+value*(1+bonus/100)
@@ -374,7 +466,7 @@ export class GearRules {
       // Delay retaliation until the shield has entered the absorption queue.
       const B=this.B
       B.after(.2,()=>{
-        if(alive(b))for(const v of B.enemies(b).sort(near(B,b)).slice(0,3))
+        if(!tank.removed&&alive(b))for(const v of B.enemies(b).sort(near(B,b)).slice(0,3))
           B.damage(b,v,b.maxHp*.15,true,'gear')
       })
     }
@@ -403,8 +495,8 @@ export class GearRules {
       const l=i.light
       switch(i.name){
         case '鬼索的狂暴之刃':
-          a.speed+=l?10:5
-          if(this.aug(a,290)&&a.attacks%2===0)ampStat(a,1.5)
+          earn(i,a,{speed:l?10:5})
+          if(this.aug(a,290)&&a.attacks%2===0)earn(i,a,{ap:1.5,bonusAd:1.5})
           break
         case '斯塔缇克电刃':
           if(a.attacks%3===0)for(const v of B.enemies(a).sort(near(B,b)).slice(0,l?8:4)){
@@ -448,16 +540,16 @@ export class GearRules {
         case '魔蕴':
           if(!i.used){
             i.used=true
-            for(let j=1;j<=5;j++)B.after(j,()=>{if(alive(a))B.mana(a,24)})
+            for(let j=1;j<=5;j++)B.after(j,()=>{if(!i.removed&&alive(a))B.mana(a,24)})
           }
           break
         case '激发之匣':
-          for(let j=1;j<=3;j++)B.after(j,()=>{if(alive(a))B.heal(a,a,a.maxHp/15)})
+          for(let j=1;j<=3;j++)B.after(j,()=>{if(!i.removed&&alive(a))B.heal(a,a,a.maxHp/15)})
           break
         case '巫妖之祸':i.charged=true;break
         case '毒素倾泻':{
           for(let j=1;j<=(t===3?4:3);j++)B.after(j*.2,()=>{
-            B.damage(a,alive(b)?b:B.enemies(a).sort(near(B,b))[0],[0,100,175,250][t],true,'gear')
+            if(!i.removed)B.damage(a,alive(b)?b:B.enemies(a).sort(near(B,b))[0],[0,100,175,250][t],true,'gear')
           })
           if(t===3)for(const v of B.line(a,b))B.damage(a,v,150,true,'gear')
           break
@@ -525,7 +617,7 @@ export class GearRules {
         case '电震军刀':if(kind!=='shock'&&++i.stacks%6===0) {
           const targets=B.enemies(a).sort((x,y)=>x.hp-y.hp).slice(0,t===3?3:2)
           for(const v of targets)B.damage(a,v,[0,150,250,300][t],false,'shock','spark')
-          if(t===3)a.speed+=20
+          if(t===3)earn(i,a,{speed:20})
         }break
       }
     }
@@ -540,7 +632,7 @@ export class GearRules {
           i.used=true
           cleanse(b)
           high(b,'untargetableUntil',B.tick+5)
-          B.after(1,()=>{if(l)B.heal(b,b,b.maxHp-b.hp);b.speed+=l?85:15})
+          B.after(1,()=>{if(i.removed)return;if(l)B.heal(b,b,b.maxHp-b.hp);earn(i,b,{speed:l?85:15})})
         }
         break
       case '饮血剑':
@@ -549,16 +641,16 @@ export class GearRules {
       case '斯特拉克的挑战护手':
         if(hp<=.6) {
           i.used=true
-          b.bonusAd+=l?60:35
-          addHp(b,b.maxHp*(l?.40:.25))
-          if(this.aug(b,211)){b.speed+=35;B.buff(b,{immune:1},5)}
+          earn(i,b,{bonusAd:l?60:35})
+          earnHp(i,b,b.maxHp*(l?.40:.25))
+          if(this.aug(b,211)){earn(i,b,{speed:35});B.buff(b,{immune:1},5)}
         }
         break
       case '泰坦的坚决':titan(b,i);break
       case '圣盾使的誓约':
         if(hp<=.4){
           i.used=true
-          defense(b,l?60:20)
+          earn(i,b,{armor:l?60:20,resist:l?60:20})
           B.shield(b,b,b.maxHp*(l?.50:.25),l?10:5)
         }
         break
@@ -596,8 +688,8 @@ export class GearRules {
         this.pay(b)
       }break
       case '大亨之铠':if(i.stacks<35){
-        defense(b,1)
-        addHp(b,7)
+        earn(i,b,{armor:1,resist:1})
+        earnHp(i,b,7)
         if(++i.stacks===35){this.pay(b);i.cool=B.tick+40}
       }break
       case '激发之匣':if(basic)B.mana(b,b.maxMana*.02);break
@@ -618,12 +710,11 @@ export class GearRules {
       case '裂肉者':if(hp<.4){
         i.used=true
         high(b,'untargetableUntil',B.tick+5)
-        b.bonusAd+=[0,10,20,60][t]
-        b.vamp+=[0,10,15,25][t]
+        earn(i,b,{bonusAd:[0,10,20,60][t],vamp:[0,10,15,25][t]})
         B.heal(b,b,b.maxHp*[0,.25,.40,1][t])
       }break
       case '皮城海克斯护甲':
-        if(i.stacks<15){i.stacks++;defense(b,t===1?3:5)}
+        if(i.stacks<15){i.stacks++;earn(i,b,{armor:t===1?3:5,resist:t===1?3:5})}
         if(i.stacks===15&&basic&&i.cool<=B.tick){
           i.cool=B.tick+(t===3?15:10)
           const n=(b.armor+b.resist)*(t===2?.75:.50)
@@ -682,7 +773,7 @@ export class GearRules {
         if(i.name==='蓝霸符')refresh(B,v,i,{amp:i.light?20:5},i.light?12:8)
         if(i.name==='探索者的护臂'){
           const n=v===a?20:15
-          defense(v,n);v.ap+=n
+          earn(i,v,{armor:n,resist:n,ap:n})
         }
       }
     }
@@ -700,7 +791,7 @@ export class GearRules {
           if(enemy)B.dash(a,enemy)
           break
         }
-        case '疾射火炮':a.reach++;break
+        case '疾射火炮':earn(i,a,{reach:1});break
         case '行刑官链锯刃':{
           const n=i.tier===1?10:15
           refresh(B,a,i,{amp:n,reduction:n},i.tier===3?10:5)

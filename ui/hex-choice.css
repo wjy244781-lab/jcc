@@ -1,0 +1,206 @@
+/* Leave a clear gap below the round number while the board is dimmed. */
+@media(min-aspect-ratio:1/1) {
+  body:has(.hx-choice) .arena .stage {top:-3vh}
+  #overlay .veil:has(.hx-choice) {padding-top:4.6dvh}
+  #overlay .panel:has(.hx-choice) {--hx-w:min(31vw,55dvh)}
+}
+#overlay .veil:has(.hx-choice) {
+  background: radial-gradient(ellipse at 50% 36%, #04081763, #02071799);
+  backdrop-filter: none;
+  overflow: hidden auto;
+  align-items: safe center;
+}
+.panel.wide:has(.hx-choice) {
+  --hx-w: min(32vw, 59dvh);
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.panel:has(.hx-choice) .panel-head {
+  justify-content: center;
+  border: 0;
+  padding: 0;
+  margin: 0 0 .6dvh;
+}
+.panel:has(.hx-choice) h2 {
+  color: #ffedba;
+  font: 900 clamp(18px, 4.7dvh, 5vw)/1.18 "Noto Sans CJK SC", "Microsoft Yahei", sans-serif;
+  text-shadow: 0 .055em .04em #000, 0 0 .13em #000;
+  -webkit-text-stroke: .14em #0f0910;
+  paint-order: stroke fill;
+  letter-spacing: 0;
+}
+.panel:has(.hx-choice) h2::before { display:none }
+.panel:has(.hx-choice) .panel-head button {
+  position: fixed;
+  right: max(1vw, env(safe-area-inset-right));
+  top: max(.7dvh, env(safe-area-inset-top));
+  font-size: clamp(13px, 2.3dvh, 28px);
+  background: #100c18c9;
+  border: 1px solid #c39959;
+  border-radius: 50%;
+  z-index: 2;
+}
+.hx-choice {
+  display: flex;
+  justify-content: center;
+  gap: 1vw;
+  text-align: center;
+}
+.hx-slot {
+  width: var(--hx-w);
+  display: grid;
+  justify-items: center;
+  gap: .85dvh;
+  position: relative;
+  min-width: 0;
+}
+.hx-choice .hx-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 360 / 500;
+  background: none;
+  border: 0;
+  padding: 0;
+  filter: drop-shadow(0 .45dvh .3dvh #07040aa8);
+}
+.hx-art { position:absolute; inset:0; pointer-events:none }
+.hx-casting { position: absolute; inset: 0; width:100%; height:100%; pointer-events:none }
+.hx-card::before, .hx-card::after {
+  content: "";
+  position: absolute;
+  width: 19%;
+  height: 16%;
+  left: 40.5%;
+  top: -6%;
+  background: radial-gradient(closest-side, #ecffff, #59baff94 18%, #008cff56 45%, transparent);
+  pointer-events: none;
+}
+.hx-card::after {
+  width: 115%;
+  height: 40%;
+  left: -7.5%;
+  top: 34%;
+  background:
+    radial-gradient(ellipse 8% 38% at 12% 53%, #00eaff55, #002bff44 56%, transparent),
+    radial-gradient(ellipse 8% 38% at 88% 53%, #00eaff55, #002bff44 56%, transparent);
+}
+.hx-seal {
+  position: absolute;
+  width: 32%;
+  aspect-ratio: 1;
+  left: 34%;
+  top: 16.5%;
+  filter: drop-shadow(0 .25dvh .1dvh #0008);
+}
+.hx-seal .augment-badge:has(svg,.sigil),
+.hx-seal .augment-badge:has(svg,.sigil) > i {
+  background: none;
+  clip-path: none;
+  inset: 0;
+}
+.hx-seal .augment-badge :is(.ic,.sigil) { width: 92%; height: 92%; stroke-width: 2.2; stroke: url(#hx-ink); filter:none }
+.hx-seal::before, .hx-seal::after {
+  content: "";
+  position: absolute;
+  inset: -24%;
+  background: radial-gradient(closest-side, #7281ffaf, #544cff66 61%, transparent);
+  opacity: 0;
+  transition: opacity .25s;
+}
+.hx-seal::after {
+  inset: -75% 11% auto auto;
+  width: 29%;
+  height: 29%;
+  background: #fffcd3;
+  clip-path: polygon(50% 0,59% 40%,100% 50%,59% 59%,50% 100%,41% 59%,0 50%,41% 40%);
+  animation: hx-shine 4s ease-in-out infinite;
+}
+.hx-slot:nth-child(3) .hx-seal::after { animation-delay: -1.3s }
+.hx-slot:nth-child(4) .hx-seal::after { animation-delay: -2.6s }
+.hx-card:hover:not(:disabled), .hx-card:focus-visible {
+  filter: brightness(1.16) drop-shadow(0 0 1dvh #65a3ffaf);
+}
+.hx-card:is(:hover,:focus-visible) .hx-seal::before { opacity: 1 }
+.hx-copy {
+  position: absolute;
+  inset: 47% 17% 9%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #f8ede3;
+  font-size: max(12px, calc(var(--hx-w) * .047));
+  line-height: 1.36;
+  text-shadow: 0 .07em .08em #000, 0 0 .14em #000;
+  overflow-wrap: anywhere;
+}
+.hx-copy strong {
+  color: #fffbe9;
+  font-size: 1.32em;
+  font-weight: 900;
+  text-shadow: 0 .08em .08em #08040d, 0 0 .2em #08040d;
+  -webkit-text-stroke: .14em #130913;
+  paint-order: stroke fill;
+  margin-bottom: .5em;
+}
+.hx-copy > span { text-wrap: pretty }
+.hx-copy b { color: #8cedf8; font-size: .92em; margin-bottom: .3em }
+.hx-roll {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  width: 30%;
+  min-width: 68px;
+  min-height: 32px;
+  aspect-ratio: 2.32;
+  background: linear-gradient(#784d19, #4c301b) padding-box, linear-gradient(#ffe6a4, #917144) border-box;
+  border: .12em solid transparent;
+  outline: 2px solid #100a10;
+  color: #fff2d1;
+  font: bold max(18px, calc(var(--hx-w) * .078))/1 Georgia, serif;
+  text-shadow: 0 2px 2px #170e0f;
+  box-shadow: inset 0 0 0 1px #361d13, 0 .15em .18em #0008;
+}
+.hx-roll:disabled {
+  opacity: 1;
+  background: linear-gradient(#20222a, #30303a) padding-box, linear-gradient(#73767a,#454553) border-box;
+  color: #b1b2b9;
+  box-shadow: inset 0 0 0 2px #17161c;
+}
+.hx-roll svg { width: 1em; height: 1em }
+@keyframes hx-shine {
+  0%, 56%, 100% { opacity: 0; transform: scale(.1) rotate(0) }
+  76% { opacity: 1; transform: scale(.98) rotate(85deg) }
+}
+@media (max-height: 450px) and (orientation: landscape), (min-width:550px) and (max-width:660px) {
+  .panel.wide:has(.hx-choice) { --hx-w: min(32vw, 57dvh) }
+  .hx-copy { inset: 43% 15.5% 8%; font-size: max(11px, calc(var(--hx-w) * .051)); line-height:1.23 }
+  .hx-copy strong { margin-bottom:.2em; font-size:1.24em }
+  .hx-copy b { margin-bottom:0 }
+}
+/* Turn the same carved panel on its side, with a separate reroll below the seal. */
+@media (max-width: 660px) and (orientation: portrait), (max-width: 549px), (max-height: 309px) {
+  .panel.wide:has(.hx-choice) { --hx-w: min(96vw, 470px); padding-block: 12px }
+  .panel:has(.hx-choice) .panel-head { margin-bottom: 1.5dvh }
+  .hx-choice { flex-direction: column; align-items: center; gap: 1dvh }
+  .hx-slot { display: block }
+  .hx-choice .hx-card { min-height: clamp(min(54vw,255px),28dvh,min(66vw,310px)); aspect-ratio: auto; padding: 10% 9% 10% 36% }
+  .hx-casting { top: 50%; left: 50%; width: 62%; height: 161.29%; transform:translate(-50%,-50%) rotate(-90deg) }
+  @supports (width: 1cqh) {
+    .hx-art { container-type:size }
+    .hx-casting { width: 100cqh; height: 100cqw }
+  }
+  .hx-seal { width: 20%; left: 14%; top: 25% }
+  .hx-seal::after { top: 0 }
+  .hx-copy { position:relative; inset:auto; font-size: clamp(12px,3.4vw,16px) }
+  .hx-copy strong { margin-bottom: .25em }
+  .hx-roll { position: absolute; width: 16%; min-width: 56px; left: 24%; top: 68%; translate: -50% -50% }
+  .hx-card::before, .hx-card::after { display: none }
+}
+@media (prefers-reduced-motion:reduce) { .hx-seal::after { animation:none } }

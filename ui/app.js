@@ -3,13 +3,14 @@ import {deployModels,dragModel,previewModels,showRange,showGearTargets} from './
 import {openModel} from './showcase.js'
 import {validSave} from '../game/save.js'
 import { HEROES, ITEMS } from '../game/content.js'
-import { isComponent } from '../game/gear.js'
+import { railView } from './rail-view.js'
+import { isComponent, ensureRemover, isRemover } from '../game/gear.js'
 import { createMatch, act, sellValue, mutationTargets } from '../game/match.js'
 import { autoSlot, suggestedTeam } from '../game/ai.js'
 import { icon, escapeHTML as esc, itemIcon, coin, crystal } from './art.js'
 import { openLibrary, getPlan } from './library.js'
 import { lobby, user, modes, readSave, writeSave, saveUser, record, themes, packs, btn, profile, history, quests, claim, store, payments } from './profile.js'
-import { arena, forgePanel, seasonChoice, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
+import { arena, bench, equipmentFocus, forgePanel, seasonChoice, scout, report, choice, podium, timeline, unitAt, incomeInfo, forgeConfirm } from './arena.js'
 import { createReplay } from './replay.js'
 import { mountMeter } from './combat-meter.js'
 import { sound,volume } from './sound.js'
@@ -22,9 +23,11 @@ if(android)document.documentElement.classList.add('android-game')
 const key='yunhai.match.s13.v2'
 let saved=readSave(key),g=null,selected=-1,item=-1,hover=-1,focusPos=-1,drag=null,ignoreClick=0
 let replay=null,paused=false,timer,confirmAction,backAction,metric='damage',side=0
-let spirits
+let previousDuel,returnMatch
+let spirits,updateMeter,rail=0,folded=false,standings=true,rewatching=false
 const me=()=>g?.players[0]
 const active=()=>g?.phase==='prep'&&!overlay.firstChild&&!$('.codex-library,.showcase')
+const canGear=()=>active()||g?.phase==='battle'&&replay?.canEdit&&!rewatching&&!overlay.firstChild&&!$('.codex-library,.showcase')
 const myUnits=()=>me().board.concat(me().bench)
 function toast(msg) {
   const box=$('#toast')
@@ -41,7 +44,7 @@ function cache(){
 function render(){
   document.body.classList.toggle('reduced',!user.motion)
   spirits?.destroy()
-  app.innerHTML=g?arena(g,selected,item):lobby(saved)
+  app.innerHTML=g?arena(g,selected,item,rail,folded,standings):lobby(saved)
   deployModels(g,selected,item)
   spirits=g?companions(g):null
   updateGlitch()
@@ -83,11 +86,22 @@ function confirm(title,body,action,label='确定',back=null){
   confirmAction=action
   panel(title,body+'<div class="buttons"><button class="soft" data-a="close">取消</button><button data-a="yes" class="primary">'+label+'</button></div>',{back})
 }
+function checkpoint(){
+  if(!rewatching&&g?.battle?.live&&replay?.canEdit){
+    g.battle.live.tick=replay.tick
+    cache()
+  }
+}
 function home(){
+  checkpoint()
+  returnMatch=null;rewatching=false
   replay?.destroy();replay=null;paused=false;hide();clear();g=null;render()
 }
 function enter(game){
   g=game
+  if(previousDuel?.saveId!==g.saveId||!g.lastBattle)previousDuel=null
+  ensureRemover(me())
+  rail=0;folded=false;standings=true;rewatching=false
   clear();hide();cache();render()
   if(g.phase==='battle') play()
   if(g.phase==='choice')decisions()
@@ -106,41 +120,118 @@ function decisions(){
   }
   panel(...choice(g,focusPos),{locked:true,wide:true})
 }
-function play(){
+function play(again=false){
+  rewatching=again
   replay?.destroy()
   paused=false
   hide()
   $('#toast').classList.remove('on')
   const b=g.battle
-  const updateMeter=mountMeter($('.arena'),b)
-  replay=createReplay($('#replay'),b,{motion:user.motion,speed:user.speed,reserves:me().bench,sound,onSalvo:spirits?.settle,onFinish(){
-    sound('finish');metric='damage';side=0;showReport(true)
-  },onTick(t){
+  updateMeter=mountMeter($('.arena'),b)
+  replay=createReplay($('#replay'),b,{motion:user.motion,speed:user.speed,reserves:me().bench,
+    rosterSlots:again?[]:me().board,startTick:again?0:b.live?.tick??0,sound,onSalvo:spirits?.settle,onFinish(){
+    if(g?.battle!==b)return
+    if(drag)drop({pointerId:drag.pointer,clientX:0,clientY:0,type:'pointercancel'})
+    sound('finish')
+    if(again){
+      // A rewatch is read-only. Restore the current shop and roster exactly.
+      replay.destroy();replay=null;rewatching=false;paused=false
+      g=returnMatch.game;rail=returnMatch.rail;folded=returnMatch.folded
+      returnMatch=null
+      clear();render()
+      if(g.phase==='end')end()
+      return
+    }
+    // Keep the previous round in memory without storing an extra frame log.
+    // Capture the roster before settlement applies rewards and opens the shop.
+    const snapshot={...g,battle:null,lastBattle:null}
+    previousDuel=typeof structuredClone==='function'?structuredClone(snapshot):JSON.parse(JSON.stringify(snapshot))
+    previousDuel.battle=b
+    doAction('next')
+  },onTick(t,units){
     updateMeter(t)
+    if(rail===1)markFallen(units)
     $('#clock').textContent=Math.max(0,Math.ceil(b.duration-t))
     $('.timer i').style.width=Math.max(0,100-100*t/(b.duration||1))+'%'
   }})
 }
-function showReport(current){
-  const b=current?g.battle:g.lastBattle
-  panel((current?'':'上一轮 · ')+(['胜利','战败'][b.winner]||'平局'),report(b,current,metric,side),{locked:current})
-  $('.panel').dataset.battle=current?'current':'previous'
+function markFallen(units){
+  for(const button of app.querySelectorAll('.live-picks button')){
+    const uid=me().board[button.dataset.i].uid
+    const fallen=units.some(u=>u.uid===uid&&!u.side&&u.hp<=0)
+    button.classList.toggle('fallen',fallen)
+  }
+}
+// Keep the running replay and its 3D field mounted when changing tabs or gear.
+function refreshGear(){
+  if(g.phase!=='battle')return render()
+  const stock=$('.battle-gear'),x=stock.scrollLeft,y=stock.scrollTop
+  $('.leftbar').outerHTML=railView(g,item,rail)
+  $('.battle-gear').scrollTo(x,y)
+  $('.equipment-focus').outerHTML=equipmentFocus(g,selected,item,rail)
+  $('.bench').outerHTML=bench(me(),selected,true)
+  $('.arena').classList.toggle('gearing',item>=0)
+  for(const target of app.querySelectorAll('.combat-target'))
+    target.classList.toggle('chosen',+target.dataset.i===selected)
+  if(rail===1)markFallen(g.battle.frames[replay.tick].units)
+}
+function unselect(){
+  clear()
+  refreshGear()
+}
+function refit(type,a,b){
+  if(!canGear())return toast(rewatching?'回放中仅可查看装备':'本轮战斗已结束')
+  const frames=g.battle.frames
+  const removing=type==='unequip'||type==='equip'&&isRemover(me().items[a])
+  const error=act(g,type,a,b,replay.tick)
+  if(error){toast(error);sound('error');return}
+  clear()
+  if(type==='unequip'&&unitAt(me(),a)?.items.length)selected=a
+  rail=1
+  if(frames!==g.battle.frames){
+    updateMeter=mountMeter($('.arena'),g.battle)
+    replay.refresh()
+  }
+  refreshGear()
+  cache()
+  sound(type)
+  toast(removing?'已拆卸 · 装备已放回背包':type==='combine'?'已合成装备':'穿戴成功')
+}
+function showReport(){
+  const b=g.lastBattle
+  if(!b)return
+  const canReplay=g.phase!=='battle'&&previousDuel?.battle.stage===b.stage
+  const title=g.phase==='end'?'末轮':'上一轮'
+  panel(title+' · '+(['胜利','战败'][b.winner]||'平局'),report(b,canReplay,metric,side),{back:g.phase==='end'?end:null})
+}
+function rewatch(){
+  if(!previousDuel||g.phase==='battle'||previousDuel.battle.stage!==g.lastBattle?.stage)return
+  returnMatch={game:g,rail,folded}
+  hide();clear();rail=0;folded=false
+  g=previousDuel
+  render()
+  play(true)
 }
 function end(){
   panel((g.placement===1?'云海之巅 · ':'对局结束 · ')+'第 '+g.placement+' 名',podium(g),{wide:true,locked:true})
 }
 function doAction(type,...args){
+  if(g.phase==='battle'&&['equip','unequip','combine'].includes(type))return refit(type,...args)
   const p=me(),before=p.level
   const rank=id=>Math.max(0,...myUnits().filter(u=>u?.id===id).map(u=>u.star))
   const bought=type==='buy'?p.shop[args[0]]:null
   const old=bought!=null?rank(bought):0
   const error=act(g,type,...args)
   if(error){toast(error);sound('error');return}
-  if(type==='next'){replay?.destroy();replay=null}
+  if(type==='next'){replay?.destroy();replay=null;rewatching=false;paused=false}
+  if(['start','next','choose'].includes(type)){rail=0;folded=false;standings=true}
   hide()
   if(p.level>before) {sound('level');toast('升至 '+p.level+' 级 · 可上阵 '+p.capacity+' 名棋子')}
   else if(bought!=null&&old&&rank(bought)>old){sound('level');toast(HEROES[bought].name+' 升至 '+rank(bought)+' 星')}
-  else sound(type)
+  else if(type==='next'&&g.phase==='prep'){
+    const b=g.lastBattle
+    toast((['胜利','战败'][b.winner]||'平局')+'　'+(b.damage?'−'+b.damage+' 生命　':'')+'+'+b.rewards.gold+' 金币')
+  }else sound(type)
   clear()
   if(type==='unequip')selected=args[0]
   if(g.phase==='end')record(g)
@@ -189,11 +280,18 @@ function combine(type,a,b){
   doAction(type,a,b)
 }
 function cell(k){
-  if(!active())return
+  if(!canGear())return
+  if(g.phase==='battle'){
+    if(!unitAt(me(),k))return
+    if(item>=0)return combine('equip',item,k)
+    selected=selected===k?-1:k
+    rail=1
+    return refreshGear()
+  }
   if(item>=0)return combine('equip',item,k)
   if(selected===k)clear()
   else if(selected>=0)return doAction('move',selected,k)
-  else if(unitAt(me(),k))selected=k
+  else if(unitAt(me(),k)){selected=k;rail=1}
   else return
   render()
 }
@@ -216,7 +314,7 @@ function action(a,i,el){
     case 'replace':return confirm('另开新局','当前对局进度将被覆盖，本局不计入战绩。',start,'开始新局')
     case 'resume':return enter(saved)
     case 'home':case 'leave':return home()
-    case 'clear':clear();return render()
+    case 'clear':return unselect()
     case 'yes':{const run=confirmAction;hide();return run?.()}
     case 'close':return close()
     case 'profile':return panel('弈师档案',profile())
@@ -267,20 +365,36 @@ function action(a,i,el){
     }
     case 'snack':return doAction('snack',selected)
     case 'standings':
-      el.setAttribute('aria-pressed',String($('.arena').classList.toggle('show-ranks')))
+      standings=$('.arena').classList.toggle('show-ranks')
+      el.setAttribute('aria-pressed',String(standings))
       return
+    case 'fold':
+      folded=!folded
+      return render()
     case 'rail':
+      rail=i
+      if(selected>=0||item>=0||g.phase==='battle')return unselect()
       $('.leftbar').dataset.rail=i
       for(const tab of $('.leftbar').querySelectorAll('[data-a=rail]'))
-        tab.setAttribute('aria-pressed',String(tab===el))
+        tab.setAttribute('aria-pressed',String(+tab.dataset.i===i))
       return
-    case 'gear':
-      if(!active())return
-      if(item===i)clear()
-      else if(item>=0)return combine('combine',item,i)
-      else if(selected>=0)return combine('equip',i,selected)
+    case 'strip':
+      if(selected>=0)return doAction('equip',i,selected)
+      return
+    case 'gear':{
+      if(!canGear())return inspect(a,i)
+      const bag=me().items,id=bag[i]
+      if(selected>=0)return combine('equip',i,selected)
+      if(item===i){
+        // Duplicate components share a single stack. A second tap opens
+        // the normal confirmation with two distinct inventory positions.
+        const second=bag.findIndex((v,j)=>v===id&&j!==i)
+        if(isComponent(id)&&second>=0)return combine('combine',item,second)
+        clear()
+      }else if(isComponent(bag[item])&&isComponent(id))return combine('combine',item,i)
       else item=i
-      return render()
+      return refreshGear()
+    }
     case 'unequip':return doAction('unequip',selected,i)
     case 'dummies':return panel('战场造物',me().season.dummies.map(d=>`<div class="feat"><div><strong>${esc(d.name)}</strong><small>开战时自动上场，不占用上阵人口。</small><small>${d.items.map(i=>ITEMS[i].name).join(' · ')}</small></div></div>`).join(''))
     case 'encounter':return panel('开局奇遇 · '+g.encounter.name,'<p>'+g.encounter.desc+'</p>')
@@ -295,14 +409,14 @@ function action(a,i,el){
     case 'pause':paused=!paused;replay.pause(paused);$('[data-a=pause]').innerHTML=paused?icon('play')+' 继续':icon('pause')+' 暂停';return
     case 'speed':user.speed=user.speed>=4?1:user.speed*2;saveUser();replay.speed(user.speed);el.textContent=user.speed+'×';return
     case 'skip':return replay.skip()
-    case 'again':hide();render();return play()
-    case 'report':metric='damage';side=0;return showReport(false)
+    case 'again':return rewatch()
+    case 'report':metric='damage';side=0;return showReport()
     case 'side':case 'metric':
       if(a==='side')side=1-side
       else metric=el.dataset.key
-      return showReport($('.panel').dataset.battle==='current')
-    case 'buy':case 'sell':case 'lock':case 'start':case 'roll':case 'xp':case 'next':
-      if(a!=='next'&&!active())return
+      return showReport()
+    case 'buy':case 'sell':case 'lock':case 'start':case 'roll':case 'xp':
+      if(!active())return
       return doAction(a,i)
   }
 }
@@ -312,7 +426,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-a]')
   if(!el||el.disabled||overlay.firstChild&&!overlay.contains(el))return
   const a=el.dataset.a
-  if(!['buy','sell','start','roll','xp','next'].includes(a))sound()
+  if(!['buy','sell','start','roll','xp'].includes(a))sound()
   action(a,Number(el.dataset.i),el)
 })
 document.addEventListener('submit',e=>{
@@ -369,13 +483,14 @@ window.yunhaiBack=()=>{
     return true
   }
   if(!g)return false
-  if(selected>=0||item>=0){clear();render()}
+  if(selected>=0||item>=0)unselect()
   else settings()
   return true
 }
 function suspendPlay(){
   if(drag)drop({pointerId:drag.pointer,clientX:0,clientY:0,type:'pointercancel'})
   if(g?.phase==='battle'&&replay&&!paused)action('pause')
+  checkpoint()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendPlay()})
 window.addEventListener('yunhaihide',suspendPlay)
@@ -384,7 +499,7 @@ document.addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||$('.codex-library,.showcase'))return
   if(e.key==='Escape'){
     if(overlay.firstChild){if($('.veil').dataset.locked!=='true')close();return}
-    if(selected>=0||item>=0){clear();return render()}
+    if(selected>=0||item>=0)return unselect()
     return settings()
   }
   if(!g||overlay.firstChild||drag)return
@@ -396,15 +511,15 @@ document.addEventListener('keydown',e=>{
 })
 app.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'&&e.isPrimary&&e.button===0&&selected<0&&item<0&&!drag&&
-    e.target.closest('.field')&&!e.target.closest('.occupied,.spire')){
+    e.target.closest('.field')&&!e.target.closest('.occupied,.spire,.combat-target')){
     spirits?.move(e.clientX,e.clientY)
   }
-  if(!active()||e.button!==0||drag)return
+  if(!canGear()||e.button!==0||drag)return
   const el=e.target.closest('[data-a=cell],[data-a=gear]')
   if(!el)return
   const gear=el.dataset.a==='gear',k=+el.dataset.i,u=unitAt(me(),k)
   if(gear&&e.pointerType==='touch')return
-  if(!gear&&!u)return
+  if(!gear&&(!active()||!u))return
   drag={gear,k,x:e.clientX,y:e.clientY,pointer:e.pointerId,art:gear?itemIcon(me().items[k]):''}
 })
 document.addEventListener('pointermove',e=>{
@@ -421,7 +536,7 @@ document.addEventListener('pointermove',e=>{
   }
   if(!drag.gear)dragModel(drag.k,e.clientX,e.clientY)
   drag.el.style.left=e.clientX+'px';drag.el.style.top=e.clientY+'px'
-  $('.slot.over')?.classList.remove('over')
+  $('[data-a=cell].over')?.classList.remove('over')
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-a=cell]')
   target?.classList.add('over')
   if(drag.gear)gearFocus(target)
@@ -437,9 +552,9 @@ function drop(e){
     dragModel(null)
     showRange(me()?.board[selected],selected,g)
   }
-  d.el.remove();$('.arena')?.classList.remove('dragging');$('.slot.over')?.classList.remove('over')
+  d.el.remove();$('.arena')?.classList.remove('dragging');$('[data-a=cell].over')?.classList.remove('over')
   ignoreClick=performance.now()+80
-  if(!active()||!target||e.type==='pointercancel')return
+  if((d.gear?!canGear():!active())||!target||e.type==='pointercancel')return
   const a=target.dataset.a,i=+target.dataset.i
   if(d.gear&&a==='cell')return combine('equip',d.k,i)
   if(d.gear&&a==='gear'&&d.k!==i)return combine('combine',d.k,i)

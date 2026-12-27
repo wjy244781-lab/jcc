@@ -1,7 +1,9 @@
 import { islandAir } from './island-air.js'
 import { rowScale } from './board-space.js'
-import { HEROES, grades, AUGMENTS, ITEMS, MUTATIONS, TRAITS, synergies, starHp, starPower, skillText } from '../game/content.js'
-import { isComponent } from '../game/gear.js'
+import { HEROES, AUGMENTS, ITEMS, MUTATIONS, TRAITS, synergies, starHp, starPower, skillText } from '../game/content.js'
+import { goldenRemover, isRemover } from '../game/gear.js'
+import { railView, seasonProgress } from './rail-view.js'
+import { hexChoice } from './hex-choice.js'
 import { mutationTargets, odds, xpNeed, sellValue, income, recipe } from '../game/match.js'
 import { portrait, rarity, icon, coin, itemIcon, traitIcon, escapeHTML as esc } from './art.js'
 import { btn, user, modes } from './profile.js'
@@ -9,7 +11,7 @@ import { getPlan } from './library.js'
 import { labCells } from '../game/season.js'
 import { actorId } from './appearance.js'
 import { spire,augmentBadge } from './spire.js'
-import { overheadItems } from './nameplate.js'
+import { overheadItems, rosterPlate } from './nameplate.js'
 
 const stars=n=>'★'.repeat(n)
 const face=p=>p.id===0?user.avatar:[0,11,16,29,37,45,53,61][p.id]
@@ -18,11 +20,11 @@ const traitsText=h=>h.traits.map(i=>TRAITS[i].name).join(' · ')
 const all=p=>p.board.concat(p.bench)
 const gearIcon=i=>`<span title="${ITEMS[i].name}　${ITEMS[i].desc}">${itemIcon(i)}</span>`
 const formAt=(h,k)=>h.back&&k>=14&&k<28?h.back:h
-function slot(k,u,selected,enemy=false,lab=false,sacrifice=false){
+function slot(k,u,selected,enemy=false,lab=false,sacrifice=false,battle=false){
   const h=u&&HEROES[u.id]
   const label=h?h.name+' '+u.star+' 星':k>=28?'备战席 '+(k-27):'空位 '+(k+1)
   const title=h?`${h.name} · ${traitsText(h)} · ${formAt(h,k).skill}`:''
-  return `<button class="slot ${u?'occupied':''} ${!enemy&&selected===k?'chosen':''} ${lab?'lab':''}" data-a="${enemy?'foe':'cell'}" data-i="${k}" aria-label="${lab?'试验格 ':''}${label}" title="${lab?'试验格 · 试验品在此共享加成 ':''}${title}">${sacrifice?'<span class="lab-mark">献祭</span>':lab&&!u?'<span class="lab-mark">试验</span>':''}${u&&k<28?'<span class="piece-grip"></span>':''}</button>`
+  return `<button class="slot ${u?'occupied':''} ${!enemy&&selected===k?'chosen':''} ${lab?'lab':''}" data-a="${enemy?'foe':'cell'}" data-i="${k}" aria-label="${lab?'试验格 ':''}${label}" title="${lab?'试验格 · 试验品在此共享加成 ':''}${title}">${sacrifice?'<span class="lab-mark">献祭</span>':lab&&!u?'<span class="lab-mark">试验</span>':''}${u&&k<28?'<span class="piece-grip"></span>':''}${battle&&u?`<div class="reserve-worn">${rosterPlate(u,k)}</div>`:''}</button>`
 }
 function field(g,selected,playing){
   let s=''
@@ -38,21 +40,8 @@ function field(g,selected,playing){
   }
   return `<div class="field">${s}${playing?'<div id="replay"></div>':''}</div>`
 }
-function bench(p,selected,battle){
-  return `<div class="bench" ${battle?'inert':''}>${p.bench.map((u,i)=>slot(i+28,u,selected)).join('')}</div>`
-}
-function seasonProgress(s,id,level){
-  if(!s)return ''
-  if(id===5)return '赞助 · '+s.sponsors.map(i=>ITEMS[i].name).join(' / ')
-  if(!level)return ''
-  if(id===0&&level>=3)return '去上城搞钱 '+s.family+'/10'
-  if(id===6)return '微光 '+s.shimmer+' · 生命 +'+s.baronHp
-  if(id===8)return '征服 '+s.conquest+' 层 · 宝箱 '+s.chests
-  if(id===10)return '试验格 '+(level===1?2:3)+' 个'
-  if(id===24)return '武器库倒计时 '+(3-s.rumbleRounds%3)+' 轮'
-  if(id===27)return s.melSaved?'已触发保护':'施法 '+s.melCasts+'/12'
-  if(id===35)return '生命 +'+s.vanderHp+' · 法强 +'+s.silcoAp
-  return ''
+export function bench(p,selected,battle){
+  return `<div class="bench">${p.bench.map((u,i)=>slot(i+28,u,selected,false,false,false,battle)).join('')}</div>`
 }
 function traitList(p){
   return synergies(p).map(({id,count,level})=>{
@@ -62,32 +51,23 @@ function traitList(p){
     <small>${t.levels.map((n,i)=>`<em class="${i+1===level?'lit':''}">${n}</em>`).join(' ')}</small>${progress?`<i>${progress}</i>`:''}</button>`
   }).join('')||'<small>上阵棋子以激活羁绊</small>'
 }
-function battleTools(p){
-  const count=new Map()
-  for(const id of p.items)count.set(id,(count.get(id)||0)+1)
-  const goods=Array.from(count,([id,n])=>`<button data-a="items" data-i="${id}" aria-label="${ITEMS[id].name} × ${n}" title="${ITEMS[id].name}　${ITEMS[id].desc}">${itemIcon(id)}${n>1?`<b>${n}</b>`:''}</button>`).join('')
-  return `<aside class="leftbar battle-tools" data-rail="1">
-    <div class="battle-tabs">
-      <button data-a="rail" data-i="0" aria-pressed="false" aria-label="羁绊" title="羁绊"><svg viewBox="0 0 32 32"><path d="M16 2 28 9v14l-12 7-12-7V9Z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 9 22 12v8l-6 3-6-3v-8Z"/></svg></button>
-      <button data-a="rail" data-i="1" aria-pressed="true" aria-label="装备栏" title="装备栏"><svg viewBox="0 0 32 32"><path d="m9 3 7 5 7-5 4 4-5 5H10L5 7ZM4 8l5 6H4l-3-2Zm24 0-5 6h5l3-2ZM7 16l4-2h10l4 2-1 8-8 5-8-5Zm1 10 8 5 8-5-8 2Z"/></svg><b>${count.size}</b></button>
-      ${btn('items','装备百科','book')}
-    </div>
-    <div class="battle-gear">${goods}</div>
-    <div class="battle-traits"><button class="encounter" data-a="encounter">${icon('gem')}开场奇遇${icon('right')}</button>${traitList(p)}</div>
-  </aside>`
+function removeButtons(p,u){
+  const golden=p.items.indexOf(goldenRemover)
+  return u.items.map((id,i)=>`<button class="unwear" title="${ITEMS[id].desc}" data-a="unequip" data-i="${i}">${gearIcon(id)}${ITEMS[id].name}<small>${golden<0?'卸下 2 金':'免费卸下'}</small></button>`).join('')+
+    (u.items.length&&golden>=0?`<button class="strip-all" data-a="strip" data-i="${golden}">${gearIcon(goldenRemover)}全部拆卸<small>∞</small></button>`:'')
 }
-function sidebar(g,selected,item){
-  const p=g.players[0],u=unitAt(p,selected),c=p.items[item]
-  return `<aside class="leftbar glass${u||c!=null?' inspecting':''}">
-      ${u?details(u,selected,p):c!=null?`<div class="itemsel">${btn('clear','取消选择','close')}<h3>${ITEMS[c].name}</h3><p>${ITEMS[c].desc}</p><small>${ITEMS[c].consumable?'点棋子使用道具':'点棋子穿戴'}${isComponent(c)?'，或选第二件散件合成':''}</small></div>`:
-        `<button class="encounter" data-a="encounter" title="${g.encounter.desc}">${icon('gem')} ${g.encounter.name} ${icon('right')}</button>
-        <div class="active-list">${traitList(p)}</div>
-        ${p.season.dummies?.length?`<button class="field-dummies" data-a="dummies">造物 × ${p.season.dummies.length} ${icon("right")}</button>`:''}
-        `}
-      <div class="bag"><button data-a="items">装备栏 <small>${p.items.length}</small> ${icon('book')}</button>
-        <div class="goods">${p.items.map((id,i)=>`<button data-a="gear" data-i="${i}" title="${ITEMS[id].name}　${ITEMS[id].desc}" class="${i===item?'chosen':''}">${itemIcon(id)}</button>`).join('')||'<small>击败野怪可获得装备</small>'}</div>
-      </div>
-    </aside>`
+export function equipmentFocus(g,selected,item,tab){
+  const p=g.players[0],u=unitAt(p,selected),id=p.items[item],playing=g.phase==='battle'
+  const content=u?(playing?`<div class="unit-info">${btn('clear','取消选择','close')}
+    <h3>${HEROES[u.id].name} <small>${stars(u.star)}</small></h3>
+    <small>${selected>=28?'备战席':'场上'} · ${u.items.length?'点击装备免费卸下':'从左侧选一件装备'}</small>
+    ${removeButtons(p,u)}</div>`:details(u,selected,p)):id!=null?`<div class="itemsel">
+    ${btn('clear','取消选择','close')}<h3>${gearIcon(id)}${ITEMS[id].name}</h3>
+    <p>${ITEMS[id].desc}</p><small>${isRemover(id)?'点己方棋子，卸下全部装备':ITEMS[id].consumable?'点棋子使用道具':'点击己方棋子穿戴'}</small></div>`:''
+  // Portrait shortcuts are stable tap targets, including fallen units whose
+  // items can be passed on but which cannot be revived by equipment.
+  const picks=playing&&tab===1?p.board.map((unit,k)=>unit?`<button data-a="cell" data-i="${k}" class="${selected===k?'chosen':''}" aria-label="${HEROES[unit.id].name}换装 · ${k+1}号位" title="${HEROES[unit.id].name}">${portrait(unit.id)}<small>${'◆'.repeat(unit.items.length)}</small></button>`:'').join(''):''
+  return `<div class="equipment-focus">${content?`<aside class="glass loadout-info">${content}</aside>`:''}${picks?`<div class="live-picks">${picks}</div>`:''}</div>`
 }
 function details(u,k,p){
   const h=HEROES[u.id],form=formAt(h,k)
@@ -102,16 +82,16 @@ function details(u,k,p){
   ${perk?`<button data-a="augments" data-i="${perk.id}" class="gold">专属强化 · ${perk.name} ${icon('right')}</button><p>${perk.desc}</p>`: ''}
   ${u.mutation!=null?`<button class="gold" data-a="mutations" data-i="${u.mutation}">✦ ${MUTATIONS[u.mutation].name}</button>`:''}
   ${u.snacks>0?`<button data-a="snack" class="mint">轻食点心 ×${u.snacks} · 消耗 3 点弈师生命</button>`:''}
-  ${u.items.map((id,i)=>`<button class="unwear" title="${ITEMS[id].desc}" data-a="unequip" data-i="${i}">${gearIcon(id)}${ITEMS[id].name}<small>卸下 2</small></button>`).join('')}
+  ${removeButtons(p,u)}
   <div class="operate"><button class="soft" data-a="place">${k>=28?'上阵':'下场'}</button><button class="danger" data-a="sell" data-i="${k}">出售 ${coin}${sellValue(u)}</button></div></div>`
 }
 function ranking(g){
   return `<aside class="rightbar glass"><h3>弈师榜 <small>${g.players.filter(p=>p.hp>0).length} / 8</small></h3><div class="ranks">
     ${g.ranking.map(i=>{
       const p=g.players[i]
-      return `<button data-a="scout" data-i="${i}" class="rank ${i===0?'self':''} ${i===g.opponent?'versus':''} ${p.hp<=0?'out':''}">
+      return `<button data-a="scout" data-i="${i}" aria-label="${esc(p.name)} · ${p.hp>0?p.hp+' 生命':'第 '+p.rank+' 名'}" style="--hp:${Math.max(0,Math.min(100,p.hp/(p.maxHp??100)*100))}%" class="rank ${i===0?'self':''} ${i===g.opponent?'versus':''} ${p.hp<=0?'out':''}">
         <span class="rankface">${portrait(face(p))}<small>${p.level}</small></span>
-        <span class="rt"><span><em>${esc(p.name)}</em><b>${p.hp>0?p.hp:'#'+p.rank}</b></span><i><b style="width:${Math.max(0,p.hp)/(p.maxHp??100)*100}%"></b></i></span>
+        <span class="rt"><span><em>${esc(p.name)}</em><span class="rank-hp">${g.phase==='battle'&&i&&p.hp>0?icon('fight'):''}<b>${p.hp>0?p.hp:'#'+p.rank}</b></span></span><i><b style="width:${Math.max(0,p.hp)/(p.maxHp??100)*100}%"></b></i></span>
       </button>`
     }).join('')}</div></aside>`
 }
@@ -145,22 +125,26 @@ function market(g){
    <button data-a="plans">${icon('book')} 阵容搭配</button></div>
   </div>`
 }
-export function arena(g,selected=-1,item=-1){
+export function arena(g,selected=-1,item=-1,tab=0,folded=false,standings=true){
   const battle=g.phase==='battle',p=g.players[0]
+  folded=folded||g.choice?.type==='augment'
   const hint=p.idle?'假装摸鱼 · 本轮仅可开始战斗':p.closed?'延迟开始 · 商店暂时关闭':p.benchLimit===1?'运力不足 · 本阶段仅开放第一个备战位':p.glitch?'商店故障 · 每 2.5 秒刷新，剩余 '+p.glitch+' 次':item!==-1?'点棋子穿戴装备，或点另一件散件合成':selected!==-1?'点击目标位置移动或交换棋子':g.round===1?'点击商店招募棋子，拖动或点击备战席棋子上阵':''
-  return `<section class="arena ${battle?'playing':''} ${selected>=0?'placing':''}">
+  return `<section class="arena ${battle?'playing':''} ${selected>=0?'placing':''} ${folded&&!battle?'folded':''} ${standings?'show-ranks':''}">
     <div class="terrain skin${user.skin}">${islandAir}</div>
     <div class="hud">
       ${btn('help','玩法说明','help')}${btn('heroes','图鉴','book')}
       <button class="opponent" ${g.pve?'data-a="monsters"':'data-a="scout" data-i="'+g.opponent+'"'}>${icon(g.pve?'gem':'fight')} <span>${esc(g.enemy?.name||'镜像对手')}${g.battle?.ghost?' · 镜像':''}</span></button>
       <button class="stage" data-a="timeline" title="查看本局历程"><strong>${g.stage}</strong>
         ${battle?`<span class="timer"><i></i></span><b id="clock">${Math.ceil(g.battle.duration)}</b>`:'<span>备战中</span>'}${icon('down')}</button>
-      <div class="hud-end">${!battle&&!p.idle?'<button data-a="arrange" class="suggest" title="根据当前棋子预览推荐站位">'+icon('card')+' <span>布阵建议</span></button>':''}${g.lastBattle?btn('report','上一轮战报','rank'):''}${battle?btn('standings','切换排名和战斗统计','list'):''}${btn('settings','设置','gear')}${btn('leave','存档并返回大厅','close')}</div>
+      <div class="hud-end">${!battle&&!p.idle?'<button data-a="arrange" class="suggest" title="根据当前棋子预览推荐站位">'+icon('card')+' <span>布阵建议</span></button>':''}${g.lastBattle&&g.phase!=='end'?btn('report','上一轮战报','rank'):''}${battle?btn('standings','切换排名和战斗统计','fight'):btn('fold','收起或展开商店',folded?'up':'down')}${btn('settings','设置','gear')}${btn('leave','存档并返回大厅','close')}</div>
     </div>
-    ${field(g,selected,battle)}${spire(p)}${g.pve||!g.enemy?'':spire(g.enemy,true)}${battle?battleTools(p):'<div class="prep-3d" aria-hidden="true"></div>'+sidebar(g,selected,item)}${ranking(g)}
+    ${field(g,selected,battle)}${spire(p)}${g.pve||!g.enemy?'':spire(g.enemy,true)}${battle?'':'<div class="prep-3d" aria-hidden="true"></div>'}
+    ${railView(g,item,tab)}${ranking(g)}${equipmentFocus(g,selected,item,tab)}
     ${bench(p,selected,battle)}
-    ${battle?`<div class="controls"><button data-a="pause">${icon('pause')} 暂停</button><button data-a="speed">${user.speed}×</button><button data-a="skip">${icon('skip')} 跳过</button></div>`:market(g)}
-    ${hint&&!battle?`<div class="hint">${hint}</div>`:''}
+    ${battle?`<div class="controls"><button data-a="pause">${icon('pause')} 暂停</button><button data-a="speed">${user.speed}×</button><button data-a="skip">${icon('skip')} 跳过</button></div>`:folded?'':market(g)}
+    ${g.phase==='prep'?`<div class="field-count" aria-label="上阵数量"><svg viewBox="0 0 60 54" aria-hidden="true" fill="currentColor"><path d="M2 30Q3 3 30 2Q56 3 58 30L53 47L42 53L44 33L50 19L34 25L32 39H28L26 25L10 19L16 33L18 53L7 47Z"/></svg> ${p.board.filter(Boolean).length} / ${p.capacity}</div>`:''}
+    ${g.phase==='prep'&&folded?`<div class="fold-actions"><button data-a="xp" ${p.idle?'disabled':''}><small>${p.level} 级 · ${p.xp}/${xpNeed(p.level)}</small>${coin} ${p.xpCost??4}<br>购买经验</button><button data-a="start">${icon('fight')} 开始战斗</button><button data-a="fold">${coin} ${p.gold}<br>商店</button></div>`:''}
+    ${hint&&!battle&&!folded&&item===-1&&selected===-1?`<div class="hint">${hint}</div>`:''}
     <button class="drop-sell" data-a="drop-sell">拖到此处出售棋子</button>
   </section>`
 }
@@ -194,29 +178,31 @@ export function seasonChoice(g){
     </button></div>`).join('')}</div>`]
 }
 export function choice(g,pos){
-  const ch=g.choice,p=g.players[0],mut=ch.type==='mutation',aug=ch.type==='augment'
-  if(!mut&&!aug) return ['云市选秀',`<p>按生命值从低到高选取，招募一名棋子并获得对应装备。满席时不能升星的棋子会折成金币。</p>
+  const ch=g.choice,p=g.players[0],mut=ch.type==='mutation'
+  if(ch.type==='augment')return hexChoice(ch,p.augments.includes(34)?2:1)
+  if(!mut) return ['云市选秀',`<p>按生命值从低到高选取，招募一名棋子并获得对应装备。满席时不能升星的棋子会折成金币。</p>
     <div class="draft">${ch.options.map(({id,item},i)=>`<button class="selection" data-a="choose" data-i="${i}"><div data-preview="${id}"></div><strong style="color:${rarity[HEROES[id].cost-1]}">${HEROES[id].name}</strong>${gearIcon(item)}<small>${ITEMS[item].name}</small></button>`).join('')}</div>`]
-  const valid=mut?mutationTargets(p,ch.options[0]):[]
-  return [mut?'异常突变':grades[ch.tier]+'强化符文',`${mut?`<p>选择受益棋子，再点击突变卡确认。灰色棋子不满足当前条件。</p><div class="targets">${all(p).map((u,k)=>u?`<button class="${k===pos?'chosen':''}" ${valid.includes(k)?'':'disabled'} data-a="target" data-preview="${u.id}" title="${HEROES[u.id].name}" data-i="${k}"><small>${stars(u.star)}</small></button>`:'').join('')}</div>`:'<p>选择一项强化。各选项都可以单独重掷。</p>'}
-  <div class="trio ${aug?'perk-choice grade'+ch.tier:'mutation-choice'}">${ch.options.map((id,i)=>{
-    const opt=(mut?MUTATIONS:AUGMENTS)[id]
-    const team=opt.trait!=null?`<b class="mint">${TRAITS[opt.trait].members.map(n=>HEROES[n].name).join(' ＋ ')}</b>`:''
-    return `<div><button class="selection" data-a="choose" data-i="${i}"><span>${aug?augmentBadge(opt):traitIcon(opt.trait??id)}</span><strong>${opt.name}</strong>${team}<p>${(opt.note??opt.desc).replace(/初始赠卡星级见文末。|，见文末。/g,'')}</p></button>${aug?`<button class="soft" data-a="rerollChoice" data-i="${i}" ${ch.rerolled[i]?'disabled':''}>${icon('roll')} ${ch.rerolled[i]?'已重掷':'重掷'}</button>`:''}</div>`
-  }).join('')}</div>${mut?`<div class="buttons"><button class="soft" data-a="rerollChoice">${icon('roll')} 刷新突变　${coin}1</button>持有 ${p.gold} 金币</div>`:''}`]
+  const valid=mutationTargets(p,ch.options[0])
+  return ['异常突变',`<p>选择受益棋子，再点击突变卡确认。灰色棋子不满足当前条件。</p>
+    <div class="targets">${all(p).map((u,k)=>u?`<button class="${k===pos?'chosen':''}" ${valid.includes(k)?'':'disabled'} data-a="target" data-preview="${u.id}" data-i="${k}"><small>${stars(u.star)}</small></button>`:'').join('')}</div>
+    <div class="trio mutation-choice">${ch.options.map((id,i)=>{
+      const opt=MUTATIONS[id]
+      return `<div><button class="selection" data-a="choose" data-i="${i}"><span>${traitIcon(opt.trait??id)}</span><strong>${opt.name}</strong><p>${opt.note??opt.desc}</p></button></div>`
+    }).join('')}</div>
+    <div class="buttons"><button class="soft" data-a="rerollChoice">${icon('roll')} 刷新突变　${coin}1</button>持有 ${p.gold} 金币</div>`]
 }
 export function forgeConfirm(a,b){
   const id=recipe(a,b)
   return id==null?null:`<div class="forging">${gearIcon(a)} + ${gearIcon(b)} ${icon('right')} ${gearIcon(id)} ${ITEMS[id].name}</div><p>${ITEMS[id].desc}</p>`
 }
-export function report(b,current,metric='damage',side=0){
+export function report(b,canReplay,metric='damage',side=0){
   const rows=b.stats.filter(u=>u.side===side).sort((a,b)=>b[metric]-a[metric]),max=Math.max(1,...rows.map(u=>u[metric]))
   const r=b.rewards
   return `<div class="summary"><span>${b.stage}　${esc(b.name)}</span><span>${b.damage?'我方 −'+b.damage+' 生命':b.pve?'野怪已击败':b.ghost?'镜像已击败':'对手 −'+b.dealt+' 生命'}</span><span>${b.duration.toFixed(1)} 秒</span></div>
    <div class="report-tabs"><button data-a="side" class="soft">${side?'敌方':'我方'} ⇄</button>${Object.entries({damage:'输出',taken:'承伤',healing:'治疗'}).map(([key,name])=>`<button class="${key===metric?'primary':'soft'}" data-a="metric" data-key="${key}">${name}</button>`).join('')}</div>
    <div class="results">${rows.map(u=>`<div class="score"><div>${portrait(actorId(u))}</div>${esc(u.name||HEROES[u.id].name)}<small>${stars(u.star)}</small><i><b style="width:${u[metric]*100/max}%"></b></i><strong>${Math.round(u[metric])}</strong></div>`).join('')||'<p>未上阵棋子</p>'}</div>
    <div class="reward">${coin}+${r.gold}　经验 +${r.xp}　${r.items.map(gearIcon).join('')}</div>
-   ${current?`<div class="buttons"><button data-a="again" class="soft">${icon('play')} 重看</button><button data-a="next" class="primary">继续 ${icon('right')}</button></div>`:''}`
+   ${canReplay?`<div class="buttons"><button data-a="again" class="soft">${icon('play')} 重看战斗</button></div>`:''}`
 }
 export function podium(g){
   const h=user.history.find(v=>v.key===g.saveId)
@@ -224,7 +210,7 @@ export function podium(g){
   <div class="final-ranks">${g.ranking.map(i=>{
     const p=g.players[i]
     return `<button class="past ${i?'':'gold'}" data-a="scout" data-i="${i}"><strong>#${p.rank}</strong><div>${esc(p.name)}<small>${p.wins} 胜 ${p.losses} 负</small></div><div class="squad">${p.board.map(u=>u?`<div>${portrait(u.id)}<small>${stars(u.star)}</small></div>`:'').join('')}</div></button>`
-  }).join('')}</div><div class="buttons"><button class="soft" data-a="home">返回大厅</button><button class="soft" data-a="timeline">本局历程</button><button class="primary" data-a="new">再来一局</button></div>`
+  }).join('')}</div><div class="buttons"><button class="soft" data-a="home">返回大厅</button><button class="soft" data-a="timeline">本局历程</button><button class="soft" data-a="report">末轮战报</button><button class="primary" data-a="new">再来一局</button></div>`
 }
 
 export function timeline(g){

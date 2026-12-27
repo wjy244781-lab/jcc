@@ -23,11 +23,51 @@
 .mini-base.highlighted:before { box-shadow:0 0 .2em .09em #ffd55d }
 
 /* The bar, shield and item strip move with the same articulated actor. */
-.nameplate,.yh-loadout { position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none }
-.nameplate { bottom:var(--head) }
-.nameplate .piece-health { position:static;left:auto;width:1.28em;height:max(3px,.108em);border-radius:1px }
-.yh-loadout[hidden],.piece-info[hidden] { display:none }
-.yh-loadout .yh-gauge { position:relative;inset:auto;width:1.08em }
+.arena {
+  --bar-size:clamp(32px,min(3.92vw,8.8vh),118px);
+  --stroke:clamp(1px,calc(var(--bar-size)*.035),4px);
+}
+.arena :is(.nameplate,.yh-loadout) {
+  position:absolute;left:50%;transform:translateX(-50%);display:flex;
+  flex-direction:column;align-items:flex-start;pointer-events:none;
+  width:var(--bar-size);font-size:inherit;gap:clamp(1px,.1vw,3px);
+}
+.nameplate {bottom:var(--head)}
+.yh-loadout[hidden],.piece-info[hidden] {display:none}
+.arena .yh-gauge {
+  --hp-top:#b2fc87;--hp-low:#73cd68;
+  position:relative;inset:auto;align-self:flex-end;
+  width:83%;height:max(7px,calc(var(--bar-size)*.202));overflow:visible;
+  background:#0a1420;border:var(--stroke) solid #0a1420;border-left-width:0;
+  grid-template-rows:2.3fr 1fr;gap:0;border-radius:0;box-shadow:0 1px 1px #102032b8;
+}
+.arena :is(.rival,.is-foe) .yh-gauge {--hp-top:#ffaf62;--hp-low:#de7344}
+.arena .yh-gauge>span {overflow:hidden;background:#282f34}
+.arena .yh-gauge>span:last-child {background:#162634}
+.arena .yh-gauge .yh-power {background:#438cc8}
+.arena .yh-gauge>span:first-of-type:after {
+  content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,#081926a8 0 calc(var(--stroke)*.7),transparent calc(var(--stroke)*.7) var(--division));
+}
+.rank-pip {
+  position:absolute;right:99%;top:50%;transform:translateY(-50%);
+  height:148%;width:24%;background:#09131c;
+  clip-path:polygon(0 50%,39% 0,100% 0,100% 100%,39% 100%)
+}
+.rank-pip:after {
+  content:"";position:absolute;inset:19% 14%;background:linear-gradient(#ffdb8a,#a4543a);
+  clip-path:polygon(0 50%,52% 0,52% 28%,28% 50%,52% 72%,52% 100%,0 50%,76% 50%,76% 0,100% 0,100% 100%,76% 100%,76% 50%)
+}
+.yh-gauge:not([data-star="1"]) .rank-pip {
+  width:29%;height:216%;clip-path:polygon(0 50%,52% 0,100% 19%,100% 81%,52% 100%)
+}
+.yh-gauge:not([data-star="1"]) .rank-pip:after {
+  inset:14% 7%;background:linear-gradient(140deg,#edffff 10%,#7eb1d4 60%,#e5fffa);
+  clip-path:polygon(evenodd,0 50%,42% 10%,84% 50%,42% 90%,0 50%,20% 50%,42% 70%,62% 50%,42% 30%,20% 50%,0 50%,42% 0,88% 26%,88% 74%,42% 100%,90% 49%,42% 0)
+}
+.yh-gauge:is([data-star="3"],[data-star="4"]) .rank-pip:after {
+  background:linear-gradient(#fff2a4,#ffb629 64%,#fde36c);clip-path:polygon(0 46%,23% 48%,12% 18%,40% 43%,50% 0,61% 43%,87% 18%,77% 48%,100% 46%,50% 98%)
+}
 .yh-life,.yh-protect,.yh-power { transition:transform 90ms linear }
 .yh-gauge .yh-protect { transform-origin:left }
 .yh-trail { background:#ffe8ae;transition:transform .32s .09s ease-out }
@@ -50,17 +90,20 @@
 .targeted .wear-preview b { display:inline }
 .targeted .wear-preview { box-shadow:0 0 .5em #ffe595 }
 .arena:has(.leftbar.inspecting) .hint { display:none }
-.equipping .piece-info:not(.rival) .piece-stars { display:none }
 .refit .worn { animation:forge-glint .54s ease-out }
 .mini-base:is(.summoned,.ascend):after { width:1.55em;height:1.55em;top:-1.32em;left:-.775em;background:repeating-conic-gradient(transparent 0deg 15deg,#fff6bb 17deg 19deg,transparent 23deg 30deg);box-shadow:inset 0 0 .29em var(--rare,#ffc764);animation:arrival .49s both }
 .mini-base.ascend:after { animation-duration:.84s;box-shadow:0 0 .43em #ffe378,inset 0 0 .28em #fffad5 }
 @keyframes arrival { 0% { transform:scale(.38);opacity:0 } 32% { opacity:1 } 100% { transform:scale(1.55) rotate(40deg);opacity:0 } }
 @keyframes forge-glint { 0% { transform:translateY(-70%) scale(1.42);filter:brightness(3) } 60% { transform:scale(.92) } }
-.yh-loadout .worn { width:clamp(11px,.378em,29px) }
-.reserve .nameplate { bottom:calc(var(--head) - .09em) }
-.reserve .worn { width:clamp(10px,.445em,26px) }
-.first-row .worn { width:clamp(10px,.409em,23px) }
-.yh-loadout.first-row .worn { width:clamp(10px,.323em,23px) }
+.arena :is(.nameplate,.yh-loadout) .piece-items {
+  position:static;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+  margin-left:9%;width:max-content;gap:clamp(1px,.1vw,3px)
+}
+.arena :is(.nameplate,.yh-loadout) .worn {width:calc(var(--bar-size)*.252);border-radius:0;box-shadow:0 0 0 1px #10121c}
+.arena .reserve .nameplate {bottom:calc(var(--head) - .09em)}
+@media (max-aspect-ratio:1/1) {
+  .arena {--bar-size:clamp(28px,8vw,52px)}
+}
 .formation .piece-items { position:absolute;top:-14%;left:50%;transform:translateX(-50%);z-index:3 }
 .formation .worn { width:clamp(10px,1.42em,21px) }
 .formation .worn .gear-special b { font-size:.58em }
@@ -68,22 +111,12 @@
 .scout-perks button { display:flex;align-items:center;gap:.5em }
 .scout-perks .augment-badge { width:2.1em;height:2.1em }
 
-/* A faceted brass and jade pillar, with one socket per augment round. */
+/* Common socket, tooltip and augment badge styles. */
 .spire { position:absolute;top:31%;left:19%;transform:translate(-50%,-50%);font-size:var(--socket);z-index:5;--crystal:#56fff0;--glow:#21cefa;filter:drop-shadow(.06em .18em .09em #021624b8) }
 .spire-foe { top:46.7%;left:81%;--crystal:#ffd28f;--glow:#ff634a }
 .playing .spire { top:39% }
 .playing .spire-foe { top:59% }
-.spire-crown { position:relative;height:1em;pointer-events:none }
-.spire-crown:before { content:"";position:absolute;inset:40% -.03em -10%;background:linear-gradient(100deg,#775035,#fff7bc 18%,#b98246 38%,#805029 59%,#fff4ad 90%,#583428);clip-path:polygon(0 0,50% 52%,100% 0,82% 88%,50% 100%,18% 88%) }
-.spire-crown i { position:absolute;left:50%;top:.03em;width:.56em;height:.76em;transform:translateX(-50%);filter:drop-shadow(0 0 .17em var(--glow));animation:crystal-float 2.7s ease-in-out infinite }
-.spire-crown i:before { content:"";display:block;width:100%;height:100%;clip-path:polygon(50% 0,100% 53%,50% 100%,0 53%);background:conic-gradient(from -43deg,white,var(--crystal) 12%,var(--glow) 13%,#1d416e 36%,var(--glow) 37%,var(--crystal) 61%,white 62%,var(--crystal) 87%,white 88%) }
-@keyframes crystal-float { 50% { transform:translate(-50%,-13%) } }
-.spire-inlay { position:relative;padding:.12em .065em .17em;background:linear-gradient(90deg,#815534,#efc680 6%,#483932 9%,#082734 15%,#184552 50%,#061e2c 85%,#805935 91%,#d69b51 95%,#684027);border-radius:.18em;box-shadow:0 0 0 1px #291e1d,inset 0 2px #f3cf8c,inset 0 -2px #805936 }
-.spire-plinth { position:relative;margin:-.1em -.2em 0;height:.47em;pointer-events:none;clip-path:polygon(18% 0,82% 0,100% 48%,94% 85%,74% 100%,26% 100%,6% 85%,0 48%);background:linear-gradient(#eac278,#795237 15%,#183c46 22%,#276271 51%,#ffd887 53%,#9f6730 77%,#143139 80%) }
-.spire-plinth:after { content:"";position:absolute;inset:21% 26% 55%;background:var(--crystal);box-shadow:0 0 .15em var(--glow) }
 .socket { position:relative;display:grid;place-items:center;width:1em;height:1em;font-size:inherit;margin:.03em auto }
-.socket.pending:before { content:"";width:.61em;height:.61em;transform:rotate(45deg);box-shadow:0 0 0 1px #bd9556,inset 0 0 .12em #010914;background:#071723 }
-.socket.pending i { position:absolute;width:.24em;height:.24em;transform:rotate(45deg);box-shadow:inset 0 0 0 1px #9e7c48;background:linear-gradient(145deg,#367681,#164151) }
 .augment-badge { color:var(--grade);position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;height:100%;background:linear-gradient(136deg,#fffbdc,var(--grade) 35%,#815438 53%,var(--grade) 71%,#fff4cb);clip-path:polygon(50% 0,96% 24%,96% 76%,50% 100%,4% 76%,4% 24%) }
 .augment-badge.grade3 { background:conic-gradient(#fff,#76f2ff,#ffaaf0,#fff5bc,#9cf4ff,#fff) }
 .augment-badge>i { display:grid;place-items:center;position:absolute;inset:9%;clip-path:inherit;background:radial-gradient(circle at 25% 12%,color-mix(in srgb,var(--grade) 48%,#152441),#17253a 60%,#02091b) }

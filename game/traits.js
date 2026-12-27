@@ -46,20 +46,17 @@ export function prepareTraits(players,random) {
     const confiscated=levels[1-side][1]===5
     const scrap=levels[side][3]||0
     let slots=[0,1,3,Infinity,Infinity][scrap], components=0,converted=0
-    const board=p.board.map(u=>{
+    const board=p.board.map((u,index)=>{
       if (!u) return null
       const star=(u.star||1)+(family && has(u,0) ? 1 : 0)
-      const items=(u.items||[]).filter(i=>!confiscated || ITEMS[i].emblem!=null).map(i=>{
+      const items=(u.items||[]).filter(i=>!confiscated || ITEMS[i].emblem!=null).map((i,slot,items)=>{
         components+=ITEMS[i].category==='基础装备'?1:2
         if (!scrap || !has(u,3)) return i
-        if (i<8 && slots>0) {
-          slots--
-          converted++
-          const result=complete(u,i,scrap>=3,random)
-          return scrap===4 ? ITEMS[result].radiant : result
-        }
-        if (scrap>=3 && ITEMS[i].category==='普通成装'){
-          const result=complete(u,i,true,random)
+        const component=i<8 && slots>0
+        if (component || (scrap>=3 && ITEMS[i].category==='普通成装')){
+          if(component){slots--;converted++}
+          const draw=random.forItem?.(side,index,'scrap',i,items.slice(0,slot).filter(id=>id===i).length)??random
+          const result=complete(u,i,scrap>=3,draw)
           return scrap===4 ? ITEMS[result].radiant : result
         }
         return i
@@ -213,7 +210,7 @@ export class TraitRules {
       u.strength=l[10]===3?2:1
       grow(u,l[10]===1?100:450)
       if (gifts.has(50)) grow(u,120*u.strength)
-      if (gifts.has('clone')) B.after(8,()=>{ if (living(u)) this.clone(u) })
+      if (gifts.has('clone')) B.after(8,()=>{ if (living(u) && u.lab?.has('clone')) this.clone(u) })
     }
   }
 

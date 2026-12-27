@@ -2,7 +2,7 @@ import { initSeason, beforeFight, afterFight, chooseSeason, autoSeason } from '.
 import { HEROES, ITEMS, AUGMENTS, MUTATIONS, TRAITS } from './content.js'
 import { augmentEvent } from './augments.js'
 import { applyMutation, canMutate, settleMutation, useSnack } from './mutations.js'
-import { canWear, isComponent, fuse, useConsumable, gearCapacity, syncInventory } from './gear.js'
+import { canWear, isComponent, fuse, useConsumable, gearCapacity, syncInventory, goldenRemover, isRemover, ensureRemover } from './gear.js'
 import { fight } from './combat.js'
 import { STRATEGIES, augmentScore, arrange, autoSlot, budget, carryPosition, gearFit, refine, tuneMutation, purchaseScore, spare } from './ai.js'
 
@@ -118,7 +118,7 @@ const seat = p => p.bench.findIndex((u,i)=>!u && i<(p.benchLimit??9))
 
 function player(id, name) {
   return {
-    id, name, level: 2, xp: 0, hp: 100, maxHp:100, gold: 2, streak: 0, wins: 0, losses: 0, rank: null,
+    id, name, level: 2, xp: 0, hp: 100, maxHp:100, gold: id===0?200:2, streak: 0, wins: 0, losses: 0, rank: null,
     board: Array(28).fill(null), bench: Array(9).fill(null), items: [], augments: [],
     shop: Array(5).fill(null), shopStars:Array(5).fill(1), locked: false, freeRolls: 0, capacity: 2, gearBonus:0,
     incomeBonus: 0, interestBonus: 0, opponents: []
@@ -304,8 +304,10 @@ function equip(g,p,i,pos) {
 function unequip(p, pos, i) {
   const u = at(p, pos)
   if (!u || !valid(u.items, i)) return '请选择已穿戴的装备'
-  if (p.gold < 2) return '卸下装备需要 2 金币'
-  p.gold -= 2
+  if (!p.items.includes(goldenRemover)) {
+    if (p.gold < 2) return '卸下装备需要 2 金币'
+    p.gold -= 2
+  }
   p.items.push(u.items.splice(i, 1)[0])
   return null
 }
@@ -938,6 +940,7 @@ export function createMatch(seed = Date.now(), difficulty = 'normal', name = '�
     const u = unit(g,id)
     p.board[autoSlot(p,u)] = u
     p.items.push(component(g))
+    if(!i)ensureRemover(p)
     opening(g,p)
     g.players.push(p)
   }
@@ -987,6 +990,24 @@ function outcome(g,p,opponent,won,loss,dealt,report,side) {
   return {won,opponent,loss,streak,rewards,dealt,season,stats}
 }
 
+// A duel has a combat seed and a separate reward cursor. Re-simulating a
+// changed human duel must never reroll the other seven players or the shop.
+function duel(g,pair,seed,changes=[],opening=null){
+  const {a,b,ghost}=pair
+  const left=g.players[a],right=g.pve?g.enemy:g.players[b]
+  const team=opening?{...left,board:left.board.map((u,i)=>u&&{...u,items:opening[i]})}:left
+  const report=fight(team,right,seed,a===0,changes)
+  const {winner,survivors}=report
+  const damageA=damage(g,winner===0,winner===-1,survivors[1])
+  const damageB=ghost||g.pve?0:damage(g,winner===1,winner===-1,survivors[0])
+  const home=outcome(g,left,b,winner===0,damageA,damageB,report,0)
+  const away=ghost||g.pve?null:outcome(g,right,a,winner===1,damageB,damageA,report,1)
+  const result={a,b,winner,damageA,damageB,ghost}
+  const replay=a===0?{...report,damage:damageA,dealt:damageB,ghost,rewards:home.rewards,
+    stage:g.stage,opponent:b,name:right.name,pve:g.pve}:null
+  return {home,away,result,replay}
+}
+
 function resolve(g) {
   if (g.players[0].hp > 0) {
     deploy(g.players[0])
@@ -999,24 +1020,51 @@ function resolve(g) {
   }
   const outcomes = Array(8).fill(null), results = []
   let replay = null
-  for (const {a,b,ghost} of g.pairs) {
-    const left = g.players[a], right = g.pve ? g.enemy : g.players[b]
-    const report = fight(left, right, number(g, 0x100000000), a === 0)
-    const {winner,survivors} = report
-    const damageA = damage(g, winner === 0, winner === -1, survivors[1])
-    const damageB = ghost || g.pve ? 0 : damage(g, winner === 1, winner === -1, survivors[0])
-    outcomes[a]=outcome(g,left,b,winner===0,damageA,damageB,report,0)
-    if (!ghost && !g.pve) {
-      outcomes[b]=outcome(g,right,a,winner===1,damageB,damageA,report,1)
-    }
-    results.push({a,b,winner,damageA,damageB,ghost})
-    if (a === 0) replay = {
-      ...report, damage:damageA, dealt:damageB, ghost,
-      rewards:outcomes[a].rewards, stage:g.stage, opponent:b, name:right.name, pve:g.pve
+  for(const pair of g.pairs){
+    const seed=number(g,0x100000000),rewardSeed=g.rng
+    const {home,away,result,replay:record}=duel(g,pair,seed)
+    outcomes[pair.a]=home
+    if(away)outcomes[pair.b]=away
+    results.push(result)
+    if(record){
+      const p=g.players[0]
+      const live={seed,rewardSeed,tick:0,changes:[],opening:p.board.map(u=>u&&u.items.slice())}
+      replay={...record,live}
     }
   }
   g.phase = 'battle'
   g.battle = {...replay, results, outcomes}
+}
+
+// Positions here are permanent roster slots. Never use a moving hex number
+// as a roster index or allow generated equipment to enter the inventory.
+function changeEquipment(g,type,a,b,tick){
+  const battle=g.battle,p=g.players[0],live=battle.live
+  if(p.idle)return '假装摸鱼生效中，暂时不能操作'
+  if(!live)return '旧版本的战斗记录可在下一轮开始换装'
+  tick??=live.tick
+  if(!Number.isInteger(tick)||tick<live.tick||tick>=battle.frames.length-1)return '本次战斗已进入结算'
+  const pos=type==='equip'?b:type==='unequip'?a:null
+  const target=pos==null?null:at(p,pos)
+  if(type==='equip'&&ITEMS[p.items[a]]?.consumable&&!isRemover(p.items[a]))return '这件道具请在备战时使用'
+  const error=type==='equip'?equip(g,p,a,b):type==='unequip'?unequip(p,a,b):combine(g,p,a,b)
+  if(error)return error
+  beforeFight(p,g.round)
+  syncGear(p)
+  live.tick=tick
+  if(!target||pos>=28)return null
+  const {seed,rewardSeed,opening,changes}=live
+  // Multiple actions while paused are one loadout for this tick.
+  const same=changes.find(c=>c.tick===tick&&c.uid===target.uid)
+  if(same)same.items=target.items.slice()
+  else changes.push({tick,uid:target.uid,items:target.items.slice()})
+  const pair=g.pairs.find(pair=>pair.a===0)
+  const {home,away,result,replay}=duel({...g,rng:rewardSeed},pair,seed,changes,opening)
+  battle.outcomes[0]=home
+  if(away)battle.outcomes[pair.b]=away
+  battle.results[battle.results.findIndex(r=>r.a===0)]=result
+  Object.assign(battle,replay)
+  return null
 }
 
 // Preview the exact end-of-round result, including level-up and augment heals,
@@ -1083,7 +1131,7 @@ function settle(g) {
 
 function advance(g) {
   let complete = settle(g)
-  const {frames, outcomes, ...report} = g.battle
+  const {frames, outcomes, live, ...report} = g.battle
   g.battle = null
   g.lastBattle = report
   const {stage, opponent, name, winner, damage, dealt, pve} = report
@@ -1109,7 +1157,7 @@ function advance(g) {
 
 // Public command boundary. Commands return null on success; rejected commands
 // return a displayable reason, without spending currency or advancing the RNG.
-export function act(g, type, a, b) {
+export function act(g, type, a, b, tick) {
   const p = g.players[0]
   if (g.phase === 'end') return '本局已结束'
   if (g.phase === 'choice') {
@@ -1118,6 +1166,7 @@ export function act(g, type, a, b) {
     return '请先完成本回合的选择'
   }
   if (g.phase === 'battle') {
+    if(type==='equip'||type==='unequip'||type==='combine')return changeEquipment(g,type,a,b,tick)
     if (type !== 'next') return '请等待本轮战斗结束'
     advance(g)
     return null

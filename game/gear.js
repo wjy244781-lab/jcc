@@ -8,6 +8,13 @@ for(const i of ITEMS)if(i.parts.length===2){
   formulas[a][b]=formulas[b][a]=i.id
 }
 const itemId=name=>ids.get(name)
+export const goldenRemover=itemId('金制装备拆卸器')
+export const isRemover=id=>id===goldenRemover||id===itemId('装备拆卸器')
+// Old saves did not receive a permanent remover at the start of the match.
+export function ensureRemover(p){
+  if(!p.items.includes(goldenRemover))p.items.push(goldenRemover)
+  syncInventory(p)
+}
 export function syncInventory(p){
   if(p.augments?.includes(289)){
     const rage=itemId('鬼索的狂暴之刃')
@@ -17,7 +24,7 @@ export function syncInventory(p){
     convert(p.items)
     for (const u of [...p.board,...(p.bench||[])])if(u)convert(u.items)
   }
-  if(p.items.includes(itemId('金制装备拆卸器'))){
+  if(p.items.includes(goldenRemover)){
     const plain=itemId('装备拆卸器'),changed=itemId('装备重铸器')
     p.items=p.items.map(i=>i===plain?changed:i)
   }
