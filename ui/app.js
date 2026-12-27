@@ -34,9 +34,10 @@ function stopRolling(){
 }
 function rollWhileHeld(){
   if(document.hidden||drag||!active())return stopRolling()
-  const delay=rollTimer===null?350:160
+  // Count the shop update and save time inside the 100 ms repeat period.
+  const next=performance.now()+(rollTimer===null?350:100)
   if(!action('roll'))return stopRolling()
-  rollTimer=setTimeout(rollWhileHeld,delay)
+  rollTimer=setTimeout(rollWhileHeld,Math.max(0,next-performance.now()))
 }
 const me=()=>g?.players[0]
 const active=()=>g?.phase==='prep'&&!overlay.firstChild&&!$('.codex-library,.showcase')
